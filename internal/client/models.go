@@ -423,6 +423,8 @@ type RetryTuning struct {
 	MaxDelayMs     *int64  `json:"max_delay_ms,omitempty"`
 	// RetryNonIdempotent Also retry non-idempotent methods (POST/PATCH).
 	RetryNonIdempotent *bool `json:"retry_non_idempotent,omitempty"`
+	// IdempotencyHeader Header the API reads an idempotency key from, such as Idempotency-Key. POST and PATCH operations that do not declare an idempotency key parameter send a new UUID in this header on each call, reuse it on every retry, and are retried like idempotent operations. Set it only when the API deduplicates requests on this header; otherwise a retried write can run twice. An empty string under operations turns it off for that operation.
+	IdempotencyHeader *string `json:"idempotency_header,omitempty"`
 	// Disabled Shorthand for max_retries 0.
 	Disabled   *bool                  `json:"disabled,omitempty"`
 	Operations map[string]RetryTuning `json:"operations,omitempty"`
@@ -1434,6 +1436,8 @@ type RetryTuningResponse struct {
 	MaxDelayMs     *int64  `json:"max_delay_ms,omitempty"`
 	// RetryNonIdempotent Also retry non-idempotent methods (POST/PATCH).
 	RetryNonIdempotent *bool `json:"retry_non_idempotent,omitempty"`
+	// IdempotencyHeader Header the API reads an idempotency key from, such as Idempotency-Key. POST and PATCH operations that do not declare an idempotency key parameter send a new UUID in this header on each call, reuse it on every retry, and are retried like idempotent operations. Set it only when the API deduplicates requests on this header; otherwise a retried write can run twice. An empty string under operations turns it off for that operation.
+	IdempotencyHeader *string `json:"idempotency_header,omitempty"`
 	// Disabled Shorthand for max_retries 0.
 	Disabled   *bool                          `json:"disabled,omitempty"`
 	Operations map[string]RetryTuningResponse `json:"operations,omitempty"`

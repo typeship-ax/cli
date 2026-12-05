@@ -7,6 +7,33 @@
 
 
 
+
+## 0.26.0 (2026-12-05)
+
+### Changed
+- `projects.create()`
+  - `body-field-type-changed`: request body.targets\[\].config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+- `projects.list()`
+  - `return-type-changed`: response.data\[\].config.retries.idempotency\_header added: string \(optional\)
+- `projects.get()`
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+- `projects.update()`
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+- `targets.create()`
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+- `targets.list()`
+  - `return-type-changed`: response.data\[\].config.retries.idempotency\_header added: string \(optional\)
+- `targets.get()`
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+- `targets.update()`
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+- `packages.generate()`
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
 ## 0.25.0 (2026-12-05) (12 breaking)
 
 ### Changed

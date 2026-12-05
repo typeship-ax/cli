@@ -69,10 +69,24 @@ func (v *SpecFieldsParams) UnmarshalJSON(data []byte) error {
 // spec names one.
 type SpecSourceInput struct {
 	union json.RawMessage
+	err   error
+}
+
+// SpecSourceInputOfURL returns a SpecSourceInput holding a URLSpecSourceInput.
+func SpecSourceInputOfURL(v URLSpecSourceInput) SpecSourceInput {
+	return SpecSourceInput(newUnion(v))
+}
+
+// SpecSourceInputOfRepository returns a SpecSourceInput holding a RepositorySpecSourceInput.
+func SpecSourceInputOfRepository(v RepositorySpecSourceInput) SpecSourceInput {
+	return SpecSourceInput(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u SpecSourceInput) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -82,6 +96,7 @@ func (u SpecSourceInput) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *SpecSourceInput) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -115,6 +130,7 @@ func (u *SpecSourceInput) FromURLSpecSourceInput(v URLSpecSourceInput) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -132,6 +148,7 @@ func (u *SpecSourceInput) FromRepositorySpecSourceInput(v RepositorySpecSourceIn
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -436,10 +453,24 @@ type RetryTuning struct {
 // spec names one.
 type TargetConfigParamsPaginationValue struct {
 	union json.RawMessage
+	err   error
+}
+
+// TargetConfigParamsPaginationValueOfPaginationRule returns a TargetConfigParamsPaginationValue holding a PaginationRule.
+func TargetConfigParamsPaginationValueOfPaginationRule(v PaginationRule) TargetConfigParamsPaginationValue {
+	return TargetConfigParamsPaginationValue(newUnion(v))
+}
+
+// TargetConfigParamsPaginationValueOfBool returns a TargetConfigParamsPaginationValue holding a bool.
+func TargetConfigParamsPaginationValueOfBool(v bool) TargetConfigParamsPaginationValue {
+	return TargetConfigParamsPaginationValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u TargetConfigParamsPaginationValue) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -449,6 +480,7 @@ func (u TargetConfigParamsPaginationValue) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *TargetConfigParamsPaginationValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -471,6 +503,7 @@ func (u *TargetConfigParamsPaginationValue) FromPaginationRule(v PaginationRule)
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -488,6 +521,7 @@ func (u *TargetConfigParamsPaginationValue) FromBool(v bool) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -679,10 +713,24 @@ const (
 // spec names one.
 type MCPBehaviorParamsReferenceResolversValueValue struct {
 	union json.RawMessage
+	err   error
+}
+
+// MCPBehaviorParamsReferenceResolversValueValueOfBool returns a MCPBehaviorParamsReferenceResolversValueValue holding a bool.
+func MCPBehaviorParamsReferenceResolversValueValueOfBool(v bool) MCPBehaviorParamsReferenceResolversValueValue {
+	return MCPBehaviorParamsReferenceResolversValueValue(newUnion(v))
+}
+
+// MCPBehaviorParamsReferenceResolversValueValueOfVariant2 returns a MCPBehaviorParamsReferenceResolversValueValue holding a MCPBehaviorParamsReferenceResolversValueValueVariant2.
+func MCPBehaviorParamsReferenceResolversValueValueOfVariant2(v MCPBehaviorParamsReferenceResolversValueValueVariant2) MCPBehaviorParamsReferenceResolversValueValue {
+	return MCPBehaviorParamsReferenceResolversValueValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u MCPBehaviorParamsReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -692,6 +740,7 @@ func (u MCPBehaviorParamsReferenceResolversValueValue) MarshalJSON() ([]byte, er
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *MCPBehaviorParamsReferenceResolversValueValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -714,6 +763,7 @@ func (u *MCPBehaviorParamsReferenceResolversValueValue) FromBool(v bool) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -731,6 +781,7 @@ func (u *MCPBehaviorParamsReferenceResolversValueValue) FromMCPBehaviorParamsRef
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -823,10 +874,24 @@ func (v *PackageBehaviorParams) UnmarshalJSON(data []byte) error {
 // spec names one.
 type DeliveryInput struct {
 	union json.RawMessage
+	err   error
+}
+
+// DeliveryInputOfRepository returns a DeliveryInput holding a RepositoryDeliveryInput.
+func DeliveryInputOfRepository(v RepositoryDeliveryInput) DeliveryInput {
+	return DeliveryInput(newUnion(v))
+}
+
+// DeliveryInputOfHostedMCP returns a DeliveryInput holding a HostedMCPDeliveryInput.
+func DeliveryInputOfHostedMCP(v HostedMCPDeliveryInput) DeliveryInput {
+	return DeliveryInput(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u DeliveryInput) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -836,6 +901,7 @@ func (u DeliveryInput) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *DeliveryInput) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -869,6 +935,7 @@ func (u *DeliveryInput) FromRepositoryDeliveryInput(v RepositoryDeliveryInput) e
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -886,6 +953,7 @@ func (u *DeliveryInput) FromHostedMCPDeliveryInput(v HostedMCPDeliveryInput) err
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -962,10 +1030,24 @@ func (v *ProjectConfigParams) UnmarshalJSON(data []byte) error {
 // spec names one.
 type ProjectConfigParamsPaginationValue struct {
 	union json.RawMessage
+	err   error
+}
+
+// ProjectConfigParamsPaginationValueOfPaginationRule returns a ProjectConfigParamsPaginationValue holding a PaginationRule.
+func ProjectConfigParamsPaginationValueOfPaginationRule(v PaginationRule) ProjectConfigParamsPaginationValue {
+	return ProjectConfigParamsPaginationValue(newUnion(v))
+}
+
+// ProjectConfigParamsPaginationValueOfBool returns a ProjectConfigParamsPaginationValue holding a bool.
+func ProjectConfigParamsPaginationValueOfBool(v bool) ProjectConfigParamsPaginationValue {
+	return ProjectConfigParamsPaginationValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u ProjectConfigParamsPaginationValue) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -975,6 +1057,7 @@ func (u ProjectConfigParamsPaginationValue) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *ProjectConfigParamsPaginationValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -997,6 +1080,7 @@ func (u *ProjectConfigParamsPaginationValue) FromPaginationRule(v PaginationRule
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -1014,6 +1098,7 @@ func (u *ProjectConfigParamsPaginationValue) FromBool(v bool) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -1278,10 +1363,24 @@ func (v *AuthenticationEnvironmentParams) UnmarshalJSON(data []byte) error {
 // spec names one.
 type AuthenticationConfigParamsCredentialVariablesValue struct {
 	union json.RawMessage
+	err   error
+}
+
+// AuthenticationConfigParamsCredentialVariablesValueOfString returns a AuthenticationConfigParamsCredentialVariablesValue holding a string.
+func AuthenticationConfigParamsCredentialVariablesValueOfString(v string) AuthenticationConfigParamsCredentialVariablesValue {
+	return AuthenticationConfigParamsCredentialVariablesValue(newUnion(v))
+}
+
+// AuthenticationConfigParamsCredentialVariablesValueOfVariant2 returns a AuthenticationConfigParamsCredentialVariablesValue holding a AuthenticationConfigParamsCredentialVariablesValueVariant2.
+func AuthenticationConfigParamsCredentialVariablesValueOfVariant2(v AuthenticationConfigParamsCredentialVariablesValueVariant2) AuthenticationConfigParamsCredentialVariablesValue {
+	return AuthenticationConfigParamsCredentialVariablesValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u AuthenticationConfigParamsCredentialVariablesValue) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -1291,6 +1390,7 @@ func (u AuthenticationConfigParamsCredentialVariablesValue) MarshalJSON() ([]byt
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *AuthenticationConfigParamsCredentialVariablesValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -1313,6 +1413,7 @@ func (u *AuthenticationConfigParamsCredentialVariablesValue) FromString(v string
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -1330,6 +1431,7 @@ func (u *AuthenticationConfigParamsCredentialVariablesValue) FromAuthenticationC
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -3224,10 +3326,24 @@ const (
 // spec names one.
 type DeliveryCreateRequest struct {
 	union json.RawMessage
+	err   error
+}
+
+// DeliveryCreateRequestOfRepository returns a DeliveryCreateRequest holding a RepositoryDeliveryCreateRequest.
+func DeliveryCreateRequestOfRepository(v RepositoryDeliveryCreateRequest) DeliveryCreateRequest {
+	return DeliveryCreateRequest(newUnion(v))
+}
+
+// DeliveryCreateRequestOfHostedMCP returns a DeliveryCreateRequest holding a HostedMCPDeliveryCreateRequest.
+func DeliveryCreateRequestOfHostedMCP(v HostedMCPDeliveryCreateRequest) DeliveryCreateRequest {
+	return DeliveryCreateRequest(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u DeliveryCreateRequest) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -3237,6 +3353,7 @@ func (u DeliveryCreateRequest) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *DeliveryCreateRequest) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -3270,6 +3387,7 @@ func (u *DeliveryCreateRequest) FromRepositoryDeliveryCreateRequest(v Repository
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -3287,6 +3405,7 @@ func (u *DeliveryCreateRequest) FromHostedMCPDeliveryCreateRequest(v HostedMCPDe
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -3757,10 +3876,34 @@ type DraftResolveRequest struct {
 // spec names one.
 type DraftConflictDecision struct {
 	union json.RawMessage
+	err   error
+}
+
+// DraftConflictDecisionOfVariant1 returns a DraftConflictDecision holding a DraftConflictDecisionVariant1.
+func DraftConflictDecisionOfVariant1(v DraftConflictDecisionVariant1) DraftConflictDecision {
+	return DraftConflictDecision(newUnion(v))
+}
+
+// DraftConflictDecisionOfVariant2 returns a DraftConflictDecision holding a DraftConflictDecisionVariant2.
+func DraftConflictDecisionOfVariant2(v DraftConflictDecisionVariant2) DraftConflictDecision {
+	return DraftConflictDecision(newUnion(v))
+}
+
+// DraftConflictDecisionOfVariant3 returns a DraftConflictDecision holding a DraftConflictDecisionVariant3.
+func DraftConflictDecisionOfVariant3(v DraftConflictDecisionVariant3) DraftConflictDecision {
+	return DraftConflictDecision(newUnion(v))
+}
+
+// DraftConflictDecisionOfVariant4 returns a DraftConflictDecision holding a DraftConflictDecisionVariant4.
+func DraftConflictDecisionOfVariant4(v DraftConflictDecisionVariant4) DraftConflictDecision {
+	return DraftConflictDecision(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u DraftConflictDecision) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -3770,6 +3913,7 @@ func (u DraftConflictDecision) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *DraftConflictDecision) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -3792,6 +3936,7 @@ func (u *DraftConflictDecision) FromDraftConflictDecisionVariant1(v DraftConflic
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -3809,6 +3954,7 @@ func (u *DraftConflictDecision) FromDraftConflictDecisionVariant2(v DraftConflic
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -3826,6 +3972,7 @@ func (u *DraftConflictDecision) FromDraftConflictDecisionVariant3(v DraftConflic
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -3843,6 +3990,7 @@ func (u *DraftConflictDecision) FromDraftConflictDecisionVariant4(v DraftConflic
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -3986,10 +4134,24 @@ type GenerateRequest struct {
 // spec names one.
 type SpecInput struct {
 	union json.RawMessage
+	err   error
+}
+
+// SpecInputOfURL returns a SpecInput holding a URLSpecInput.
+func SpecInputOfURL(v URLSpecInput) SpecInput {
+	return SpecInput(newUnion(v))
+}
+
+// SpecInputOfInline returns a SpecInput holding a InlineSpecInput.
+func SpecInputOfInline(v InlineSpecInput) SpecInput {
+	return SpecInput(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u SpecInput) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -3999,6 +4161,7 @@ func (u SpecInput) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *SpecInput) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -4021,6 +4184,7 @@ func (u *SpecInput) FromURLSpecInput(v URLSpecInput) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -4038,6 +4202,7 @@ func (u *SpecInput) FromInlineSpecInput(v InlineSpecInput) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -4089,10 +4254,24 @@ type Config struct {
 // spec names one.
 type ConfigPaginationValue struct {
 	union json.RawMessage
+	err   error
+}
+
+// ConfigPaginationValueOfPaginationRule returns a ConfigPaginationValue holding a PaginationRule.
+func ConfigPaginationValueOfPaginationRule(v PaginationRule) ConfigPaginationValue {
+	return ConfigPaginationValue(newUnion(v))
+}
+
+// ConfigPaginationValueOfBool returns a ConfigPaginationValue holding a bool.
+func ConfigPaginationValueOfBool(v bool) ConfigPaginationValue {
+	return ConfigPaginationValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u ConfigPaginationValue) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -4102,6 +4281,7 @@ func (u ConfigPaginationValue) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *ConfigPaginationValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -4124,6 +4304,7 @@ func (u *ConfigPaginationValue) FromPaginationRule(v PaginationRule) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -4141,6 +4322,7 @@ func (u *ConfigPaginationValue) FromBool(v bool) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -4222,10 +4404,24 @@ type AuthenticationEnvironment struct {
 // spec names one.
 type AuthenticationConfigCredentialVariablesValue struct {
 	union json.RawMessage
+	err   error
+}
+
+// AuthenticationConfigCredentialVariablesValueOfString returns a AuthenticationConfigCredentialVariablesValue holding a string.
+func AuthenticationConfigCredentialVariablesValueOfString(v string) AuthenticationConfigCredentialVariablesValue {
+	return AuthenticationConfigCredentialVariablesValue(newUnion(v))
+}
+
+// AuthenticationConfigCredentialVariablesValueOfVariant2 returns a AuthenticationConfigCredentialVariablesValue holding a AuthenticationConfigCredentialVariablesValueVariant2.
+func AuthenticationConfigCredentialVariablesValueOfVariant2(v AuthenticationConfigCredentialVariablesValueVariant2) AuthenticationConfigCredentialVariablesValue {
+	return AuthenticationConfigCredentialVariablesValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u AuthenticationConfigCredentialVariablesValue) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -4235,6 +4431,7 @@ func (u AuthenticationConfigCredentialVariablesValue) MarshalJSON() ([]byte, err
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *AuthenticationConfigCredentialVariablesValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -4257,6 +4454,7 @@ func (u *AuthenticationConfigCredentialVariablesValue) FromString(v string) erro
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -4274,6 +4472,7 @@ func (u *AuthenticationConfigCredentialVariablesValue) FromAuthenticationConfigC
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -4331,10 +4530,24 @@ type MCPBehaviorAccess struct {
 // spec names one.
 type MCPBehaviorReferenceResolversValueValue struct {
 	union json.RawMessage
+	err   error
+}
+
+// MCPBehaviorReferenceResolversValueValueOfBool returns a MCPBehaviorReferenceResolversValueValue holding a bool.
+func MCPBehaviorReferenceResolversValueValueOfBool(v bool) MCPBehaviorReferenceResolversValueValue {
+	return MCPBehaviorReferenceResolversValueValue(newUnion(v))
+}
+
+// MCPBehaviorReferenceResolversValueValueOfVariant2 returns a MCPBehaviorReferenceResolversValueValue holding a MCPBehaviorReferenceResolversValueValueVariant2.
+func MCPBehaviorReferenceResolversValueValueOfVariant2(v MCPBehaviorReferenceResolversValueValueVariant2) MCPBehaviorReferenceResolversValueValue {
+	return MCPBehaviorReferenceResolversValueValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
 func (u MCPBehaviorReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -4344,6 +4557,7 @@ func (u MCPBehaviorReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
 func (u *MCPBehaviorReferenceResolversValueValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
+	u.err = nil
 	return nil
 }
 
@@ -4366,6 +4580,7 @@ func (u *MCPBehaviorReferenceResolversValueValue) FromBool(v bool) error {
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -4383,6 +4598,7 @@ func (u *MCPBehaviorReferenceResolversValueValue) FromMCPBehaviorReferenceResolv
 		return err
 	}
 	u.union = encoded
+	u.err = nil
 	return nil
 }
 
@@ -4535,4 +4751,18 @@ type APIKeyResponse struct {
 	// UpdatedAt When the key last changed, such as its revocation.
 	UpdatedAt DateTime  `json:"updated_at"`
 	RequestID RequestID `json:"request_id"`
+}
+
+// unionValue has the fields of every union with constructors, so a
+// constructor converts newUnion's result to its own union type.
+type unionValue struct {
+	union json.RawMessage
+	err   error
+}
+
+// newUnion encodes a union constructor's value. An encoding failure is
+// returned by the union's MarshalJSON.
+func newUnion(v any) unionValue {
+	encoded, err := json.Marshal(v)
+	return unionValue{union: encoded, err: err}
 }

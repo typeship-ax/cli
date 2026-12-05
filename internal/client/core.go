@@ -588,14 +588,14 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			})
 			if attempt < attempts && retryAllowed && ctx.Err() == nil {
 				if automaticKey {
-					original = &TransportError{Code: "transport_error", Method: req.Method, URL: endpoint, Err: err}
+					original = &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
 				}
 				if sleepErr := sleepCtx(ctx, backoff(attempt, policy)); sleepErr != nil {
 					return sleepErr
 				}
 				continue
 			}
-			transportErr := &TransportError{Code: "transport_error", Method: req.Method, URL: endpoint, Err: err}
+			transportErr := &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
 			if c.onError != nil {
 				c.onError(transportErr, req.Method, req.Path)
 			}
@@ -625,7 +625,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				}
 				continue
 			}
-			return &TransportError{Code: "transport_error", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: endpoint, Err: readErr}
+			return &TransportError{Code: "transport_error", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: redactURL(endpoint), Err: readErr}
 		}
 
 		// A conditional request matched: nothing changed. Returned as an
@@ -717,7 +717,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		return apiErr
 	}
 
-	return &TransportError{Code: "transport_error", Method: req.Method, URL: endpoint, Err: lastErr}
+	return &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: lastErr}
 }
 
 func requestIDFromBody(body []byte) string {
@@ -795,7 +795,7 @@ func (c *core) attempt(ctx context.Context, httpReq *http.Request, timeout time.
 	}
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, redactURLError(err)
 	}
 	if c.onResponse != nil {
 		c.onResponse(resp)
@@ -803,6 +803,40 @@ func (c *core) attempt(ctx context.Context, httpReq *http.Request, timeout time.
 	body, readErr := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	return resp, body, readErr
+}
+
+// redactURL returns raw without userinfo or query values, which can carry
+// credentials (api_key, signatures), for error messages and debug events.
+func redactURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "[unparseable URL]"
+	}
+	u.User = nil
+	if u.RawQuery != "" {
+		pairs := strings.Split(u.RawQuery, "&")
+		for i, pair := range pairs {
+			name, _, hasValue := strings.Cut(pair, "=")
+			if hasValue {
+				pairs[i] = name + "=[REDACTED]"
+			} else {
+				pairs[i] = "[REDACTED]"
+			}
+		}
+		u.RawQuery = strings.Join(pairs, "&")
+	}
+	u.ForceQuery = false
+	u.Fragment, u.RawFragment = "", ""
+	return u.String()
+}
+
+// redactURLError redacts the request URL that a *url.Error from
+// http.Client.Do repeats in its message.
+func redactURLError(err error) error {
+	if urlErr, ok := err.(*url.Error); ok {
+		urlErr.URL = redactURL(urlErr.URL)
+	}
+	return err
 }
 
 // decodeBody fills out from a success body. JSON is unmarshaled; a text or

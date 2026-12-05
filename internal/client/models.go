@@ -399,6 +399,7 @@ type TargetConfigParams struct {
 	Retries *RetryTuning `json:"retries,omitempty"`
 	// Pagination Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
 	Pagination map[string]TargetConfigParamsPaginationValue `json:"pagination,omitempty"`
+	Naming     *NamingConfigParams                          `json:"naming,omitempty"`
 	Auth       *TargetAuthenticationConfigParams            `json:"auth,omitempty"`
 	CLI        *TargetCLIBehaviorParams                     `json:"cli,omitempty"`
 	MCP        *MCPBehaviorParams                           `json:"mcp,omitempty"`
@@ -548,6 +549,36 @@ const (
 	StylePage             Style = "page"
 	StyleOffset           Style = "offset"
 )
+
+// NamingConfigParams is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
+type NamingConfigParams struct {
+	// Operations The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
+	Operations map[string]string `json:"operations,omitempty"`
+	// Resources New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
+	Resources map[string]string `json:"resources,omitempty"`
+	// Models Model names keyed by the schema's name in components.schemas: `{"customer": "Customer"}`. A chosen name is used exactly as written in every language.
+	Models map[string]string `json:"models,omitempty"`
+	// Client The client class name, such as `ParcelClient`. Used exactly as written in TypeScript and Python; Go clients are always named Client.
+	Client *Nullable[string] `json:"client,omitempty"`
+}
+
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *NamingConfigParams) UnmarshalJSON(data []byte) error {
+	type plain NamingConfigParams
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["client"]) == "null" {
+		decoded.Client = NullableNull[string]()
+	}
+	*v = NamingConfigParams(decoded)
+	return nil
+}
 
 // TargetAuthenticationConfigParams is an API model. Selects a Project OAuth application for one Target. OAuth server metadata, applications, and identity policy remain Project-owned.
 type TargetAuthenticationConfigParams struct {
@@ -992,6 +1023,7 @@ type ProjectConfigParams struct {
 	Retries *RetryTuning `json:"retries,omitempty"`
 	// Pagination Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
 	Pagination map[string]ProjectConfigParamsPaginationValue `json:"pagination,omitempty"`
+	Naming     *NamingConfigParams                           `json:"naming,omitempty"`
 	Auth       *AuthenticationConfigParams                   `json:"auth,omitempty"`
 	CLI        *CLIBehaviorParams                            `json:"cli,omitempty"`
 	MCP        *MCPBehaviorParams                            `json:"mcp,omitempty"`
@@ -1518,6 +1550,7 @@ type ProjectConfigResponse struct {
 	Retries *RetryTuningResponse `json:"retries,omitempty"`
 	// Pagination Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
 	Pagination map[string]ProjectConfigResponsePaginationValue `json:"pagination,omitempty"`
+	Naming     *NamingConfigResponse                           `json:"naming,omitempty"`
 	Auth       *AuthenticationConfigResponse                   `json:"auth,omitempty"`
 	CLI        *CLIBehaviorResponse                            `json:"cli,omitempty"`
 	MCP        *MCPBehaviorResponse                            `json:"mcp,omitempty"`
@@ -1618,6 +1651,18 @@ type PaginationRuleResponse struct {
 	PageParam       *string `json:"page_param,omitempty"`
 	OffsetParam     *string `json:"offset_param,omitempty"`
 	LimitParam      *string `json:"limit_param,omitempty"`
+}
+
+// NamingConfigResponse is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
+type NamingConfigResponse struct {
+	// Operations The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
+	Operations map[string]string `json:"operations,omitempty"`
+	// Resources New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
+	Resources map[string]string `json:"resources,omitempty"`
+	// Models Model names keyed by the schema's name in components.schemas: `{"customer": "Customer"}`. A chosen name is used exactly as written in every language.
+	Models map[string]string `json:"models,omitempty"`
+	// Client The client class name, such as `ParcelClient`. Used exactly as written in TypeScript and Python; Go clients are always named Client.
+	Client *string `json:"client,omitempty"`
 }
 
 // AuthenticationConfigResponse is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.
@@ -2832,6 +2877,7 @@ type TargetConfigResponse struct {
 	Retries *RetryTuningResponse `json:"retries,omitempty"`
 	// Pagination Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
 	Pagination map[string]TargetConfigResponsePaginationValue `json:"pagination,omitempty"`
+	Naming     *NamingConfigResponse                          `json:"naming,omitempty"`
 	Auth       *TargetAuthenticationConfigResponse            `json:"auth,omitempty"`
 	CLI        *TargetCLIBehaviorResponse                     `json:"cli,omitempty"`
 	MCP        *MCPBehaviorResponse                           `json:"mcp,omitempty"`
@@ -4225,7 +4271,7 @@ type GenerateRequestTarget struct {
 	Type GeneratorKind `json:"type"`
 }
 
-// Config is an API model. Everything Typeship needs beyond the Spec, in one object: generation customization (globals, retries, pagination, readme) and how the generated tooling behaves (cli, mcp, package, docs_url). Plain configuration. Typeship never requires vendor extensions inside the Spec itself. One-shot generation also accepts GraphQL settings here; stored projects keep those settings on their Spec.
+// Config is an API model. Everything Typeship needs beyond the Spec, in one object: generation customization (globals, retries, pagination, naming, readme) and how the generated tooling behaves (cli, mcp, package, docs_url). Plain configuration. Typeship never requires vendor extensions inside the Spec itself. One-shot generation also accepts GraphQL settings here; stored projects keep those settings on their Spec.
 type Config struct {
 	// Globals Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
 	Globals []string `json:"globals,omitempty"`
@@ -4236,6 +4282,7 @@ type Config struct {
 	Retries *RetryTuning `json:"retries,omitempty"`
 	// Pagination Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
 	Pagination map[string]ConfigPaginationValue `json:"pagination,omitempty"`
+	Naming     *NamingConfig                    `json:"naming,omitempty"`
 	Graphql    *GraphqlSettings                 `json:"graphql,omitempty"`
 	Auth       *AuthenticationConfig            `json:"auth,omitempty"`
 	CLI        *CLIBehavior                     `json:"cli,omitempty"`
@@ -4324,6 +4371,18 @@ func (u *ConfigPaginationValue) FromBool(v bool) error {
 	u.union = encoded
 	u.err = nil
 	return nil
+}
+
+// NamingConfig is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
+type NamingConfig struct {
+	// Operations The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
+	Operations map[string]string `json:"operations,omitempty"`
+	// Resources New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
+	Resources map[string]string `json:"resources,omitempty"`
+	// Models Model names keyed by the schema's name in components.schemas: `{"customer": "Customer"}`. A chosen name is used exactly as written in every language.
+	Models map[string]string `json:"models,omitempty"`
+	// Client The client class name, such as `ParcelClient`. Used exactly as written in TypeScript and Python; Go clients are always named Client.
+	Client *string `json:"client,omitempty"`
 }
 
 // AuthenticationConfig is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.

@@ -17,15 +17,21 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	apiclient "github.com/typeship-ax/cli/internal/client"
 )
 
 // stubURL stands for the stub server's address in a reply.
 const stubURL = "__STUB_URL__"
+
+// stubRepeats is how many requests past its replies a stub still answers
+// with the last one.
+const stubRepeats = 3
 
 type stubReply struct {
 	status int
@@ -37,11 +43,14 @@ type stubRequest struct {
 	method string
 	path   string
 	query  url.Values
+	header http.Header
 	body   []byte
 }
 
-// stub answers each request with the next reply (the last one repeats)
-// and records what it received.
+// stub answers each request with the next reply (the last one repeats a
+// few times) and records what it received. A client that keeps calling
+// past that, such as a walk that never stops, fails the test at once
+// instead of hanging until it times out.
 type stub struct {
 	*httptest.Server
 	mu       sync.Mutex
@@ -54,9 +63,16 @@ func newStub(t *testing.T, replies ...stubReply) *stub {
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		s.mu.Lock()
-		s.requests = append(s.requests, stubRequest{method: r.Method, path: r.URL.Path, query: r.URL.Query(), body: body})
+		s.requests = append(s.requests, stubRequest{method: r.Method, path: r.URL.Path, query: r.URL.Query(), header: r.Header.Clone(), body: body})
 		index := len(s.requests) - 1
 		s.mu.Unlock()
+		if index >= len(replies)+stubRepeats {
+			t.Errorf("unexpected request %d (%s %s): the stub has %d replies", index+1, r.Method, r.URL.Path, len(replies))
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, "{\"message\":\"unexpected request\"}")
+			return
+		}
 		if index >= len(replies) {
 			index = len(replies) - 1
 		}
@@ -87,6 +103,22 @@ func (s *stub) expect(t *testing.T, index int, method, path string) {
 	got := s.request(t, index)
 	if got.method != method || got.path != path {
 		t.Fatalf("request = %s %s, want %s %s", got.method, got.path, method, path)
+	}
+}
+
+// expectHeader checks a request header's only value (a credential).
+func (s *stub) expectHeader(t *testing.T, index int, name, value string) {
+	t.Helper()
+	if got := s.request(t, index).header.Values(name); len(got) != 1 || got[0] != value {
+		t.Fatalf("header %s = %q, want %q", name, got, value)
+	}
+}
+
+// expectQuery checks a request query parameter (a credential).
+func (s *stub) expectQuery(t *testing.T, index int, name, value string) {
+	t.Helper()
+	if got := s.request(t, index).query.Get(name); got != value {
+		t.Fatalf("query %s = %q, want %q", name, got, value)
 	}
 }
 
@@ -168,7 +200,7 @@ func TestClientConstructs(t *testing.T) {
 
 // TestProjectsCreate calls POST /projects.
 func TestProjectsCreate(t *testing.T) {
-	stub := newStub(t, stubReply{status: 201, body: `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"disabled":true,"operations":{}},"pagination":{},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
+	stub := newStub(t, stubReply{status: 201, body: `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"idempotency_header":"Idempotency-Key","disabled":true,"operations":{}},"pagination":{},"naming":{"operations":{},"resources":{},"models":{},"client":"example"},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	var body apiclient.CreateProjectRequest
 	decode(t, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"url":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`, &body)
@@ -178,6 +210,7 @@ func TestProjectsCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "POST", `/projects`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example"}`)
 }
 
@@ -190,6 +223,7 @@ func TestSpecsGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "GET", `/specs/spec_2p8m4q7k1v9d6h3c`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"spec_2p8m4q7k1v9d6h3c","object":"spec","project_id":"prj_4f8k2m7x9q1v6b3n"}`)
 }
 
@@ -203,12 +237,13 @@ func TestSpecRevisionsGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "GET", `/spec-revisions/srev_6m1q8v4k2p9d7h3c`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"srev_6m1q8v4k2p9d7h3c","object":"spec_revision","project_id":"prj_4f8k2m7x9q1v6b3n"}`)
 }
 
 // TestTargetsCreate calls POST /targets.
 func TestTargetsCreate(t *testing.T) {
-	stub := newStub(t, stubReply{status: 201, body: `{"id":"tgt_5m8q2v7k1p9d4h6c","object":"target","project_id":"prj_4f8k2m7x9q1v6b3n","spec_id":"spec_2p8m4q7k1v9d6h3c","name":"example","type":"cli","status":"active","release_channel":"stable","version_current":"example","draft_id":"drf_3q7m1v8k2p5d9h4c","checks":{"generated":["build","package","public_entrypoint"],"repository_required":["example"],"customer":[{"name":"example","command":"example"}]},"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"disabled":true,"operations":{}},"pagination":{},"auth":{"oauth_application":"example","environments":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example","relay":true,"unit_tests":true},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"deliveries":[{"id":"dlv_4q8m2v7k1p9d5h6c","object":"delivery","target_id":"tgt_5m8q2v7k1p9d4h6c","type":"repository","status":"active","repository":{"provider":"github","identifier":"parcel-example/api","directory":"example","package_name":"example","module_path":"path/to/file.txt","publish_on_merge":true},"issues":[{"code":"app_not_installed","message":"Hello, world!"}],"required_checks":["example"],"last_event":{"event":"example","status":"queued","created_at":"2026-01-15T12:00:00Z"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z"}],"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
+	stub := newStub(t, stubReply{status: 201, body: `{"id":"tgt_5m8q2v7k1p9d4h6c","object":"target","project_id":"prj_4f8k2m7x9q1v6b3n","spec_id":"spec_2p8m4q7k1v9d6h3c","name":"example","type":"cli","status":"active","release_channel":"stable","version_current":"example","draft_id":"drf_3q7m1v8k2p5d9h4c","checks":{"generated":["build","package","public_entrypoint"],"repository_required":["example"],"customer":[{"name":"example","command":"example"}]},"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"idempotency_header":"Idempotency-Key","disabled":true,"operations":{}},"pagination":{},"naming":{"operations":{},"resources":{},"models":{},"client":"example"},"auth":{"oauth_application":"example","environments":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example","relay":true,"unit_tests":true},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"deliveries":[{"id":"dlv_4q8m2v7k1p9d5h6c","object":"delivery","target_id":"tgt_5m8q2v7k1p9d4h6c","type":"repository","status":"active","repository":{"provider":"github","identifier":"parcel-example/api","directory":"example","package_name":"example","module_path":"path/to/file.txt","publish_on_merge":true},"issues":[{"code":"app_not_installed","message":"Hello, world!"}],"required_checks":["example"],"last_event":{"event":"example","status":"queued","created_at":"2026-01-15T12:00:00Z"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z"}],"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	var body apiclient.TargetCreateRequest
 	decode(t, `{"project_id":"prj_4f8k2m7x9q1v6b3n","name":"Parcel CLI","type":"cli","config":{"cli":{"command_name":"parcel"}},"deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}`, &body)
@@ -218,6 +253,7 @@ func TestTargetsCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "POST", `/targets`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"tgt_5m8q2v7k1p9d4h6c","object":"target","project_id":"prj_4f8k2m7x9q1v6b3n"}`)
 }
 
@@ -233,6 +269,7 @@ func TestDeliveriesCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "POST", `/deliveries`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"dlv_4q8m2v7k1p9d5h6c","object":"delivery","target_id":"tgt_5m8q2v7k1p9d4h6c"}`)
 }
 
@@ -245,6 +282,7 @@ func TestGenerationsGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "GET", `/generations/gen_7h2p5d9c3m8w1k6q`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"gen_7h2p5d9c3m8w1k6q","object":"generation","project_id":"prj_4f8k2m7x9q1v6b3n"}`)
 }
 
@@ -257,6 +295,7 @@ func TestDraftsGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "GET", `/drafts/drf_3q7m1v8k2p5d9h4c`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"drf_3q7m1v8k2p5d9h4c","object":"draft","target_id":"tgt_5m8q2v7k1p9d4h6c"}`)
 }
 
@@ -269,6 +308,7 @@ func TestReleasesGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "GET", `/releases/rel_7m2q8v4k1p9d5h6c`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"rel_7m2q8v4k1p9d5h6c","object":"release","target_id":"tgt_5m8q2v7k1p9d4h6c"}`)
 }
 
@@ -282,6 +322,7 @@ func TestFilesGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "GET", `/files/file_4k8m2v7q1p9d5h6c`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"file_4k8m2v7q1p9d5h6c","object":"file","path":"path/to/file.txt"}`)
 }
 
@@ -297,6 +338,7 @@ func TestPackagesGenerate(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "POST", `/generate`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"object":"package","request_id":"req_3k8m1v6q9p2d7h4c"}`)
 }
 
@@ -309,6 +351,7 @@ func TestOrganizationGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "GET", `/organization`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"id_123","object":"organization","name":"example"}`)
 }
 
@@ -321,28 +364,32 @@ func TestAPIKeysGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub.expect(t, 0, "GET", `/api-keys/apikey_2nY8mR6pQ4vK9cH3`)
+	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	expectFields(t, result, `{"id":"id_123","object":"api_key","name":"example"}`)
 }
 
-// TestNotFoundReturnsNotFoundError maps a 404 to its status family's error type.
-func TestNotFoundReturnsNotFoundError(t *testing.T) {
-	stub := newStub(t, stubReply{status: 404, body: `{"message":"Not found"}`})
+// TestErrorStatusReturnsItsType maps HTTP 401 to *UnauthorizedError with the API's code and request id.
+func TestErrorStatusReturnsItsType(t *testing.T) {
+	stub := newStub(t, stubReply{status: 401, body: `{"code":"test_error","message":"expected failure","request_id":"req_error_body_test"}`, header: map[string]string{"Request-Id": `req_error_stale`}})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	_, err := client.Organization.Get(context.Background())
-	var notFound *apiclient.NotFoundError
-	if !errors.As(err, &notFound) {
-		t.Fatalf("error = %v, want *NotFoundError", err)
+	var apiErr *apiclient.UnauthorizedError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("error = %v, want *UnauthorizedError", err)
 	}
-	if notFound.Status != 404 {
-		t.Fatalf("status = %d, want 404", notFound.Status)
+	if apiErr.Status != 401 || apiErr.Code != "test_error" || apiErr.RequestID != "req_error_body_test" || apiErr.Message != "expected failure" {
+		t.Fatalf("error = status %d, code %q, request id %q, message %q", apiErr.Status, apiErr.Code, apiErr.RequestID, apiErr.Message)
+	}
+	if got := len(stub.requests); got != 1 {
+		t.Fatalf("requests = %d, want 1", got)
 	}
 }
 
 // TestPaginationWalksTwoPages follows the first page to the second.
 func TestPaginationWalksTwoPages(t *testing.T) {
 	stub := newStub(t,
-		stubReply{status: 200, body: `{"object":"list","data":[{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"disabled":true,"operations":{}},"pagination":{},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}],"has_more":true,"next_cursor":"cursor_test_2","request_id":"req_3k8m1v6q9p2d7h4c"}`},
-		stubReply{status: 200, body: `{"object":"list","data":[{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"disabled":true,"operations":{}},"pagination":{},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}],"has_more":false,"next_cursor":"","request_id":"req_3k8m1v6q9p2d7h4c"}`},
+		stubReply{status: 200, body: `{"object":"list","data":[{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"idempotency_header":"Idempotency-Key","disabled":true,"operations":{}},"pagination":{},"naming":{"operations":{},"resources":{},"models":{},"client":"example"},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}],"has_more":true,"next_cursor":"cursor_test_2","request_id":"req_3k8m1v6q9p2d7h4c"}`},
+		stubReply{status: 200, body: `{"object":"list","data":[{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"idempotency_header":"Idempotency-Key","disabled":true,"operations":{}},"pagination":{},"naming":{"operations":{},"resources":{},"models":{},"client":"example"},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}],"has_more":false,"next_cursor":"","request_id":"req_3k8m1v6q9p2d7h4c"}`},
 		stubReply{status: 200, body: `{"object":"list","data":[],"has_more":false,"next_cursor":"","request_id":"req_3k8m1v6q9p2d7h4c"}`},
 	)
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
@@ -358,7 +405,73 @@ func TestPaginationWalksTwoPages(t *testing.T) {
 	if count != 2 {
 		t.Fatalf("items = %d, want 2", count)
 	}
+	if got := len(stub.requests); got != 2 {
+		t.Fatalf("requests = %d, want 2", got)
+	}
 	if got := stub.request(t, 1).query.Get("cursor"); got != "cursor_test_2" {
 		t.Fatalf("second request cursor = %q, want cursor_test_2", got)
+	}
+}
+
+// TestRetryableStatusIsRetried retries a 429 with Retry-After: 0 once, then succeeds.
+func TestRetryableStatusIsRetried(t *testing.T) {
+	stub := newStub(t,
+		stubReply{status: 429, body: `{"code":"rate_limited"}`, header: map[string]string{"Retry-After": `0`}},
+		stubReply{status: 200, body: `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"idempotency_header":"Idempotency-Key","disabled":true,"operations":{}},"pagination":{},"naming":{"operations":{},"resources":{},"models":{},"client":"example"},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`},
+	)
+	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"), apiclient.WithMaxRetries(1), apiclient.WithRetryPolicy(apiclient.RetryPolicy{InitialDelay: time.Millisecond, MaxDelay: time.Millisecond}))
+	if _, err := client.Projects.Get(context.Background(), `prj_4f8k2m7x9q1v6b3n`); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(stub.requests); got != 2 {
+		t.Fatalf("requests = %d, want 2", got)
+	}
+}
+
+// TestRetriedWriteReusesOneGeneratedKey retries a 500 on a keyed write with the same generated idempotency-key.
+func TestRetriedWriteReusesOneGeneratedKey(t *testing.T) {
+	stub := newStub(t,
+		stubReply{status: 500, body: `{"code":"temporary_failure"}`, header: map[string]string{"Retry-After": `0`}},
+		stubReply{status: 201, body: `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"idempotency_header":"Idempotency-Key","disabled":true,"operations":{}},"pagination":{},"naming":{"operations":{},"resources":{},"models":{},"client":"example"},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`},
+	)
+	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"), apiclient.WithMaxRetries(1), apiclient.WithRetryPolicy(apiclient.RetryPolicy{InitialDelay: time.Millisecond, MaxDelay: time.Millisecond}))
+	var body apiclient.CreateProjectRequest
+	decode(t, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"url":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`, &body)
+	params := apiclient.ProjectsCreateParams{}
+	if _, err := client.Projects.Create(context.Background(), body, &params); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(stub.requests); got != 2 {
+		t.Fatalf("requests = %d, want 2", got)
+	}
+	first, second := stub.request(t, 0).header.Values("idempotency-key"), stub.request(t, 1).header.Values("idempotency-key")
+	if len(first) != 1 || !regexp.MustCompile(`^[0-9a-f-]{36}$`).MatchString(first[0]) || len(second) != 1 || second[0] != first[0] {
+		t.Fatalf("keys = %q then %q, want one generated key reused", first, second)
+	}
+}
+
+// TestValidationAcceptsAConformingBody decodes a conforming body with validation on.
+func TestValidationAcceptsAConformingBody(t *testing.T) {
+	stub := newStub(t,
+		stubReply{status: 200, body: `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","deleted":true,"request_id":"req_3k8m1v6q9p2d7h4c"}`},
+	)
+	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"), apiclient.WithValidation(apiclient.ValidateError))
+	params := apiclient.ProjectsDeleteParams{}
+	if _, err := client.Projects.Delete(context.Background(), `prj_4f8k2m7x9q1v6b3n`, &params); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestValidationCatchesADriftedBody returns a *ValidationError for a drifted body.
+func TestValidationCatchesADriftedBody(t *testing.T) {
+	stub := newStub(t,
+		stubReply{status: 200, body: `"__invalid_value__"`},
+	)
+	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"), apiclient.WithValidation(apiclient.ValidateError))
+	params := apiclient.ProjectsDeleteParams{}
+	_, err := client.Projects.Delete(context.Background(), `prj_4f8k2m7x9q1v6b3n`, &params)
+	var invalid *apiclient.ValidationError
+	if !errors.As(err, &invalid) || invalid.Direction != "response" {
+		t.Fatalf("error = %v, want a response *ValidationError", err)
 	}
 }

@@ -261,13 +261,15 @@ type core struct {
 	basicCredential    *authValue
 	oauthCredential    *authValue
 	configurationError error
-	baseURL            string
-	httpClient         *http.Client
-	headers            map[string]authValue
-	query              map[string]authValue
-	userAgent          string
-	timeout            time.Duration
-	maxRetries         int
+	// allowAnonymous lets New build a client with no credential.
+	allowAnonymous bool
+	baseURL        string
+	httpClient     *http.Client
+	headers        map[string]authValue
+	query          map[string]authValue
+	userAgent      string
+	timeout        time.Duration
+	maxRetries     int
 	// maxRetryWait is the longest server-requested wait a retry honors.
 	maxRetryWait time.Duration
 	retry        RetryPolicy
@@ -441,10 +443,13 @@ type request struct {
 	Method      string
 	Path        string
 	Query       map[string]any
-	Headers     map[string]string
-	Body        any
-	BodyKind    string
-	ContentType string
+	// DeepObjectQuery names the query parameters whose slices are indexed
+	// (expand[0]=a), from style: deepObject; other slices repeat the key.
+	DeepObjectQuery []string
+	Headers         map[string]string
+	Body            any
+	BodyKind        string
+	ContentType     string
 	// BodyEncoding is the media type's per-field encoding: a multipart
 	// part's Content-Type, or how a form array is written (delimited or
 	// deepObject).
@@ -557,12 +562,12 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		if req.URL != "" {
 			// A next-page URL (checked against the base origin by the iterator)
 			// replaces the path and query; query credentials still ride along.
-			endpoint, err = c.buildURL(ctx, "", nil, req.Credentials.Query)
+			endpoint, err = c.buildURL(ctx, "", nil, nil, req.Credentials.Query)
 			if err == nil {
 				endpoint, err = withURLQuery(req.URL, endpoint)
 			}
 		} else {
-			endpoint, err = c.buildURL(ctx, req.Path, req.Query, req.Credentials.Query)
+			endpoint, err = c.buildURL(ctx, req.Path, req.Query, req.DeepObjectQuery, req.Credentials.Query)
 		}
 		if err != nil {
 			return err
@@ -588,14 +593,14 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			})
 			if attempt < attempts && retryAllowed && ctx.Err() == nil {
 				if automaticKey {
-					original = &TransportError{Code: "transport_error", Method: req.Method, URL: endpoint, Err: err}
+					original = &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
 				}
 				if sleepErr := sleepCtx(ctx, backoff(attempt, policy)); sleepErr != nil {
 					return sleepErr
 				}
 				continue
 			}
-			transportErr := &TransportError{Code: "transport_error", Method: req.Method, URL: endpoint, Err: err}
+			transportErr := &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
 			if c.onError != nil {
 				c.onError(transportErr, req.Method, req.Path)
 			}
@@ -625,7 +630,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				}
 				continue
 			}
-			return &TransportError{Code: "transport_error", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: endpoint, Err: readErr}
+			return &TransportError{Code: "transport_error", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: redactURL(endpoint), Err: readErr}
 		}
 
 		// A conditional request matched: nothing changed. Returned as an
@@ -717,7 +722,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		return apiErr
 	}
 
-	return &TransportError{Code: "transport_error", Method: req.Method, URL: endpoint, Err: lastErr}
+	return &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: lastErr}
 }
 
 func requestIDFromBody(body []byte) string {
@@ -795,7 +800,7 @@ func (c *core) attempt(ctx context.Context, httpReq *http.Request, timeout time.
 	}
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, redactURLError(err)
 	}
 	if c.onResponse != nil {
 		c.onResponse(resp)
@@ -803,6 +808,40 @@ func (c *core) attempt(ctx context.Context, httpReq *http.Request, timeout time.
 	body, readErr := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	return resp, body, readErr
+}
+
+// redactURL returns raw without userinfo or query values, which can carry
+// credentials (api_key, signatures), for error messages and debug events.
+func redactURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "[unparseable URL]"
+	}
+	u.User = nil
+	if u.RawQuery != "" {
+		pairs := strings.Split(u.RawQuery, "&")
+		for i, pair := range pairs {
+			name, _, hasValue := strings.Cut(pair, "=")
+			if hasValue {
+				pairs[i] = name + "=[REDACTED]"
+			} else {
+				pairs[i] = "[REDACTED]"
+			}
+		}
+		u.RawQuery = strings.Join(pairs, "&")
+	}
+	u.ForceQuery = false
+	u.Fragment, u.RawFragment = "", ""
+	return u.String()
+}
+
+// redactURLError redacts the request URL that a *url.Error from
+// http.Client.Do repeats in its message.
+func redactURLError(err error) error {
+	if urlErr, ok := err.(*url.Error); ok {
+		urlErr.URL = redactURL(urlErr.URL)
+	}
+	return err
 }
 
 // decodeBody fills out from a success body. JSON is unmarshaled; a text or
@@ -889,7 +928,7 @@ func withURLQuery(target string, authenticated string) (string, error) {
 	return parsed.String(), nil
 }
 
-func (c *core) buildURL(ctx context.Context, path string, query map[string]any, authQuery ...map[string]authValue) (string, error) {
+func (c *core) buildURL(ctx context.Context, path string, query map[string]any, deepObject []string, authQuery ...map[string]authValue) (string, error) {
 	endpoint := strings.TrimRight(c.baseURL, "/") + path
 	values := url.Values{}
 	for _, source := range append([]map[string]authValue{c.query}, authQuery...) {
@@ -903,7 +942,7 @@ func (c *core) buildURL(ctx context.Context, path string, query map[string]any, 
 			}
 		}
 	}
-	encodeDeep(values, query)
+	encodeDeep(values, query, deepObject)
 	if len(values) == 0 {
 		return endpoint, nil
 	}
@@ -915,15 +954,18 @@ func (c *core) buildURL(ctx context.Context, path string, query map[string]any, 
 }
 
 // encodeDeep flattens nested values into bracketed keys:
-// {"created": {"gte": 5}} becomes created[gte]=5.
-func encodeDeep(values url.Values, params map[string]any) {
+// {"created": {"gte": 5}} becomes created[gte]=5. A top-level slice repeats
+// its key (ids=a&ids=b), OpenAPI's form/explode default, unless the
+// parameter is a deepObject, whose items are indexed (expand[0]=a), as
+// Stripe reads them.
+func encodeDeep(values url.Values, params map[string]any, deepObject []string) {
 	keys := make([]string, 0, len(params))
 	for key := range params {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		addDeep(values.Add, key, params[key], true)
+		addDeep(values.Add, key, params[key], !stringIn(deepObject, key))
 	}
 }
 

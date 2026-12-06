@@ -7,6 +7,57 @@
 
 
 
+
+## 0.26.0 (2026-12-06) (3 breaking)
+
+### Added
+- `specRevisions.files.list()`: GET `/spec-revisions/{spec_revision_id}/files`
+- `generations.files.list()`: GET `/generations/{generation_id}/files`
+- `drafts.files.list()`: GET `/drafts/{draft_id}/files`
+
+### Removed (breaking)
+- `specRevisions.listFiles()`: GET `/spec-revisions/{spec_revision_id}/files`
+- `generations.listFiles()`: GET `/generations/{generation_id}/files`
+- `drafts.listFiles()`: GET `/drafts/{draft_id}/files`
+
+### Changed
+- `projects.create()`
+  - `body-field-type-changed`: request body.targets\[\].config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.targets\[\].config.naming added: NamingConfig \(optional\)
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `projects.list()`
+  - `return-type-changed`: response.data\[\].config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.data\[\].config.naming added: NamingConfigResponse \(optional\)
+- `projects.get()`
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `projects.update()`
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `targets.create()`
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `targets.list()`
+  - `return-type-changed`: response.data\[\].config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.data\[\].config.naming added: NamingConfigResponse \(optional\)
+- `targets.get()`
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `targets.update()`
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `packages.generate()`
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
 ## 0.25.0 (2026-12-05) (12 breaking)
 
 ### Changed

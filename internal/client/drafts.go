@@ -13,6 +13,8 @@ import (
 // DraftsService accesses the drafts endpoints.
 type DraftsService struct {
 	core *core
+
+	Files *DraftsFilesService
 }
 
 // DraftsListParams are the inputs for DraftsService.List.
@@ -31,16 +33,6 @@ type DraftsListParams struct {
 type DraftsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
-}
-
-// DraftsListFilesParams are the inputs for DraftsService.ListFiles.
-type DraftsListFilesParams struct {
-	// Filter conflicted: conflicts only. customized: files that differ from the last merged package. history: files affected by a default-branch history rewrite. Omit for conflicted and customized files.
-	Filter *DraftsListFilesParamsFilter `json:"-"`
-	// Limit Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid.
-	Limit *int64 `json:"-"`
-	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
-	Cursor *string `json:"-"`
 }
 
 // List Drafts.
@@ -142,52 +134,6 @@ func (s *DraftsService) Update(ctx context.Context, draftID string, body DraftUp
 		return nil, err
 	}
 	return &out, nil
-}
-
-// ListFiles — list a Draft's files.
-//
-// Lists the Draft's files that differ from the last merged package or need a conflict decision, ordered by path, without file content. Each conflict names its kind, the saved decision, and the sides you can read with getFile. With `filter=history`, lists files affected by a default-branch history rewrite; the list is empty when none is pending.
-//
-// Returns `409 resource_changed` while Typeship is carrying the Draft's latest commit forward (status working), or when the Draft changes between pages.
-//
-// GET /drafts/{draft_id}/files
-//
-// Returns an iterator that fetches pages lazily:
-//
-//	it := client.Drafts.ListFiles(ctx, id, nil)
-//	for it.Next() {
-//		item := it.Value()
-//	}
-//	if err := it.Err(); err != nil { ... }
-func (s *DraftsService) ListFiles(ctx context.Context, draftID string, params *DraftsListFilesParams, opts ...RequestOption) *Iter[DraftFile] {
-	query := map[string]any{}
-	if params != nil {
-		if params.Filter != nil {
-			query["filter"] = *params.Filter
-		}
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-	}
-	req := request{
-		Method:     "GET",
-		Path:       fmt.Sprintf("/drafts/%s/files", url.PathEscape(draftID)),
-		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
-		SchemaKey:  "drafts.listFiles",
-		Idempotent: true,
-	}
-	return newIter[DraftFile](ctx, s.core, req, opts, pageConfig{
-		Style:           "cursor",
-		ItemsField:      "data",
-		CursorParam:     "cursor",
-		NextCursorField: "next_cursor",
-		HasMoreField:    "has_more",
-		LimitParam:      "limit",
-	})
 }
 
 // Resolve Draft conflicts.

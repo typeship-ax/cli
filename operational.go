@@ -930,6 +930,14 @@ func runMcpCommand(args []string, stdout, stderr io.Writer) (int, bool) {
 
 const upgradeModulePath = "github.com/typeship-ax/cli"
 
+// upgradeInstallDirEnv names the release installers' directory variable; it
+// is empty when this CLI's releases attach no installers.
+const upgradeInstallDirEnv = "TYPESHIP_INSTALL_DIR"
+
+// upgradeInstallerURL is this platform's installer on the release that
+// upgradeReleaseLatest selected, or empty when that release has none.
+var upgradeInstallerURL string
+
 // upgradeChannelLabel returns a human-readable installation channel name.
 func upgradeChannelLabel(channel string) string {
 	if channel == "go-install" {
@@ -970,6 +978,28 @@ func upgradeNextSteps(channel string) []string {
 	case "go-install":
 		return []string{"Run: go install " + upgradeModulePath + "@latest", "This produces the module directory's command name; rename the downloaded or built executable to " + bin + " (" + bin + ".exe on Windows) and replace the existing installation."}
 	case "release":
+		if upgradeInstallerURL != "" {
+			// Reinstall where this executable already is, so the new version
+			// replaces it instead of landing in the installer's default.
+			dir := ""
+			if self, err := os.Executable(); err == nil {
+				if resolved, err := filepath.EvalSymlinks(self); err == nil {
+					dir = filepath.Dir(resolved)
+				}
+			}
+			if runtime.GOOS == "windows" {
+				assign := ""
+				if dir != "" {
+					assign = "$env:" + upgradeInstallDirEnv + " = '" + strings.ReplaceAll(dir, "'", "''") + "'; "
+				}
+				return []string{"Run in PowerShell: " + assign + "irm " + upgradeInstallerURL + " | iex"}
+			}
+			assign := ""
+			if dir != "" {
+				assign = upgradeInstallDirEnv + "='" + strings.ReplaceAll(dir, "'", "'\\''") + "' "
+			}
+			return []string{"Run: curl -fsSL " + upgradeInstallerURL + " | " + assign + "sh"}
+		}
 		if url := upgradeReleasesURL(); url != "" {
 			return []string{"Select the latest " + bin + " executable release: " + strings.TrimSuffix(url, "/latest"), "Verify the archive against checksums.txt, then replace the installed " + bin + " executable (" + bin + ".exe on Windows)."}
 		}
@@ -1037,7 +1067,11 @@ func upgradeReleaseLatest(timeout time.Duration) (string, error) {
 	if err := json.NewDecoder(io.LimitReader(response.Body, 2<<20)).Decode(&releases); err != nil {
 		return "", fmt.Errorf("could not read executable release metadata: %w", err)
 	}
-	latest := ""
+	installerName := "install.sh"
+	if runtime.GOOS == "windows" {
+		installerName = "install.ps1"
+	}
+	latest, installer := "", ""
 	tagVersion := regexp.MustCompile(`(?:^v|[-/]v)([0-9]+\.[0-9]+\.[0-9]+(?:\+[0-9A-Za-z.-]+)?)$`)
 	for _, release := range releases {
 		match := tagVersion.FindStringSubmatch(release.Tag)
@@ -1045,18 +1079,23 @@ func upgradeReleaseLatest(timeout time.Duration) (string, error) {
 			continue
 		}
 		candidate := match[1]
-		archive, checksums := false, false
+		archive, checksums, attached := false, false, false
 		for _, asset := range release.Assets {
 			archive = archive || asset.Name == upgradeArchiveName(candidate)
 			checksums = checksums || asset.Name == "checksums.txt"
+			attached = attached || asset.Name == installerName
 		}
 		if archive && checksums && (latest == "" || upgradeSemverLess(latest, candidate)) {
-			latest = candidate
+			latest, installer = candidate, ""
+			if attached && upgradeInstallDirEnv != "" {
+				installer = "https://github.com/" + repository + "/releases/download/" + release.Tag + "/" + installerName
+			}
 		}
 	}
 	if latest == "" {
 		return "", fmt.Errorf("no stable executable release with this platform's versioned archive and checksums.txt was found among the latest 100 releases")
 	}
+	upgradeInstallerURL = installer
 	return latest, nil
 }
 
@@ -1244,7 +1283,7 @@ func runUpgradeCommand(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	rest := args[1:]
 	if hasFlag(rest, "--help") || hasFlag(rest, "-h") {
-		fmt.Fprintln(stdout, bin+" upgrade — update this "+bin+" binary\n\n  "+bin+" upgrade            install the latest published version for this install channel\n  "+bin+" upgrade --check    report current vs latest without installing\n\nRelease archives check GitHub releases; Go installations check "+upgradeModulePath+" through GOPROXY. Archive replacement is manual with checksum verification. Go upgrades preserve the installed filename. Only upgrade checks versions; this CLI sends no automatic update notices.")
+		fmt.Fprintln(stdout, bin+" upgrade — update this "+bin+" binary\n\n  "+bin+" upgrade            Go installs: install the latest version in place; other installs: print the command that installs it\n  "+bin+" upgrade --check    report current vs latest without installing\n\nRelease archives check GitHub releases; Go installations check "+upgradeModulePath+" through GOPROXY. Installer and archive installs cannot replace themselves: rerun the install command that '"+bin+" upgrade --check' prints. Go upgrades preserve the installed filename. Only upgrade checks versions; this CLI sends no automatic update notices.")
 		return 0, true
 	}
 	// The upgrade surface is closed: every argument is validated before any
@@ -2651,7 +2690,13 @@ func runInitCommand(args, surfaceArgs []string, stdout, stderr io.Writer) (int, 
 		return 0, false
 	}
 	if hasFlag(args[1:], "--help") || hasFlag(args[1:], "-h") {
-		fmt.Fprintln(stdout, bin+" init [--agents-md] [-k <credential>]")
+		usage := bin + " init [--agents-md]"
+		credentialLine := ""
+		if len(authScalarFlags) > 0 {
+			usage += " [-k <credential>]"
+			credentialLine = "\n  -k <credential>  Save a credential for this machine, verified first when the API has an identity operation"
+		}
+		fmt.Fprintln(stdout, usage+"\n\nSet up this machine and report the credential, AGENTS.md, skills, and MCP status as JSON."+credentialLine+"\n  --agents-md      Write "+bin+" guidance for coding agents into ./AGENTS.md, replacing an earlier "+bin+" block\n\ninit does not install skills or configure MCP clients.")
 		return 0, true
 	}
 	for i := 1; i < len(args); i++ {

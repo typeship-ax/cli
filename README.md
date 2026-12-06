@@ -6,9 +6,29 @@ Resolve an OpenAPI or GraphQL Spec, diagnose it, and keep every selected CLI, MC
 
 ## Installation
 
-When executable archives are published, download the archive for your operating system and architecture, verify it against `checksums.txt`, and put `typeship` on your PATH (`typeship.exe` on Windows).
+Install the latest release on Linux or macOS:
 
-Running a release executable needs no language runtime.
+```sh
+curl -fsSL https://github.com/typeship-ax/cli/releases/latest/download/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://github.com/typeship-ax/cli/releases/latest/download/install.ps1 | iex
+```
+
+The installer downloads the archive for your operating system and architecture, verifies it against the release's `checksums.txt`, and installs `typeship` in `~/.local/bin` (`%LOCALAPPDATA%\Programs\typeship` on Windows, which it adds to your user PATH). Running typeship needs no language runtime. To install somewhere else, set `TYPESHIP_INSTALL_DIR` for the installer:
+
+```sh
+curl -fsSL https://github.com/typeship-ax/cli/releases/latest/download/install.sh | TYPESHIP_INSTALL_DIR="$HOME/bin" sh
+```
+
+```powershell
+$env:TYPESHIP_INSTALL_DIR = 'D:\tools'; irm https://github.com/typeship-ax/cli/releases/latest/download/install.ps1 | iex
+```
+
+To install by hand, download the archive and `checksums.txt` from the [releases page](https://github.com/typeship-ax/cli/releases), verify the archive, and put `typeship` on your PATH (`typeship.exe` on Windows).
 
 To build this source package, install Go 1.21 or later and run `go build -o typeship .` from this directory.
 
@@ -19,7 +39,7 @@ typeship --help
 typeship help --json
 ```
 
-This CLI has 42 commands across 12 resources.
+This CLI has 42 commands across 15 resources.
 Use `typeship <resource> <command> --help` to discover the inputs
 for an operation. Commands print JSON to stdout; errors use stderr and a nonzero exit code.
 Exit codes are 0 for success, 1 for API or runtime failures, and 2 for invalid usage.

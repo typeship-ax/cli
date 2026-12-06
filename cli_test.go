@@ -1000,7 +1000,7 @@ func TestDryRunPreview(t *testing.T) {
 	if err := os.WriteFile(filePath, []byte("avatar-preview-data"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	code, stdout, stderr = runCLI("accounts", "upload-avatar", "acc_1", "--image", filePath, "--token", "preview-secret", "--dry-run")
+	code, stdout, stderr = runCLI("accounts-avatar", "upload", "acc_1", "--image", filePath, "--token", "preview-secret", "--dry-run")
 	var multipartPreview struct {
 		Body string `json:"body"`
 	}

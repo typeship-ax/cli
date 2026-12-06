@@ -144,8 +144,8 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 		return run_SpecRevisions_List(c, ctx, positionals, values, data)
 	case "SpecRevisions.Get":
 		return run_SpecRevisions_Get(c, ctx, positionals, values, data)
-	case "SpecRevisions.ListFiles":
-		return run_SpecRevisions_ListFiles(c, ctx, positionals, values, data)
+	case "SpecRevisionsFiles.List":
+		return run_SpecRevisionsFiles_List(c, ctx, positionals, values, data)
 	case "Targets.Create":
 		return run_Targets_Create(c, ctx, positionals, values, data)
 	case "Targets.List":
@@ -172,20 +172,20 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 		return run_Generations_Get(c, ctx, positionals, values, data)
 	case "Generations.List":
 		return run_Generations_List(c, ctx, positionals, values, data)
-	case "Generations.ListFiles":
-		return run_Generations_ListFiles(c, ctx, positionals, values, data)
+	case "GenerationsFiles.List":
+		return run_GenerationsFiles_List(c, ctx, positionals, values, data)
 	case "Drafts.List":
 		return run_Drafts_List(c, ctx, positionals, values, data)
 	case "Drafts.Get":
 		return run_Drafts_Get(c, ctx, positionals, values, data)
 	case "Drafts.Update":
 		return run_Drafts_Update(c, ctx, positionals, values, data)
-	case "Drafts.ListFiles":
-		return run_Drafts_ListFiles(c, ctx, positionals, values, data)
 	case "Drafts.Resolve":
 		return run_Drafts_Resolve(c, ctx, positionals, values, data)
 	case "Drafts.Recover":
 		return run_Drafts_Recover(c, ctx, positionals, values, data)
+	case "DraftsFiles.List":
+		return run_DraftsFiles_List(c, ctx, positionals, values, data)
 	case "Releases.List":
 		return run_Releases_List(c, ctx, positionals, values, data)
 	case "Releases.Get":
@@ -222,9 +222,9 @@ func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []strin
 		}
 		if raw, ok := fields["config"]; ok {
 			if string(raw) == "null" {
-				body.Config = sdk.NullableNull[sdk.ProjectConfigParams]()
+				body.Config = sdk.NullableNull[sdk.ProjectConfig]()
 			} else {
-				var value sdk.ProjectConfigParams
+				var value sdk.ProjectConfig
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -245,7 +245,7 @@ func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []strin
 		body.Name = fv
 	}
 	if v, ok := values["spec"]; ok {
-		var fv sdk.SpecFieldsParams
+		var fv sdk.SpecFields
 		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 			return nil, usageErrorf("--spec: invalid JSON: %w", err)
 		}
@@ -256,9 +256,9 @@ func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []strin
 		if !v.isList && v.scalar != "" {
 			list = []string{v.scalar}
 		}
-		items := make([]sdk.InitialTargetFieldsParams, 0, len(list))
+		items := make([]sdk.InitialTargetFields, 0, len(list))
 		for _, raw := range list {
-			var iv sdk.InitialTargetFieldsParams
+			var iv sdk.InitialTargetFields
 			if err := json.Unmarshal([]byte(raw), &iv); err != nil {
 				return nil, usageErrorf("--targets: invalid JSON: %w", err)
 			}
@@ -276,9 +276,9 @@ func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []strin
 	}
 	if v, ok := values["config"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Config = sdk.NullableNull[sdk.ProjectConfigParams]()
+			body.Config = sdk.NullableNull[sdk.ProjectConfig]()
 		} else {
-			var fv sdk.ProjectConfigParams
+			var fv sdk.ProjectConfig
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--config: invalid JSON: %w", err)
 			}
@@ -341,9 +341,9 @@ func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []strin
 		}
 		if raw, ok := fields["config"]; ok {
 			if string(raw) == "null" {
-				body.Config = sdk.NullableNull[sdk.ProjectConfigParams]()
+				body.Config = sdk.NullableNull[sdk.ProjectConfig]()
 			} else {
-				var value sdk.ProjectConfigParams
+				var value sdk.ProjectConfig
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -373,9 +373,9 @@ func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []strin
 	}
 	if v, ok := values["config"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Config = sdk.NullableNull[sdk.ProjectConfigParams]()
+			body.Config = sdk.NullableNull[sdk.ProjectConfig]()
 		} else {
-			var fv sdk.ProjectConfigParams
+			var fv sdk.ProjectConfig
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--config: invalid JSON: %w", err)
 			}
@@ -524,9 +524,9 @@ func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, 
 		if !v.isList && v.scalar != "" {
 			list = []string{v.scalar}
 		}
-		items := make([]sdk.SpecPatchParams, 0, len(list))
+		items := make([]sdk.SpecPatch, 0, len(list))
 		for _, raw := range list {
-			var iv sdk.SpecPatchParams
+			var iv sdk.SpecPatch
 			if err := json.Unmarshal([]byte(raw), &iv); err != nil {
 				return nil, usageErrorf("--patches: invalid JSON: %w", err)
 			}
@@ -635,11 +635,11 @@ func run_SpecRevisions_Get(c *sdk.Client, ctx context.Context, positionals []str
 	return out, nil
 }
 
-// run_SpecRevisions_ListFiles calls c.SpecRevisions.ListFiles with request data built from
+// run_SpecRevisionsFiles_List calls c.SpecRevisions.Files.List with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_SpecRevisions_ListFiles(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	params := &sdk.SpecRevisionsListFilesParams{}
+func run_SpecRevisionsFiles_List(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.SpecRevisionsFilesListParams{}
 	if v, ok := values["limit"]; ok {
 		n, err := strconv.ParseInt(v.scalar, 10, 64)
 		if err != nil {
@@ -652,7 +652,7 @@ func run_SpecRevisions_ListFiles(c *sdk.Client, ctx context.Context, positionals
 		fv := v.scalar
 		params.Cursor = &fv
 	}
-	it := c.SpecRevisions.ListFiles(ctx, positionals[0], params)
+	it := c.SpecRevisions.Files.List(ctx, positionals[0], params)
 	return &cliIterAdapter[sdk.SpecRevisionFile]{it: it}, nil
 }
 
@@ -668,9 +668,9 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 		}
 		if raw, ok := fields["config"]; ok {
 			if string(raw) == "null" {
-				body.Config = sdk.NullableNull[sdk.TargetConfigParams]()
+				body.Config = sdk.NullableNull[sdk.TargetConfig]()
 			} else {
-				var value sdk.TargetConfigParams
+				var value sdk.TargetConfig
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -724,9 +724,9 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 	}
 	if v, ok := values["config"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Config = sdk.NullableNull[sdk.TargetConfigParams]()
+			body.Config = sdk.NullableNull[sdk.TargetConfig]()
 		} else {
-			var fv sdk.TargetConfigParams
+			var fv sdk.TargetConfig
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--config: invalid JSON: %w", err)
 			}
@@ -808,9 +808,9 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 		}
 		if raw, ok := fields["config"]; ok {
 			if string(raw) == "null" {
-				body.Config = sdk.NullableNull[sdk.TargetConfigParams]()
+				body.Config = sdk.NullableNull[sdk.TargetConfig]()
 			} else {
-				var value sdk.TargetConfigParams
+				var value sdk.TargetConfig
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -853,9 +853,9 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 	}
 	if v, ok := values["config"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Config = sdk.NullableNull[sdk.TargetConfigParams]()
+			body.Config = sdk.NullableNull[sdk.TargetConfig]()
 		} else {
-			var fv sdk.TargetConfigParams
+			var fv sdk.TargetConfig
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--config: invalid JSON: %w", err)
 			}
@@ -1071,11 +1071,11 @@ func run_Generations_List(c *sdk.Client, ctx context.Context, positionals []stri
 	return &cliIterAdapter[sdk.Generation]{it: it}, nil
 }
 
-// run_Generations_ListFiles calls c.Generations.ListFiles with request data built from
+// run_GenerationsFiles_List calls c.Generations.Files.List with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Generations_ListFiles(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	params := &sdk.GenerationsListFilesParams{}
+func run_GenerationsFiles_List(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.GenerationsFilesListParams{}
 	if v, ok := values["limit"]; ok {
 		n, err := strconv.ParseInt(v.scalar, 10, 64)
 		if err != nil {
@@ -1088,7 +1088,7 @@ func run_Generations_ListFiles(c *sdk.Client, ctx context.Context, positionals [
 		fv := v.scalar
 		params.Cursor = &fv
 	}
-	it := c.Generations.ListFiles(ctx, positionals[0], params)
+	it := c.Generations.Files.List(ctx, positionals[0], params)
 	return &cliIterAdapter[sdk.File]{it: it}, nil
 }
 
@@ -1165,34 +1165,6 @@ func run_Drafts_Update(c *sdk.Client, ctx context.Context, positionals []string,
 	return out, nil
 }
 
-// run_Drafts_ListFiles calls c.Drafts.ListFiles with request data built from
-// positional path arguments, flag values, and the --data payload, and returns
-// its result.
-func run_Drafts_ListFiles(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	params := &sdk.DraftsListFilesParams{}
-	if v, ok := values["filter"]; ok {
-		if !containsStr([]string{"conflicted", "customized", "history"}, v.scalar) {
-			return nil, usageErrorf("--filter: expected one of conflicted, customized, history, got %q", v.scalar)
-		}
-		fv := sdk.DraftsListFilesParamsFilter(v.scalar)
-		params.Filter = &fv
-	}
-	if v, ok := values["limit"]; ok {
-		n, err := strconv.ParseInt(v.scalar, 10, 64)
-		if err != nil {
-			return nil, usageErrorf("--limit: expected an integer, got %q", v.scalar)
-		}
-		fv := n
-		params.Limit = &fv
-	}
-	if v, ok := values["cursor"]; ok {
-		fv := v.scalar
-		params.Cursor = &fv
-	}
-	it := c.Drafts.ListFiles(ctx, positionals[0], params)
-	return &cliIterAdapter[sdk.DraftFile]{it: it}, nil
-}
-
 // run_Drafts_Resolve calls c.Drafts.Resolve with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
@@ -1256,6 +1228,34 @@ func run_Drafts_Recover(c *sdk.Client, ctx context.Context, positionals []string
 		return nil, err
 	}
 	return out, nil
+}
+
+// run_DraftsFiles_List calls c.Drafts.Files.List with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_DraftsFiles_List(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.DraftsFilesListParams{}
+	if v, ok := values["filter"]; ok {
+		if !containsStr([]string{"conflicted", "customized", "history"}, v.scalar) {
+			return nil, usageErrorf("--filter: expected one of conflicted, customized, history, got %q", v.scalar)
+		}
+		fv := sdk.DraftsFilesListParamsFilter(v.scalar)
+		params.Filter = &fv
+	}
+	if v, ok := values["limit"]; ok {
+		n, err := strconv.ParseInt(v.scalar, 10, 64)
+		if err != nil {
+			return nil, usageErrorf("--limit: expected an integer, got %q", v.scalar)
+		}
+		fv := n
+		params.Limit = &fv
+	}
+	if v, ok := values["cursor"]; ok {
+		fv := v.scalar
+		params.Cursor = &fv
+	}
+	it := c.Drafts.Files.List(ctx, positionals[0], params)
+	return &cliIterAdapter[sdk.DraftFile]{it: it}, nil
 }
 
 // run_Releases_List calls c.Releases.List with request data built from

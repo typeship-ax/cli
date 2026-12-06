@@ -169,7 +169,8 @@ jobs:
           if gh release view "$CANONICAL_TAG" >/dev/null 2>&1; then
             test "$(gh release view "$CANONICAL_TAG" --json tagName --jq .tagName)" = "$CANONICAL_TAG"
           else
-            gh release create "$CANONICAL_TAG" --title "$VERSION" --notes-file "$RUNNER_TEMP/typeship-release-notes.md" --verify-tag
+            case "${VERSION%%+*}" in *-*) prerelease=--prerelease ;; *) prerelease= ;; esac
+            gh release create "$CANONICAL_TAG" --title "$VERSION" --notes-file "$RUNNER_TEMP/typeship-release-notes.md" --verify-tag $prerelease
           fi
           test "$OUTPUT" = cli || echo "ARTIFACT_DIGEST=git:$release_sha" >> "$GITHUB_ENV"
           echo "REGISTRY_URL=https://github.com/$GITHUB_REPOSITORY/releases/tag/$CANONICAL_TAG" >> "$GITHUB_ENV"
@@ -200,6 +201,13 @@ jobs:
           }
           while read -r _ name; do attach "$name"; done < dist/checksums.txt
           attach checksums.txt
+          # Generated installers install the release they are attached to.
+          for installer in install.sh install.ps1; do
+            if [ -f "$installer" ]; then
+              sed -e "s|__RELEASE_TAG__|$CANONICAL_TAG|" -e "s|__RELEASE_VERSION__|$VERSION|" "$installer" > "dist/$installer"
+              attach "$installer"
+            fi
+          done
           echo "ARTIFACT_DIGEST=git:$(git rev-parse HEAD)+sha256:$(sha256sum dist/checksums.txt | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Build and publish npm package
         if: matrix.destination == 'npm'

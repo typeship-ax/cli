@@ -30,7 +30,7 @@ const bin = "typeship"
 // version is the version the CLI reports. Release builds stamp version and
 // builtBy at link time with -X (see .goreleaser.yml); builtBy marks the
 // production channel for `upgrade`'s install-channel detection.
-var version = "0.25.0"
+var version = "0.26.0"
 var builtBy = ""
 var authFlags = []string{"base-url", "credentials", "token", "subject", "account", "organization"}
 
@@ -39,9 +39,9 @@ var authFlags = []string{"base-url", "credentials", "token", "subject", "account
 // it with the resolved credentials, and `auth check --live` verifies the
 // credential through it. When whoamiEnabled is false the API has none, and
 // whoami falls back to reporting which credential the CLI would use.
-const whoamiResource = ""
-const whoamiCommand = ""
-const whoamiEnabled = false
+const whoamiResource = "organization"
+const whoamiCommand = "get"
+const whoamiEnabled = true
 
 func pushFieldsToQuery(op opDef, values map[string]opFlagValue) {
 	fields := values["__fields"].scalar
@@ -331,6 +331,17 @@ func colorFor(args []string) bool {
 	return false
 }
 
+// specRejected reports a 422 whose first error is spec_error: the API could
+// not read the spec it was given, as the MCP servers classify it.
+func specRejected(body []byte) bool {
+	var parsed struct {
+		Errors []struct {
+			Code string `json:"code"`
+		} `json:"errors"`
+	}
+	return json.Unmarshal(body, &parsed) == nil && len(parsed.Errors) > 0 && parsed.Errors[0].Code == "spec_error"
+}
+
 // failureCode classifies SDK, transport, and validation errors into stable
 // CLI issue codes.
 func failureCode(err error) string {
@@ -351,12 +362,14 @@ func failureCode(err error) string {
 			return "NOT_FOUND"
 		case api.Status == 429:
 			return "RATE_LIMITED"
-		case api.Status == 422:
+		case api.Status == 422 && specRejected(api.Body):
+			return "SPEC_INVALID"
+		case api.Status == 400 || api.Status == 409 || api.Status == 413 || api.Status == 422:
 			return "INVALID_REQUEST"
 		case api.Status >= 500:
 			return "SERVER_ERROR"
 		default:
-			return "INVALID_REQUEST"
+			return "CALL_FAILED"
 		}
 	}
 	var pagination *sdk.PaginationError
@@ -576,6 +589,8 @@ func failureNextStep(code string, api *sdk.APIError) string {
 		return "Check the identifier; list the resource first to find the right one."
 	case "INVALID_REQUEST":
 		return "Correct the argument the error names, then run the command again."
+	case "SPEC_INVALID":
+		return "The API rejected the spec it was given; its error message names the invalid part. Fix the spec, then run the command again."
 	case "SERVER_ERROR":
 		return "Retry once with backoff. If it persists, report the request_id in detail."
 	}
@@ -1233,7 +1248,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	data, err = validateOperationInput(*op, positionals, values, data)
 	if err != nil {
-		return writeFailure(args, stdout, stderr, "INVALID_USAGE", err.Error(), nil, []string{"Correct the input named in the message; no request was sent."}, 2)
+		message := err.Error()
+		for _, p := range op.Params {
+			v, supplied := values[p.Flag]
+			if supplied && (p.Type == "json" || p.Type == "object") && strings.HasPrefix(message, "--"+p.Flag+":") && !looksLikeJSON(strings.TrimSpace(v.scalar)) {
+				message = "--" + p.Flag + " takes JSON, not a bare value (" + message + ")"
+			}
+		}
+		next := []string{"Correct the input named in the message; no request was sent."}
+		if example := helpExample(op.Help); example != "" {
+			next = append(next, "Example: "+example)
+		}
+		return writeFailure(args, stdout, stderr, "INVALID_USAGE", message, nil, next, 2)
 	}
 	if route, ok := streamRoutes[op.Resource+" "+op.Command]; ok {
 		value, supplied := values[route.flag]
@@ -1419,11 +1445,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if op.Paginated {
 			collectionField = "items"
 		}
-		rendered, renderErr := renderValue(result, values["__fields"].scalar, values["__out"].scalar, op.BundleField, collectionField)
+		// Write the bundle first and summarize the whole response, then
+		// project it: --fields must not hide what the summary reports.
+		written, renderErr := renderValue(result, "", values["__out"].scalar, op.BundleField, collectionField)
+		if renderErr == nil {
+			result, renderErr = projectCollection(written, values["__fields"].scalar, collectionField)
+		}
 		if renderErr != nil {
 			return writeFailure(args, stdout, stderr, "CALL_FAILED", "could not render response", renderErr.Error(), nil, 1)
 		}
-		result = rendered
+		if values["__out"].scalar != "" && op.BundleField != "" && isTTY(stderr) && modeFor(args, stdout) == humanMode {
+			fmt.Fprintln(stderr, bundleSummary(written))
+		}
 	}
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
@@ -1431,6 +1464,59 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stdout, string(out))
 	return 0
+}
+
+// bundleSummary is the one line a person reads after --out extracts files:
+// how many were written where, operation coverage and warnings when the
+// response reports them, and any link to keep the result.
+func bundleSummary(rendered any) string {
+	var obj struct {
+		Out struct {
+			Dir     string `json:"dir"`
+			Written int    `json:"written"`
+		} `json:"out"`
+		Coverage *struct {
+			Generated *int `json:"generated"`
+			Total     *int `json:"total"`
+		} `json:"coverage"`
+		Warnings *[]any `json:"warnings"`
+		Claim    *struct {
+			URL string `json:"url"`
+		} `json:"claim"`
+	}
+	encoded, _ := json.Marshal(rendered)
+	_ = json.Unmarshal(encoded, &obj)
+	files := "files"
+	if obj.Out.Written == 1 {
+		files = "file"
+	}
+	line := fmt.Sprintf("Wrote %d %s to %s", obj.Out.Written, files, obj.Out.Dir)
+	if obj.Coverage != nil && obj.Coverage.Generated != nil && obj.Coverage.Total != nil {
+		line += fmt.Sprintf("; %d of %d operations", *obj.Coverage.Generated, *obj.Coverage.Total)
+	}
+	if obj.Warnings != nil {
+		warnings := "warnings"
+		if len(*obj.Warnings) == 1 {
+			warnings = "warning"
+		}
+		line += fmt.Sprintf("; %d %s", len(*obj.Warnings), warnings)
+	}
+	line += "."
+	if obj.Claim != nil && obj.Claim.URL != "" {
+		line += "\nKeep this result: " + obj.Claim.URL
+	}
+	return line
+}
+
+// helpExample returns the example command from a command's help text, so a
+// usage error can show the input shape the command expects.
+func helpExample(help string) string {
+	_, after, found := strings.Cut(help, "\nExample:\n")
+	if !found {
+		return ""
+	}
+	line, _, _ := strings.Cut(after, "\n")
+	return strings.TrimSpace(line)
 }
 
 // redirectResponseBody is the followed response of an operation that

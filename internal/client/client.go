@@ -14,9 +14,9 @@ import (
 )
 
 // Version is this package's version, also sent as the User-Agent.
-const Version = "0.25.0"
+const Version = "0.26.0"
 
-const userAgent = "apiclient/0.25.0"
+const userAgent = "apiclient/0.26.0"
 
 // Option configures a Client at construction.
 type Option func(*core)
@@ -52,7 +52,8 @@ func WithMaxRetryWait(d time.Duration) Option {
 	return func(c *core) { c.maxRetryWait = d }
 }
 
-// WithRetryPolicy replaces the retry policy wholesale.
+// WithRetryPolicy replaces the retry policy wholesale, including the
+// default the API's configuration sets (its statuses and retry limit).
 func WithRetryPolicy(policy RetryPolicy) Option {
 	return func(c *core) { c.retry = policy }
 }
@@ -61,6 +62,14 @@ func WithRetryPolicy(policy RetryPolicy) Option {
 // headers or bodies, so this is safe to leave on.
 func WithDebug(fn func(DebugEvent)) Option {
 	return func(c *core) { c.debug = fn }
+}
+
+// WithoutEnvironmentCredentials makes New read no credential environment
+// variables and accept a client with no credential: the client sends only
+// what other options give it. For Raw requests to paths that need no
+// credential, or a program that resolves credentials itself.
+func WithoutEnvironmentCredentials() Option {
+	return func(c *core) { c.allowAnonymous = true }
 }
 
 // WithOnRequest runs before every attempt; mutate the request to add
@@ -193,7 +202,7 @@ type Client struct {
 }
 
 // New builds a client. Credentials fall back to environment variables
-// (TYPESHIP_TOKEN, TYPESHIP_BASE_URL) when no option supplies them.
+// (TYPESHIP_TOKEN, TYPESHIP_BASE_URL) when no option supplies one.
 func New(opts ...Option) (*Client, error) {
 	c := &core{
 		baseURL:     envOr("TYPESHIP_BASE_URL", "https://typeship.dev/api/v1"),
@@ -208,14 +217,19 @@ func New(opts ...Option) (*Client, error) {
 		maxRetries:  2,
 		globalsVals: map[string]any{},
 	}
-	if token := os.Getenv("TYPESHIP_TOKEN"); token != "" {
-		c.bearerCredential = &authValue{static: "Bearer " + token}
-	}
 	for _, opt := range opts {
 		opt(c)
 	}
 	if c.configurationError != nil {
 		return nil, c.configurationError
+	}
+	// Credentials come from the environment only when no option passes one,
+	// so an explicit key for one scheme never travels with a variable set
+	// for another.
+	if !c.allowAnonymous && c.bearerCredential == nil && c.basicCredential == nil && c.oauthCredential == nil && len(c.authHeaders) == 0 && len(c.authQuery) == 0 && len(c.credentials) == 0 {
+		if token := os.Getenv("TYPESHIP_TOKEN"); token != "" {
+			c.bearerCredential = &authValue{static: "Bearer " + token}
+		}
 	}
 	c.nameCredentials()
 	// Wraps whatever client the options left behind, ours or the caller's.
@@ -231,11 +245,11 @@ func newClient(c *core) *Client {
 	client := &Client{core: c}
 	client.Projects = &ProjectsService{core: c}
 	client.Specs = &SpecsService{core: c}
-	client.SpecRevisions = &SpecRevisionsService{core: c}
+	client.SpecRevisions = &SpecRevisionsService{core: c, Files: &SpecRevisionsFilesService{core: c}}
 	client.Targets = &TargetsService{core: c}
 	client.Deliveries = &DeliveriesService{core: c}
-	client.Generations = &GenerationsService{core: c}
-	client.Drafts = &DraftsService{core: c}
+	client.Generations = &GenerationsService{core: c, Files: &GenerationsFilesService{core: c}}
+	client.Drafts = &DraftsService{core: c, Files: &DraftsFilesService{core: c}}
 	client.Releases = &ReleasesService{core: c}
 	client.Files = &FilesService{core: c}
 	client.Packages = &PackagesService{core: c}
@@ -315,7 +329,8 @@ func credentialOptionsOnly(opts []Option) error {
 		probe.retry.InitialDelay != -1 || probe.retry.MaxRetries != nil || len(probe.retry.Statuses) > 0 ||
 		probe.retry.MaxDelay != 0 || probe.retry.RetryNonIdempotent ||
 		probe.debug != nil || probe.onRequest != nil || probe.onResponse != nil || probe.onError != nil ||
-		len(probe.globalsVals) > 0 || len(probe.headers) > 0 || len(probe.query) > 0 || probe.userAgent != ""
+		len(probe.globalsVals) > 0 || len(probe.headers) > 0 || len(probe.query) > 0 || probe.userAgent != "" ||
+		probe.allowAnonymous
 	changed = changed || probe.validate != -1
 	if changed {
 		return errors.New("WithCredentials accepts credential options only; configure other settings with New")

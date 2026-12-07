@@ -66,8 +66,15 @@ func loginHelpText() string {
 	}
 	lines = append(lines, "  "+bin+" login                        approve in the browser: a key is minted for you (add --no-browser to print the link instead of opening it)")
 	lines = append(lines, "  "+bin+" login --with-token             read the credential from stdin (CI)")
+	lines = append(lines, "  "+bin+" login --organization <id>   require the API identity to match before saving")
 	lines = append(lines, "", "Precedence per scheme: flags > env vars > stored credentials.")
 	return strings.Join(lines, "\n")
+}
+
+// loginVerifyNextSteps is the recovery for a login that could not be verified
+// or saved; detail names the cause.
+func loginVerifyNextSteps() []string {
+	return []string{"Fix the problem in detail, such as an inactive credential or a different account, then run '" + bin + " login' again.", "Run '" + bin + " login --help' for the supported ways to sign in."}
 }
 
 // whoamiHelpText returns help describing either the configured identity call
@@ -108,7 +115,7 @@ func runLoginCommand(ctx context.Context, args, surfaceArgs []string, stdout, st
 		return writeFailure(args, stdout, stderr, "INVALID_USAGE", "--login-organization requires OAuth organization selection and identity organization configuration", nil, nil, 2)
 	}
 	if _, expectationErr := loginIdentityExpectation(args, authCfg); expectationErr != nil {
-		return writeFailure(args, stdout, stderr, "INVALID_USAGE", expectationErr.Error(), nil, nil, 2)
+		return writeFailure(args, stdout, stderr, "INVALID_USAGE", expectationErr.Error(), nil, []string{"Run '" + bin + " login --help' for the identity flags this API supports."}, 2)
 	}
 	// --login-organization is provider-side organization selection for
 	// browser OAuth: every other login flow (device, pasted credentials,
@@ -136,7 +143,7 @@ func runLoginCommand(ctx context.Context, args, surfaceArgs []string, stdout, st
 			stored := storedAuth{Scalars: map[string]string{}}
 			stored.Scalars[a.name] = value
 			if err := verifyAndWriteLogin(ctx, stored, base, env, authCfg, args, surfaceArgs, nil); err != nil {
-				return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), nil, 1)
+				return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), loginVerifyNextSteps(), 1)
 			}
 			fmt.Fprintln(stdout, `{"ok":true,"method":"flags"}`)
 			return 0
@@ -155,7 +162,7 @@ func runLoginCommand(ctx context.Context, args, surfaceArgs []string, stdout, st
 			stored := storedAuth{Scalars: map[string]string{}}
 			stored.Scalars[authCredentialKeys[first]] = token
 			if err := verifyAndWriteLogin(ctx, stored, base, env, authCfg, args, surfaceArgs, nil); err != nil {
-				return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), nil, 1)
+				return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), loginVerifyNextSteps(), 1)
 			}
 			fmt.Fprintln(stdout, `{"ok":true,"method":"stdin"}`)
 			return 0
@@ -233,7 +240,7 @@ func runDeviceLogin(ctx context.Context, args, surfaceArgs []string, base, env s
 	stored := storedAuth{Scalars: map[string]string{}}
 	stored.OAuth = session
 	if err := verifyAndWriteLogin(ctx, stored, base, env, authCfg, args, surfaceArgs, nil); err != nil {
-		return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), nil, 1)
+		return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), loginVerifyNextSteps(), 1)
 	}
 	report := map[string]any{"ok": true, "method": "device", "credentials": authPath()}
 	b, _ := json.Marshal(report)
@@ -280,7 +287,7 @@ func runBrowserApproval(ctx context.Context, args, surfaceArgs []string, base, e
 			fmt.Fprintln(stderr, "The rejected approval's new credential could not be revoked. Revoke it in your API account.")
 		}
 	}); err != nil {
-		return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), nil, 1)
+		return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), loginVerifyNextSteps(), 1)
 	}
 	report := map[string]any{"ok": true, "method": "browser", "key_name": minted.KeyName, "credentials": authPath()}
 	if minted.OrgID != "" {
@@ -315,7 +322,7 @@ func runOAuthBrowserLogin(ctx context.Context, args, surfaceArgs []string, base,
 	stored := storedAuth{Scalars: map[string]string{}}
 	stored.OAuth = session
 	if err := verifyAndWriteLogin(ctx, stored, base, env, authCfg, args, surfaceArgs, nil); err != nil {
-		return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), nil, 1)
+		return writeFailure(args, stdout, stderr, "AUTH_INVALID", "could not verify and store credentials", err.Error(), loginVerifyNextSteps(), 1)
 	}
 	report := map[string]any{"ok": true, "method": "oauth_browser", "credentials": authPath()}
 	b, _ := json.Marshal(report)

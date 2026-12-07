@@ -103,7 +103,7 @@ var authEnvironmentConfigs = map[string]authEnvironmentConfig{}
 // order — the map above is keyed for lookup — so environment
 // selection is deterministic and picks the first declared match.
 var authEnvironmentNames []string
-var authDefaultConfig = authEnvironmentConfig{URL: "https://typeship.dev/api/v1", OAuthClientID: "", OAuthTokenURL: "", OAuthDiscoveryURL: "", OAuthDeviceAuthorizationURL: "", OAuthAuthorizationURL: "", OAuthRedirectURI: "", OAuthIssuer: "", OAuthLoginMethod: "device", OAuthOrganizationParameter: "", AuthURL: "https://typeship.dev/api/auth/cli", OAuthScopes: nil, OAuthTokenParams: map[string]string{}, IdentitySubject: "", IdentityAccount: "", IdentityOrganization: ""}
+var authDefaultConfig = authEnvironmentConfig{URL: "https://typeship.dev/api/v1", OAuthClientID: "", OAuthTokenURL: "", OAuthDiscoveryURL: "", OAuthDeviceAuthorizationURL: "", OAuthAuthorizationURL: "", OAuthRedirectURI: "", OAuthIssuer: "", OAuthLoginMethod: "device", OAuthOrganizationParameter: "", AuthURL: "https://typeship.dev/api/auth/cli", OAuthScopes: nil, OAuthTokenParams: map[string]string{}, IdentitySubject: "", IdentityAccount: "", IdentityOrganization: "/id"}
 
 const oauthSessionScheme = ""
 const basicUsernameScheme = ""
@@ -815,6 +815,8 @@ func identitySDKOptions(candidate storedAuth, base, env string) ([]sdk.Option, e
 		opts = append(opts, sdk.WithBaseURL(base))
 	}
 	opts = append(opts, identityTransportOptions()...)
+	// Only the candidate's credentials: an anonymous check stays anonymous.
+	opts = append(opts, sdk.WithoutEnvironmentCredentials())
 	return opts, nil
 }
 
@@ -1966,6 +1968,9 @@ func authOptions(ctx context.Context, args []string, op *opDef, surfaceArgs []st
 	if timeoutSet {
 		opts = append(opts, sdk.WithTimeout(timeout))
 	}
+	// The CLI resolves and enforces credentials itself (NO_AUTH, --auth,
+	// --no-auth): the SDK sends only what it is given.
+	opts = append(opts, sdk.WithoutEnvironmentCredentials())
 	return authRequestState{Options: opts, PathCredentials: pathCredentials}, nil
 }
 

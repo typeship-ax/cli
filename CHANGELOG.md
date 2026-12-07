@@ -7,6 +7,95 @@
 
 
 
+
+## 0.26.0 (2026-12-07) (14 breaking)
+
+### Added
+- `specRevisions.files.list()`: GET `/spec-revisions/{spec_revision_id}/files`
+- `generations.files.list()`: GET `/generations/{generation_id}/files`
+- `drafts.files.list()`: GET `/drafts/{draft_id}/files`
+
+### Removed (breaking)
+- `specRevisions.listFiles()`: GET `/spec-revisions/{spec_revision_id}/files`
+- `generations.listFiles()`: GET `/generations/{generation_id}/files`
+- `drafts.listFiles()`: GET `/drafts/{draft_id}/files`
+
+### Changed
+- `projects.create()`
+  - **breaking** `body-field-type-changed`: request body.targets\[\].config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolver
+  - `body-field-type-changed`: request body.targets\[\].config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.targets\[\].config.naming added: NamingConfig \(optional\)
+  - **breaking** `body-field-type-changed`: request body.config.auth.credential\_variables.\* type changed: \{ username: string; password: string; \} -&gt; BasicCredentialVariables
+  - **breaking** `body-field-type-changed`: request body.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolver
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - **breaking** `return-type-changed`: response.config.auth.credential\_variables.\* type changed: \{ username: string; password: string; \} -&gt; BasicCredentialVariablesResponse
+  - **breaking** `return-type-changed`: response.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolverResponse
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `projects.list()`
+  - **breaking** `return-type-changed`: response.data\[\].config.auth.credential\_variables.\* type changed: \{ username: string; password: string; \} -&gt; BasicCredentialVariablesResponse
+  - **breaking** `return-type-changed`: response.data\[\].config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolverResponse
+  - `return-type-changed`: response.data\[\].config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.data\[\].config.naming added: NamingConfigResponse \(optional\)
+- `projects.get()`
+  - **breaking** `return-type-changed`: response.config.auth.credential\_variables.\* type changed: \{ username: string; password: string; \} -&gt; BasicCredentialVariablesResponse
+  - **breaking** `return-type-changed`: response.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolverResponse
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `projects.update()`
+  - **breaking** `body-field-type-changed`: request body.config.auth.credential\_variables.\* type changed: \{ username: string; password: string; \} -&gt; BasicCredentialVariables
+  - **breaking** `body-field-type-changed`: request body.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolver
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - **breaking** `return-type-changed`: response.config.auth.credential\_variables.\* type changed: \{ username: string; password: string; \} -&gt; BasicCredentialVariablesResponse
+  - **breaking** `return-type-changed`: response.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolverResponse
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `specs.refresh()`
+  - `documentation-changed`: summary or description changed
+  - **breaking** `error-added`: 413: PayloadTooLargeError
+- `targets.create()`
+  - **breaking** `body-field-type-changed`: request body.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolver
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - **breaking** `return-type-changed`: response.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolverResponse
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `targets.list()`
+  - **breaking** `return-type-changed`: response.data\[\].config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolverResponse
+  - `return-type-changed`: response.data\[\].config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.data\[\].config.naming added: NamingConfigResponse \(optional\)
+- `targets.get()`
+  - **breaking** `return-type-changed`: response.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolverResponse
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `targets.update()`
+  - **breaking** `body-field-type-changed`: request body.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolver
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - **breaking** `return-type-changed`: response.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolverResponse
+  - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
+  - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `drafts.resolve()`
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\] type changed: \{ path: string; /\*\* Keep that version of the file exactly... -&gt; DraftKeepDecision
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\].content removed \(was null\)
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\].content\_base64 added: string \(required\)
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\].mode added: GitFileMode \(required\)
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\].content\_base64 removed \(was string\)
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\].mode removed \(was GitFileMode\)
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\].content added: null \(required\)
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\] type changed: \{ path: string; keep: "content"; /\*\* Final file text, sto... -&gt; DraftTextDecision
+- `packages.generate()`
+  - **breaking** `body-field-type-changed`: request body.config.auth.credential\_variables.\* type changed: \{ username: string; password: string; \} -&gt; BasicCredentialVariables
+  - **breaking** `body-field-type-changed`: request body.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolver
+  - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
+  - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
+  - `documentation-changed`: summary or description changed
+- `packages.download()`
+  - `documentation-changed`: summary or description changed
+- `organization.get()`
+  - `documentation-changed`: summary or description changed
 ## 0.25.0 (2026-12-05) (12 breaking)
 
 ### Changed

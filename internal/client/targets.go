@@ -147,9 +147,11 @@ func (s *TargetsService) Get(ctx context.Context, targetID string, opts ...Reque
 //
 // A `409 target_busy` means the Target is publishing; wait for it to finish. A `409 delivery_conflict` means another Target owns the requested repository tree; retrieve both Targets, choose a free destination, and retry.
 // A `502 follow_up_failed` means the update was saved, but retiring an obsolete review or regenerating the Target failed. Retrieve the Target and follow the error's retryable and suggested_action fields.
-// See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
+// See [conditional writes] for ETag and If-Match.
 //
 // PATCH /targets/{target_id}
+//
+// [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *TargetsService) Update(ctx context.Context, targetID string, body TargetUpdateRequest, params *TargetsUpdateParams, opts ...RequestOption) (*TargetResponse, error) {
 	headers := map[string]string{}
 	if params != nil {
@@ -177,9 +179,11 @@ func (s *TargetsService) Update(ctx context.Context, targetID string, body Targe
 //
 // Deletes a Target with no Generation history, release history, or active Draft. A `409 resource_has_dependencies` means one of those resources still depends on it. Retrieve the Target, disable it instead, or resolve the dependency before retrying.
 //
-// See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
+// See [conditional writes] for ETag and If-Match.
 //
 // DELETE /targets/{target_id}
+//
+// [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *TargetsService) Delete(ctx context.Context, targetID string, params *TargetsDeleteParams, opts ...RequestOption) (*DeletedTarget, error) {
 	headers := map[string]string{}
 	if params != nil {

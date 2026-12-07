@@ -145,9 +145,11 @@ func (s *DeliveriesService) Get(ctx context.Context, deliveryID string, opts ...
 //
 // A `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.
 // A `502 follow_up_failed` means the Delivery was saved, but retiring an obsolete review or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
-// See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
+// See [conditional writes] for ETag and If-Match.
 //
 // PATCH /deliveries/{delivery_id}
+//
+// [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, body DeliveryUpdateRequest, params *DeliveriesUpdateParams, opts ...RequestOption) (*DeliveryResponse, error) {
 	headers := map[string]string{}
 	if params != nil {
@@ -176,9 +178,11 @@ func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, body 
 // Removes a Delivery from its Target. Removing a repository Delivery retires the Target's open Draft pull request; removing a hosted MCP Delivery stops serving its URL. Recreating the type later allocates a new ID and, for hosted MCP, a new URL.
 //
 // A `409 target_busy` means the Target is publishing; wait for it to finish. A `502 follow_up_failed` means the Delivery was removed, but retiring an obsolete review or regenerating the Target failed.
-// See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
+// See [conditional writes] for ETag and If-Match.
 //
 // DELETE /deliveries/{delivery_id}
+//
+// [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *DeliveriesService) Delete(ctx context.Context, deliveryID string, params *DeliveriesDeleteParams, opts ...RequestOption) (*DeletedDelivery, error) {
 	headers := map[string]string{}
 	if params != nil {

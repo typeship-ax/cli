@@ -13,6 +13,8 @@ import (
 // SpecRevisionsService accesses the specRevisions endpoints.
 type SpecRevisionsService struct {
 	core *core
+
+	Files *SpecRevisionsFilesService
 }
 
 // SpecRevisionsListParams are the inputs for SpecRevisionsService.List.
@@ -31,14 +33,6 @@ type SpecRevisionsGetParams struct {
 	Include *string `json:"-"`
 	// Filter Narrow the included Diagnostics to matching locations. Requires include=diagnostics. blocking: locations that fail the Diagnostic policy. introduced: locations new since the baseline. A Diagnostic with no matching location is omitted. diagnostic_summary always describes the complete revision.
 	Filter *SpecRevisionsGetParamsFilter `json:"-"`
-}
-
-// SpecRevisionsListFilesParams are the inputs for SpecRevisionsService.ListFiles.
-type SpecRevisionsListFilesParams struct {
-	// Limit Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid.
-	Limit *int64 `json:"-"`
-	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
-	Cursor *string `json:"-"`
 }
 
 // List Spec Revisions.
@@ -113,45 +107,4 @@ func (s *SpecRevisionsService) Get(ctx context.Context, specRevisionID string, p
 		return nil, err
 	}
 	return &out, nil
-}
-
-// ListFiles — list a Spec Revision's files.
-//
-// Lists the captured source files and the resolved document Typeship generated from, ordered by path. Read content with getFile.
-//
-// GET /spec-revisions/{spec_revision_id}/files
-//
-// Returns an iterator that fetches pages lazily:
-//
-//	it := client.SpecRevisions.ListFiles(ctx, id, nil)
-//	for it.Next() {
-//		item := it.Value()
-//	}
-//	if err := it.Err(); err != nil { ... }
-func (s *SpecRevisionsService) ListFiles(ctx context.Context, specRevisionID string, params *SpecRevisionsListFilesParams, opts ...RequestOption) *Iter[SpecRevisionFile] {
-	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-	}
-	req := request{
-		Method:     "GET",
-		Path:       fmt.Sprintf("/spec-revisions/%s/files", url.PathEscape(specRevisionID)),
-		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
-		SchemaKey:  "specRevisions.listFiles",
-		Idempotent: true,
-	}
-	return newIter[SpecRevisionFile](ctx, s.core, req, opts, pageConfig{
-		Style:           "cursor",
-		ItemsField:      "data",
-		CursorParam:     "cursor",
-		NextCursorField: "next_cursor",
-		HasMoreField:    "has_more",
-		LimitParam:      "limit",
-	})
 }

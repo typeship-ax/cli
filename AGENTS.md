@@ -1,6 +1,6 @@
 # Typeship: agent guide
 
-Instructions for coding agents that call the Typeship API through this CLI (API version 1.0.0, package version 0.25.0).
+Instructions for coding agents that call the Typeship API through this CLI (API version 1.0.0, package version 0.26.0).
 
 Resolve an OpenAPI or GraphQL Spec, diagnose it, and keep every
 selected CLI, MCP, and SDK Target current.
@@ -37,4 +37,4 @@ petstore Spec is a runnable sample.
 
 ## Documentation
 - The reference for this exact package: `api.md` (offline, always current with the code).
-- Conceptual guides live on the docs site. For questions about how the API's concepts fit together (flows, ordering, environments), fetch `https://typeship.dev/llms-full.txt` and read the relevant sections; `https://typeship.dev/llms.txt` is the page index. Relative links in the spec resolve against `https://typeship.dev/docs`.
+- Conceptual guides live on the docs site, and `https://typeship.dev/llms.txt` lists its pages. For questions about how the API's concepts fit together (flows, ordering, environments), search the guides with `typeship docs search <term> --json`, then read only the pages you need. Relative links in the spec resolve against `https://typeship.dev/docs`.

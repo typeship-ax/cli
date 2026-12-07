@@ -100,9 +100,11 @@ func (s *APIKeysService) Get(ctx context.Context, apiKeyID string, opts ...Reque
 // Revokes a key immediately. The key stays listed with `status: revoked`. Repeating the request returns the same result.
 //
 // With OAuth, members can revoke their own keys; organization admins can revoke any key. Organization API keys can revoke any key in their organization.
-// See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
+// See [conditional writes] for ETag and If-Match.
 //
 // POST /api-keys/{api_key_id}/revoke
+//
+// [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *APIKeysService) Revoke(ctx context.Context, apiKeyID string, params *APIKeysRevokeParams, opts ...RequestOption) (*APIKeyResponse, error) {
 	headers := map[string]string{}
 	if params != nil {

@@ -738,7 +738,7 @@ const (
 	ToolModeMeta       ToolMode = "meta"
 )
 
-// MCPBehaviorReferenceResolversValueValue is one of bool, MCPBehaviorReferenceResolversValueValueVariant2.
+// MCPBehaviorReferenceResolversValueValue is one of bool, ReferenceResolver.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
@@ -752,8 +752,8 @@ func MCPBehaviorReferenceResolversValueValueOfBool(v bool) MCPBehaviorReferenceR
 	return MCPBehaviorReferenceResolversValueValue(newUnion(v))
 }
 
-// MCPBehaviorReferenceResolversValueValueOfVariant2 returns a MCPBehaviorReferenceResolversValueValue holding a MCPBehaviorReferenceResolversValueValueVariant2.
-func MCPBehaviorReferenceResolversValueValueOfVariant2(v MCPBehaviorReferenceResolversValueValueVariant2) MCPBehaviorReferenceResolversValueValue {
+// MCPBehaviorReferenceResolversValueValueOfReferenceResolver returns a MCPBehaviorReferenceResolversValueValue holding a ReferenceResolver.
+func MCPBehaviorReferenceResolversValueValueOfReferenceResolver(v ReferenceResolver) MCPBehaviorReferenceResolversValueValue {
 	return MCPBehaviorReferenceResolversValueValue(newUnion(v))
 }
 
@@ -798,15 +798,15 @@ func (u *MCPBehaviorReferenceResolversValueValue) FromBool(v bool) error {
 	return nil
 }
 
-// AsMCPBehaviorReferenceResolversValueValueVariant2 decodes the value as MCPBehaviorReferenceResolversValueValueVariant2.
-func (u MCPBehaviorReferenceResolversValueValue) AsMCPBehaviorReferenceResolversValueValueVariant2() (MCPBehaviorReferenceResolversValueValueVariant2, error) {
-	var v MCPBehaviorReferenceResolversValueValueVariant2
+// AsReferenceResolver decodes the value as ReferenceResolver.
+func (u MCPBehaviorReferenceResolversValueValue) AsReferenceResolver() (ReferenceResolver, error) {
+	var v ReferenceResolver
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromMCPBehaviorReferenceResolversValueValueVariant2 sets the value to a MCPBehaviorReferenceResolversValueValueVariant2.
-func (u *MCPBehaviorReferenceResolversValueValue) FromMCPBehaviorReferenceResolversValueValueVariant2(v MCPBehaviorReferenceResolversValueValueVariant2) error {
+// FromReferenceResolver sets the value to a ReferenceResolver.
+func (u *MCPBehaviorReferenceResolversValueValue) FromReferenceResolver(v ReferenceResolver) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -816,8 +816,8 @@ func (u *MCPBehaviorReferenceResolversValueValue) FromMCPBehaviorReferenceResolv
 	return nil
 }
 
-// MCPBehaviorReferenceResolversValueValueVariant2 is an API model.
-type MCPBehaviorReferenceResolversValueValueVariant2 struct {
+// ReferenceResolver is an API model. Resolves a name to an ID by matching item fields from one read collection operation.
+type ReferenceResolver struct {
 	// OperationId, "METHOD /path", MCP tool name, or dotted resource.method of the list operation.
 	Via string `json:"via"`
 	// Item fields compared exactly and case-insensitively, such as name, slug, key, or email.
@@ -1389,7 +1389,7 @@ func (v *AuthenticationEnvironment) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// AuthenticationConfigCredentialVariablesValue is one of string, AuthenticationConfigCredentialVariablesValueVariant2.
+// AuthenticationConfigCredentialVariablesValue is one of string, BasicCredentialVariables.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
@@ -1403,8 +1403,8 @@ func AuthenticationConfigCredentialVariablesValueOfString(v string) Authenticati
 	return AuthenticationConfigCredentialVariablesValue(newUnion(v))
 }
 
-// AuthenticationConfigCredentialVariablesValueOfVariant2 returns a AuthenticationConfigCredentialVariablesValue holding a AuthenticationConfigCredentialVariablesValueVariant2.
-func AuthenticationConfigCredentialVariablesValueOfVariant2(v AuthenticationConfigCredentialVariablesValueVariant2) AuthenticationConfigCredentialVariablesValue {
+// AuthenticationConfigCredentialVariablesValueOfBasicCredentialVariables returns a AuthenticationConfigCredentialVariablesValue holding a BasicCredentialVariables.
+func AuthenticationConfigCredentialVariablesValueOfBasicCredentialVariables(v BasicCredentialVariables) AuthenticationConfigCredentialVariablesValue {
 	return AuthenticationConfigCredentialVariablesValue(newUnion(v))
 }
 
@@ -1449,15 +1449,15 @@ func (u *AuthenticationConfigCredentialVariablesValue) FromString(v string) erro
 	return nil
 }
 
-// AsAuthenticationConfigCredentialVariablesValueVariant2 decodes the value as AuthenticationConfigCredentialVariablesValueVariant2.
-func (u AuthenticationConfigCredentialVariablesValue) AsAuthenticationConfigCredentialVariablesValueVariant2() (AuthenticationConfigCredentialVariablesValueVariant2, error) {
-	var v AuthenticationConfigCredentialVariablesValueVariant2
+// AsBasicCredentialVariables decodes the value as BasicCredentialVariables.
+func (u AuthenticationConfigCredentialVariablesValue) AsBasicCredentialVariables() (BasicCredentialVariables, error) {
+	var v BasicCredentialVariables
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromAuthenticationConfigCredentialVariablesValueVariant2 sets the value to a AuthenticationConfigCredentialVariablesValueVariant2.
-func (u *AuthenticationConfigCredentialVariablesValue) FromAuthenticationConfigCredentialVariablesValueVariant2(v AuthenticationConfigCredentialVariablesValueVariant2) error {
+// FromBasicCredentialVariables sets the value to a BasicCredentialVariables.
+func (u *AuthenticationConfigCredentialVariablesValue) FromBasicCredentialVariables(v BasicCredentialVariables) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -1467,8 +1467,8 @@ func (u *AuthenticationConfigCredentialVariablesValue) FromAuthenticationConfigC
 	return nil
 }
 
-// AuthenticationConfigCredentialVariablesValueVariant2 is an API model.
-type AuthenticationConfigCredentialVariablesValueVariant2 struct {
+// BasicCredentialVariables is an API model. Environment variable names for a Basic security scheme's username and password.
+type BasicCredentialVariables struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
@@ -1737,7 +1737,7 @@ type AuthenticationEnvironmentResponse struct {
 	Resource         *string  `json:"resource,omitempty"`
 }
 
-// AuthenticationConfigResponseCredentialVariablesValue is one of string, AuthenticationConfigResponseCredentialVariablesValueVariant2.
+// AuthenticationConfigResponseCredentialVariablesValue is one of string, BasicCredentialVariablesResponse.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
@@ -1781,15 +1781,15 @@ func (u *AuthenticationConfigResponseCredentialVariablesValue) FromString(v stri
 	return nil
 }
 
-// AsAuthenticationConfigResponseCredentialVariablesValueVariant2 decodes the value as AuthenticationConfigResponseCredentialVariablesValueVariant2.
-func (u AuthenticationConfigResponseCredentialVariablesValue) AsAuthenticationConfigResponseCredentialVariablesValueVariant2() (AuthenticationConfigResponseCredentialVariablesValueVariant2, error) {
-	var v AuthenticationConfigResponseCredentialVariablesValueVariant2
+// AsBasicCredentialVariablesResponse decodes the value as BasicCredentialVariablesResponse.
+func (u AuthenticationConfigResponseCredentialVariablesValue) AsBasicCredentialVariablesResponse() (BasicCredentialVariablesResponse, error) {
+	var v BasicCredentialVariablesResponse
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromAuthenticationConfigResponseCredentialVariablesValueVariant2 sets the value to a AuthenticationConfigResponseCredentialVariablesValueVariant2.
-func (u *AuthenticationConfigResponseCredentialVariablesValue) FromAuthenticationConfigResponseCredentialVariablesValueVariant2(v AuthenticationConfigResponseCredentialVariablesValueVariant2) error {
+// FromBasicCredentialVariablesResponse sets the value to a BasicCredentialVariablesResponse.
+func (u *AuthenticationConfigResponseCredentialVariablesValue) FromBasicCredentialVariablesResponse(v BasicCredentialVariablesResponse) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -1798,8 +1798,8 @@ func (u *AuthenticationConfigResponseCredentialVariablesValue) FromAuthenticatio
 	return nil
 }
 
-// AuthenticationConfigResponseCredentialVariablesValueVariant2 is an API model.
-type AuthenticationConfigResponseCredentialVariablesValueVariant2 struct {
+// BasicCredentialVariablesResponse is an API model. Environment variable names for a Basic security scheme's username and password.
+type BasicCredentialVariablesResponse struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
@@ -1846,7 +1846,7 @@ type MCPBehaviorResponseAccess struct {
 	Scopes []string `json:"scopes,omitempty"`
 }
 
-// MCPBehaviorResponseReferenceResolversValueValue is one of bool, MCPBehaviorResponseReferenceResolversValueValueVariant2.
+// MCPBehaviorResponseReferenceResolversValueValue is one of bool, ReferenceResolverResponse.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
@@ -1890,15 +1890,15 @@ func (u *MCPBehaviorResponseReferenceResolversValueValue) FromBool(v bool) error
 	return nil
 }
 
-// AsMCPBehaviorResponseReferenceResolversValueValueVariant2 decodes the value as MCPBehaviorResponseReferenceResolversValueValueVariant2.
-func (u MCPBehaviorResponseReferenceResolversValueValue) AsMCPBehaviorResponseReferenceResolversValueValueVariant2() (MCPBehaviorResponseReferenceResolversValueValueVariant2, error) {
-	var v MCPBehaviorResponseReferenceResolversValueValueVariant2
+// AsReferenceResolverResponse decodes the value as ReferenceResolverResponse.
+func (u MCPBehaviorResponseReferenceResolversValueValue) AsReferenceResolverResponse() (ReferenceResolverResponse, error) {
+	var v ReferenceResolverResponse
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromMCPBehaviorResponseReferenceResolversValueValueVariant2 sets the value to a MCPBehaviorResponseReferenceResolversValueValueVariant2.
-func (u *MCPBehaviorResponseReferenceResolversValueValue) FromMCPBehaviorResponseReferenceResolversValueValueVariant2(v MCPBehaviorResponseReferenceResolversValueValueVariant2) error {
+// FromReferenceResolverResponse sets the value to a ReferenceResolverResponse.
+func (u *MCPBehaviorResponseReferenceResolversValueValue) FromReferenceResolverResponse(v ReferenceResolverResponse) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -1907,8 +1907,8 @@ func (u *MCPBehaviorResponseReferenceResolversValueValue) FromMCPBehaviorRespons
 	return nil
 }
 
-// MCPBehaviorResponseReferenceResolversValueValueVariant2 is an API model.
-type MCPBehaviorResponseReferenceResolversValueValueVariant2 struct {
+// ReferenceResolverResponse is an API model. Resolves a name to an ID by matching item fields from one read collection operation.
+type ReferenceResolverResponse struct {
 	// OperationId, "METHOD /path", MCP tool name, or dotted resource.method of the list operation.
 	Via string `json:"via"`
 	// Item fields compared exactly and case-insensitively, such as name, slug, key, or email.
@@ -3818,7 +3818,7 @@ type DraftResolveRequest struct {
 	Resolutions []DraftConflictDecision `json:"resolutions"`
 }
 
-// DraftConflictDecision is one of DraftConflictDecisionVariant1, DraftConflictDecisionVariant2, DraftConflictDecisionVariant3, DraftConflictDecisionVariant4.
+// DraftConflictDecision is one of DraftKeepDecision, DraftTextDecision, DraftBinaryDecision, DraftDeleteDecision.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
@@ -3827,23 +3827,23 @@ type DraftConflictDecision struct {
 	err   error
 }
 
-// DraftConflictDecisionOfVariant1 returns a DraftConflictDecision holding a DraftConflictDecisionVariant1.
-func DraftConflictDecisionOfVariant1(v DraftConflictDecisionVariant1) DraftConflictDecision {
+// DraftConflictDecisionOfKeep returns a DraftConflictDecision holding a DraftKeepDecision.
+func DraftConflictDecisionOfKeep(v DraftKeepDecision) DraftConflictDecision {
 	return DraftConflictDecision(newUnion(v))
 }
 
-// DraftConflictDecisionOfVariant2 returns a DraftConflictDecision holding a DraftConflictDecisionVariant2.
-func DraftConflictDecisionOfVariant2(v DraftConflictDecisionVariant2) DraftConflictDecision {
+// DraftConflictDecisionOfText returns a DraftConflictDecision holding a DraftTextDecision.
+func DraftConflictDecisionOfText(v DraftTextDecision) DraftConflictDecision {
 	return DraftConflictDecision(newUnion(v))
 }
 
-// DraftConflictDecisionOfVariant3 returns a DraftConflictDecision holding a DraftConflictDecisionVariant3.
-func DraftConflictDecisionOfVariant3(v DraftConflictDecisionVariant3) DraftConflictDecision {
+// DraftConflictDecisionOfBinary returns a DraftConflictDecision holding a DraftBinaryDecision.
+func DraftConflictDecisionOfBinary(v DraftBinaryDecision) DraftConflictDecision {
 	return DraftConflictDecision(newUnion(v))
 }
 
-// DraftConflictDecisionOfVariant4 returns a DraftConflictDecision holding a DraftConflictDecisionVariant4.
-func DraftConflictDecisionOfVariant4(v DraftConflictDecisionVariant4) DraftConflictDecision {
+// DraftConflictDecisionOfDelete returns a DraftConflictDecision holding a DraftDeleteDecision.
+func DraftConflictDecisionOfDelete(v DraftDeleteDecision) DraftConflictDecision {
 	return DraftConflictDecision(newUnion(v))
 }
 
@@ -3870,15 +3870,15 @@ func (u DraftConflictDecision) Raw() json.RawMessage {
 	return u.union
 }
 
-// AsDraftConflictDecisionVariant1 decodes the value as DraftConflictDecisionVariant1.
-func (u DraftConflictDecision) AsDraftConflictDecisionVariant1() (DraftConflictDecisionVariant1, error) {
-	var v DraftConflictDecisionVariant1
+// AsDraftKeepDecision decodes the value as DraftKeepDecision.
+func (u DraftConflictDecision) AsDraftKeepDecision() (DraftKeepDecision, error) {
+	var v DraftKeepDecision
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromDraftConflictDecisionVariant1 sets the value to a DraftConflictDecisionVariant1.
-func (u *DraftConflictDecision) FromDraftConflictDecisionVariant1(v DraftConflictDecisionVariant1) error {
+// FromDraftKeepDecision sets the value to a DraftKeepDecision.
+func (u *DraftConflictDecision) FromDraftKeepDecision(v DraftKeepDecision) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -3888,15 +3888,15 @@ func (u *DraftConflictDecision) FromDraftConflictDecisionVariant1(v DraftConflic
 	return nil
 }
 
-// AsDraftConflictDecisionVariant2 decodes the value as DraftConflictDecisionVariant2.
-func (u DraftConflictDecision) AsDraftConflictDecisionVariant2() (DraftConflictDecisionVariant2, error) {
-	var v DraftConflictDecisionVariant2
+// AsDraftTextDecision decodes the value as DraftTextDecision.
+func (u DraftConflictDecision) AsDraftTextDecision() (DraftTextDecision, error) {
+	var v DraftTextDecision
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromDraftConflictDecisionVariant2 sets the value to a DraftConflictDecisionVariant2.
-func (u *DraftConflictDecision) FromDraftConflictDecisionVariant2(v DraftConflictDecisionVariant2) error {
+// FromDraftTextDecision sets the value to a DraftTextDecision.
+func (u *DraftConflictDecision) FromDraftTextDecision(v DraftTextDecision) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -3906,15 +3906,15 @@ func (u *DraftConflictDecision) FromDraftConflictDecisionVariant2(v DraftConflic
 	return nil
 }
 
-// AsDraftConflictDecisionVariant3 decodes the value as DraftConflictDecisionVariant3.
-func (u DraftConflictDecision) AsDraftConflictDecisionVariant3() (DraftConflictDecisionVariant3, error) {
-	var v DraftConflictDecisionVariant3
+// AsDraftBinaryDecision decodes the value as DraftBinaryDecision.
+func (u DraftConflictDecision) AsDraftBinaryDecision() (DraftBinaryDecision, error) {
+	var v DraftBinaryDecision
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromDraftConflictDecisionVariant3 sets the value to a DraftConflictDecisionVariant3.
-func (u *DraftConflictDecision) FromDraftConflictDecisionVariant3(v DraftConflictDecisionVariant3) error {
+// FromDraftBinaryDecision sets the value to a DraftBinaryDecision.
+func (u *DraftConflictDecision) FromDraftBinaryDecision(v DraftBinaryDecision) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -3924,15 +3924,15 @@ func (u *DraftConflictDecision) FromDraftConflictDecisionVariant3(v DraftConflic
 	return nil
 }
 
-// AsDraftConflictDecisionVariant4 decodes the value as DraftConflictDecisionVariant4.
-func (u DraftConflictDecision) AsDraftConflictDecisionVariant4() (DraftConflictDecisionVariant4, error) {
-	var v DraftConflictDecisionVariant4
+// AsDraftDeleteDecision decodes the value as DraftDeleteDecision.
+func (u DraftConflictDecision) AsDraftDeleteDecision() (DraftDeleteDecision, error) {
+	var v DraftDeleteDecision
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromDraftConflictDecisionVariant4 sets the value to a DraftConflictDecisionVariant4.
-func (u *DraftConflictDecision) FromDraftConflictDecisionVariant4(v DraftConflictDecisionVariant4) error {
+// FromDraftDeleteDecision sets the value to a DraftDeleteDecision.
+func (u *DraftConflictDecision) FromDraftDeleteDecision(v DraftDeleteDecision) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -3942,23 +3942,23 @@ func (u *DraftConflictDecision) FromDraftConflictDecisionVariant4(v DraftConflic
 	return nil
 }
 
-// DraftConflictDecisionVariant1 is an API model.
-type DraftConflictDecisionVariant1 struct {
+// DraftKeepDecision is an API model. Keep one version of the file exactly.
+type DraftKeepDecision struct {
 	Path string `json:"path"`
 	// Keep that version of the file exactly. Keeping an absent version deletes the path.
-	Keep DraftConflictDecisionVariant1Keep `json:"keep"`
+	Keep DraftKeepDecisionKeep `json:"keep"`
 }
 
-// DraftConflictDecisionVariant1Keep is one of "yours", "generated". Keep that version of the file exactly. Keeping an absent version deletes the path.
-type DraftConflictDecisionVariant1Keep string
+// DraftKeepDecisionKeep is one of "yours", "generated". Keep that version of the file exactly. Keeping an absent version deletes the path.
+type DraftKeepDecisionKeep string
 
 const (
-	DraftConflictDecisionVariant1KeepYours     DraftConflictDecisionVariant1Keep = "yours"
-	DraftConflictDecisionVariant1KeepGenerated DraftConflictDecisionVariant1Keep = "generated"
+	DraftKeepDecisionKeepYours     DraftKeepDecisionKeep = "yours"
+	DraftKeepDecisionKeepGenerated DraftKeepDecisionKeep = "generated"
 )
 
-// DraftConflictDecisionVariant2 is an API model.
-type DraftConflictDecisionVariant2 struct {
+// DraftTextDecision is an API model. Replace the file with final text.
+type DraftTextDecision struct {
 	Path string `json:"path"`
 	Keep string `json:"keep"`
 	// Final file text, stored as UTF-8. An empty string creates an empty file.
@@ -3966,8 +3966,8 @@ type DraftConflictDecisionVariant2 struct {
 	Mode    GitFileMode `json:"mode"`
 }
 
-// DraftConflictDecisionVariant3 is an API model.
-type DraftConflictDecisionVariant3 struct {
+// DraftBinaryDecision is an API model. Replace the file with final binary bytes.
+type DraftBinaryDecision struct {
 	Path string `json:"path"`
 	Keep string `json:"keep"`
 	// Final file bytes as canonical base64, for binary files.
@@ -3975,8 +3975,8 @@ type DraftConflictDecisionVariant3 struct {
 	Mode          GitFileMode `json:"mode"`
 }
 
-// DraftConflictDecisionVariant4 is an API model.
-type DraftConflictDecisionVariant4 struct {
+// DraftDeleteDecision is an API model. Delete the file.
+type DraftDeleteDecision struct {
 	Path string `json:"path"`
 	Keep string `json:"keep"`
 	// Delete this file.
@@ -4457,7 +4457,7 @@ type AuthenticationEnvironment2 struct {
 	Resource         *string  `json:"resource,omitempty"`
 }
 
-// AuthenticationConfig2CredentialVariablesValue is one of string, AuthenticationConfig2CredentialVariablesValueVariant2.
+// AuthenticationConfig2CredentialVariablesValue is one of string, BasicCredentialVariables.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
@@ -4471,8 +4471,8 @@ func AuthenticationConfig2CredentialVariablesValueOfString(v string) Authenticat
 	return AuthenticationConfig2CredentialVariablesValue(newUnion(v))
 }
 
-// AuthenticationConfig2CredentialVariablesValueOfVariant2 returns a AuthenticationConfig2CredentialVariablesValue holding a AuthenticationConfig2CredentialVariablesValueVariant2.
-func AuthenticationConfig2CredentialVariablesValueOfVariant2(v AuthenticationConfig2CredentialVariablesValueVariant2) AuthenticationConfig2CredentialVariablesValue {
+// AuthenticationConfig2CredentialVariablesValueOfBasicCredentialVariables returns a AuthenticationConfig2CredentialVariablesValue holding a BasicCredentialVariables.
+func AuthenticationConfig2CredentialVariablesValueOfBasicCredentialVariables(v BasicCredentialVariables) AuthenticationConfig2CredentialVariablesValue {
 	return AuthenticationConfig2CredentialVariablesValue(newUnion(v))
 }
 
@@ -4517,15 +4517,15 @@ func (u *AuthenticationConfig2CredentialVariablesValue) FromString(v string) err
 	return nil
 }
 
-// AsAuthenticationConfig2CredentialVariablesValueVariant2 decodes the value as AuthenticationConfig2CredentialVariablesValueVariant2.
-func (u AuthenticationConfig2CredentialVariablesValue) AsAuthenticationConfig2CredentialVariablesValueVariant2() (AuthenticationConfig2CredentialVariablesValueVariant2, error) {
-	var v AuthenticationConfig2CredentialVariablesValueVariant2
+// AsBasicCredentialVariables decodes the value as BasicCredentialVariables.
+func (u AuthenticationConfig2CredentialVariablesValue) AsBasicCredentialVariables() (BasicCredentialVariables, error) {
+	var v BasicCredentialVariables
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromAuthenticationConfig2CredentialVariablesValueVariant2 sets the value to a AuthenticationConfig2CredentialVariablesValueVariant2.
-func (u *AuthenticationConfig2CredentialVariablesValue) FromAuthenticationConfig2CredentialVariablesValueVariant2(v AuthenticationConfig2CredentialVariablesValueVariant2) error {
+// FromBasicCredentialVariables sets the value to a BasicCredentialVariables.
+func (u *AuthenticationConfig2CredentialVariablesValue) FromBasicCredentialVariables(v BasicCredentialVariables) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -4533,12 +4533,6 @@ func (u *AuthenticationConfig2CredentialVariablesValue) FromAuthenticationConfig
 	u.union = encoded
 	u.err = nil
 	return nil
-}
-
-// AuthenticationConfig2CredentialVariablesValueVariant2 is an API model.
-type AuthenticationConfig2CredentialVariablesValueVariant2 struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
 }
 
 // CLIBehavior2 is an API model. How the generated CLI behaves. Part of Config.
@@ -4583,7 +4577,7 @@ type MCPBehavior2Access struct {
 	Scopes []string `json:"scopes,omitempty"`
 }
 
-// MCPBehavior2ReferenceResolversValueValue is one of bool, MCPBehavior2ReferenceResolversValueValueVariant2.
+// MCPBehavior2ReferenceResolversValueValue is one of bool, ReferenceResolver.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
@@ -4597,8 +4591,8 @@ func MCPBehavior2ReferenceResolversValueValueOfBool(v bool) MCPBehavior2Referenc
 	return MCPBehavior2ReferenceResolversValueValue(newUnion(v))
 }
 
-// MCPBehavior2ReferenceResolversValueValueOfVariant2 returns a MCPBehavior2ReferenceResolversValueValue holding a MCPBehavior2ReferenceResolversValueValueVariant2.
-func MCPBehavior2ReferenceResolversValueValueOfVariant2(v MCPBehavior2ReferenceResolversValueValueVariant2) MCPBehavior2ReferenceResolversValueValue {
+// MCPBehavior2ReferenceResolversValueValueOfReferenceResolver returns a MCPBehavior2ReferenceResolversValueValue holding a ReferenceResolver.
+func MCPBehavior2ReferenceResolversValueValueOfReferenceResolver(v ReferenceResolver) MCPBehavior2ReferenceResolversValueValue {
 	return MCPBehavior2ReferenceResolversValueValue(newUnion(v))
 }
 
@@ -4643,15 +4637,15 @@ func (u *MCPBehavior2ReferenceResolversValueValue) FromBool(v bool) error {
 	return nil
 }
 
-// AsMCPBehavior2ReferenceResolversValueValueVariant2 decodes the value as MCPBehavior2ReferenceResolversValueValueVariant2.
-func (u MCPBehavior2ReferenceResolversValueValue) AsMCPBehavior2ReferenceResolversValueValueVariant2() (MCPBehavior2ReferenceResolversValueValueVariant2, error) {
-	var v MCPBehavior2ReferenceResolversValueValueVariant2
+// AsReferenceResolver decodes the value as ReferenceResolver.
+func (u MCPBehavior2ReferenceResolversValueValue) AsReferenceResolver() (ReferenceResolver, error) {
+	var v ReferenceResolver
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromMCPBehavior2ReferenceResolversValueValueVariant2 sets the value to a MCPBehavior2ReferenceResolversValueValueVariant2.
-func (u *MCPBehavior2ReferenceResolversValueValue) FromMCPBehavior2ReferenceResolversValueValueVariant2(v MCPBehavior2ReferenceResolversValueValueVariant2) error {
+// FromReferenceResolver sets the value to a ReferenceResolver.
+func (u *MCPBehavior2ReferenceResolversValueValue) FromReferenceResolver(v ReferenceResolver) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -4659,16 +4653,6 @@ func (u *MCPBehavior2ReferenceResolversValueValue) FromMCPBehavior2ReferenceReso
 	u.union = encoded
 	u.err = nil
 	return nil
-}
-
-// MCPBehavior2ReferenceResolversValueValueVariant2 is an API model.
-type MCPBehavior2ReferenceResolversValueValueVariant2 struct {
-	// OperationId, "METHOD /path", MCP tool name, or dotted resource.method of the list operation.
-	Via string `json:"via"`
-	// Item fields compared exactly and case-insensitively, such as name, slug, key, or email.
-	Match []string `json:"match"`
-	// Item field substituted into the requested argument. Defaults to id.
-	ID *string `json:"id,omitempty"`
 }
 
 // ReadmeBehavior2 is an API model. Generated README behavior. Part of Config.

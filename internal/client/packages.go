@@ -32,7 +32,7 @@ type PackagesDownloadParams struct {
 //
 // Supports [idempotent retries]; keyed responses include generated files in the replay cache.
 //
-// Use `download.url` to save the complete ZIP, verify `download.sha256`, and extract it into an empty directory. The link expires at `download.expires_at` and grants access to anyone who has it. CLI, MCP, and SDK calls supply an idempotency key automatically. Agents should request `fields=["download","coverage","warnings","claim"]` to keep the MCP result compact; files can exceed the response limit. Download the ZIP instead of repeating generation to retrieve omitted files.
+// Use `download.url` to save the complete ZIP, verify `download.sha256`, and extract it into an empty directory. The link expires at `download.expires_at` and grants access to anyone who has it. Generated clients supply an idempotency key automatically. `files` can be large; request `fields=["download","coverage","warnings","claim"]` for a compact response and download the ZIP instead of repeating generation to retrieve omitted files.
 //
 // Anonymous and Free requests include the first 25 operations. Paid plans include all operations. Anonymous requests are rate limited by IP address. Check `coverage` for omitted operations; an invalid API key returns `401`.
 //
@@ -67,9 +67,9 @@ func (s *PackagesService) Generate(ctx context.Context, body GenerateRequest, pa
 
 // Download a generated package.
 //
-// Download the complete ZIP referenced by `packages_generate`'s `download.url`. Pass the token from that URL. No API key is needed; the token grants access only to that exact package until its replay window expires. Keep the token private.
+// Download the complete ZIP referenced by the `download.url` that `generatePackage` returns. Pass the token from that URL. No API key is needed; the token grants access only to that exact package until its replay window expires. Keep the token private.
 //
-// The local MCP server saves this binary response to disk. On a hosted MCP connection, download the original URL directly to your workspace. Verify the ZIP against `download.sha256` before extracting it into an empty directory. Expired or invalid tokens return `404`; a new generation creates a new download.
+// The response is the ZIP's binary bytes; save them to a file. Verify the ZIP against `download.sha256` before extracting it into an empty directory. Expired or invalid tokens return `404`; a new generation creates a new download.
 //
 // GET /generate/download
 func (s *PackagesService) Download(ctx context.Context, params PackagesDownloadParams, opts ...RequestOption) ([]byte, error) {

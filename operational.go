@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 )
@@ -1536,12 +1537,6 @@ func docsTarget(path string) string {
 	}
 	if path == "llms.txt" && index != "" {
 		path = index
-	} else if path == "llms-full.txt" && index != "" {
-		parsed, err := url.Parse(index)
-		if err != nil {
-			return ""
-		}
-		path = parsed.ResolveReference(&url.URL{Path: "llms-full.txt"}).String()
 	}
 	parsed, err := url.Parse(path)
 	if err != nil {
@@ -1893,6 +1888,110 @@ func searchGuidePages(prose, index, query string) []docsGuide {
 		}
 	}
 	return guides
+}
+
+// guidePagesRead is the most pages one search reads, best index matches first,
+// then index order; guideFetchConcurrency bounds parallel page fetches.
+const guidePagesRead = 100
+const guideFetchConcurrency = 8
+
+// guideReadDeadline stops one search from starting page reads; it searches
+// the pages that arrived.
+const guideReadDeadline = 12 * time.Second
+
+var guideFrontmatterPattern = regexp.MustCompile("^---\\r?\\n(?s:.*?)\\r?\\n---\\r?\\n")
+var guideTitlePattern = regexp.MustCompile("^#\\s")
+
+// guidePageProse turns one fetched page into a section of the corpus
+// searchGuidePages parses: frontmatter and anything above the title are
+// dropped, and the title links the index URL. HTML contributes nothing.
+func guidePageProse(title, target, text string) string {
+	text = strings.TrimPrefix(text, "\uFEFF")
+	if text == "" || strings.HasPrefix(strings.TrimSpace(text), "<") {
+		return ""
+	}
+	if loc := guideFrontmatterPattern.FindStringIndex(text); loc != nil {
+		text = text[loc[1]:]
+	}
+	lines := strings.Split(text, "\n")
+	// The title is the first heading before any code fence.
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, strings.Repeat(string(rune(96)), 3)) || strings.HasPrefix(trimmed, "~~~") {
+			break
+		}
+		if guideTitlePattern.MatchString(line) {
+			lines = lines[i+1:]
+			break
+		}
+	}
+	return "# [" + title + "](" + target + ")\n" + strings.Join(lines, "\n") + "\n"
+}
+
+// searchConnectedGuides searches the markdown pages an llms.txt index links.
+// Entries whose title or description match are read first; a site with more
+// than guidePagesRead pages has its remaining entries matched on their
+// description alone.
+func searchConnectedGuides(index, query string) []docsGuide {
+	if len(docsTerms(query)) == 0 {
+		return []docsGuide{}
+	}
+	type page struct {
+		title, url string
+	}
+	pages, first := []page{}, map[string]bool{}
+	for _, guide := range searchGuidePages("", index, query) {
+		first[docsPageKey(guide.URL)] = true
+		pages = append(pages, page{guide.Title, guide.URL})
+	}
+	for _, entry := range docsIndexPages(index) {
+		if !first[docsPageKey(entry.url)] {
+			pages = append(pages, page{entry.title, entry.url})
+		}
+	}
+	if len(pages) > guidePagesRead {
+		pages = pages[:guidePagesRead]
+	}
+	texts := make([]string, len(pages))
+	var mu sync.Mutex
+	closed := false
+	ctx, cancel := context.WithTimeout(context.Background(), guideReadDeadline)
+	defer cancel()
+	slots := make(chan struct{}, guideFetchConcurrency)
+	var wg sync.WaitGroup
+dispatch:
+	for i, p := range pages {
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			break dispatch
+		}
+		wg.Add(1)
+		go func(i int, target string) {
+			defer func() { <-slots; wg.Done() }()
+			if text, err := fetchDocs(target); err == nil {
+				mu.Lock()
+				if !closed {
+					texts[i] = text
+				}
+				mu.Unlock()
+			}
+		}(i, p.url)
+	}
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+	mu.Lock()
+	closed = true
+	mu.Unlock()
+	var prose strings.Builder
+	for i, p := range pages {
+		prose.WriteString(guidePageProse(p.title, p.url, texts[i]))
+	}
+	return searchGuidePages(prose.String(), index, query)
 }
 
 type operationSearchEntry struct {
@@ -2574,13 +2673,11 @@ func docsSearch(query string) map[string]any {
 	}
 	guides, status := []docsGuide{}, "not_configured"
 	if docsIndexURL() != "" {
-		index, indexErr := fetchDocs("llms.txt")
-		prose, proseErr := fetchDocs("llms-full.txt")
-		status = "ok"
-		if indexErr != nil && proseErr != nil {
-			status = "unavailable"
+		status = "unavailable"
+		if index, err := fetchDocs("llms.txt"); err == nil {
+			status = "ok"
+			guides = searchConnectedGuides(index, query)
 		}
-		guides = searchGuidePages(prose, index, query)
 	}
 	totals := map[string]int{"reference": len(reference), "guides": len(guides)}
 	if len(reference) > 15 {

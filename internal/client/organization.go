@@ -15,7 +15,7 @@ type OrganizationService struct {
 
 // Get the Organization.
 //
-// Returns the organization associated with your credential. The Typeship CLI uses this endpoint for `whoami`.
+// Returns the organization associated with your credential. Use it to check which organization a credential belongs to.
 //
 // GET /organization
 func (s *OrganizationService) Get(ctx context.Context, opts ...RequestOption) (*Organization, error) {

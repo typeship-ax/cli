@@ -59,10 +59,9 @@ or set the authentication environment variables listed in [AGENTS.md](AGENTS.md)
 
 ## Example
 
-Set the API URL and the credentials this operation requires, then run a safe read:
+Set the credentials this operation requires, then run a safe read:
 
 ```sh
-export TYPESHIP_BASE_URL="https://api.example.com"
 export TYPESHIP_TOKEN="replace-with-your-credential"
 typeship projects list
 ```

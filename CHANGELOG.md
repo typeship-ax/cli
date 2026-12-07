@@ -10,7 +10,8 @@
 
 
 
-## 0.27.1 (2026-12-07)
+
+## 0.28.0 (2026-12-07)
 
 ### Fixed
 - A redirect loop now fails right away with `REDIRECT_FAILED` instead of being retried as a network error. The message says how many redirects the API sent and suggests checking the base URL and proxy settings.
@@ -20,7 +21,6 @@
 
 ### SDK
 - `internal/client` adds `TooManyRedirectsError`, with the number of redirects (`Hops`) and the last URL requested. It is wrapped in the transport error; match it with `errors.As`.
-
 ## 0.27.0 (2026-12-07) (3 breaking)
 
 ### Changed

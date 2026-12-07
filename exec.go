@@ -698,7 +698,7 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 		if !containsStr([]string{"cli", "mcp", "typescript_sdk", "python_sdk", "go_sdk"}, v.scalar) {
 			return nil, usageErrorf("--type: expected one of cli, mcp, typescript_sdk, python_sdk, go_sdk, got %q", v.scalar)
 		}
-		fv := sdk.GeneratorKind(v.scalar)
+		fv := sdk.TargetType(v.scalar)
 		body.Type = fv
 	}
 	if v, ok := values["status"]; ok {
@@ -1114,8 +1114,8 @@ func run_Drafts_List(c *sdk.Client, ctx context.Context, positionals []string, v
 		params.TargetID = &fv
 	}
 	if v, ok := values["status"]; ok {
-		if !containsStr([]string{"idle", "working", "action_required", "ready", "merged"}, v.scalar) {
-			return nil, usageErrorf("--status: expected one of idle, working, action_required, ready, merged, got %q", v.scalar)
+		if !containsStr([]string{"idle", "running", "action_required", "ready", "merged"}, v.scalar) {
+			return nil, usageErrorf("--status: expected one of idle, running, action_required, ready, merged, got %q", v.scalar)
 		}
 		fv := sdk.DraftStatus(v.scalar)
 		params.Status = &fv
@@ -1128,7 +1128,23 @@ func run_Drafts_List(c *sdk.Client, ctx context.Context, positionals []string, v
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Drafts_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	out, err := c.Drafts.Get(ctx, positionals[0])
+	params := &sdk.DraftsGetParams{}
+	if v, ok := values["include"]; ok {
+		list := v.list
+		if !v.isList && v.scalar != "" {
+			list = []string{v.scalar}
+		}
+		items := make([]sdk.DraftsGetParamsInclude, 0, len(list))
+		for _, raw := range list {
+			if !containsStr([]string{"changelog", "history_recovery"}, raw) {
+				return nil, usageErrorf("--include: expected one of changelog, history_recovery, got %q", raw)
+			}
+			iv := sdk.DraftsGetParamsInclude(raw)
+			items = append(items, iv)
+		}
+		params.Include = items
+	}
+	out, err := c.Drafts.Get(ctx, positionals[0], params)
 	if err != nil {
 		return nil, err
 	}
@@ -1176,7 +1192,7 @@ func run_Drafts_Resolve(c *sdk.Client, ctx context.Context, positionals []string
 		}
 	}
 	if v, ok := values["expected-head-sha"]; ok {
-		fv := v.scalar
+		fv := sdk.GitShaInput(v.scalar)
 		body.ExpectedHeadSha = fv
 	}
 	if v, ok := values["resolutions"]; ok {
@@ -1212,14 +1228,17 @@ func run_Drafts_Recover(c *sdk.Client, ctx context.Context, positionals []string
 		}
 	}
 	if v, ok := values["expected-default-sha"]; ok {
-		fv := v.scalar
+		fv := sdk.GitShaInput(v.scalar)
 		body.ExpectedDefaultSha = fv
 	}
 	if v, ok := values["expected-head-sha"]; ok {
 		if v.scalar == "null" && !v.isList {
 			body.ExpectedHeadSha = nil
 		} else {
-			fv := v.scalar
+			var fv sdk.GitShaInput
+			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
+				return nil, usageErrorf("--expected-head-sha: invalid JSON: %w", err)
+			}
 			body.ExpectedHeadSha = &fv
 		}
 	}

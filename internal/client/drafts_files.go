@@ -29,7 +29,7 @@ type DraftsFilesListParams struct {
 //
 // Lists the Draft's files that differ from the last merged package or need a conflict decision, ordered by path, without file content. Each conflict names its kind, the saved decision, and the sides you can read with getFile. With `filter=history`, lists files affected by a default-branch history rewrite; the list is empty when none is pending.
 //
-// Returns `409 resource_changed` while Typeship is carrying the Draft's latest commit forward (status working), or when the Draft changes between pages.
+// Returns `409 resource_changed` while Typeship is carrying the Draft's latest commit forward (status running), or when the Draft changes between pages.
 //
 // GET /drafts/{draft_id}/files
 //

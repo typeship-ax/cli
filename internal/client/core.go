@@ -1049,6 +1049,21 @@ func jsonShape(value any) (any, bool) {
 	return generic, true
 }
 
+// delimited joins a query slice into one delimited value (ids=1,2) for
+// parameters whose spec says explode: false. Other values pass through.
+func delimited(value any, separator string) any {
+	generic, ok := jsonShape(value)
+	items, isSlice := generic.([]any)
+	if !ok || !isSlice {
+		return value
+	}
+	parts := make([]string, 0, len(items))
+	for _, item := range items {
+		parts = append(parts, fmt.Sprint(item))
+	}
+	return strings.Join(parts, separator)
+}
+
 // encodeBody writes a request body. extra holds fields a streaming twin adds
 // to the body (stream: true), merged over the caller's.
 func encodeBody(body any, kind string, contentType string, encoding map[string]fieldEncoding, extra ...map[string]any) ([]byte, string, error) {

@@ -51,7 +51,7 @@ type TargetsAdoptParams struct {
 
 // Create a Target.
 //
-// Creates a Target with its own configuration, Deliveries, and release history. Multiple Targets can use the same generator.
+// Creates a Target with its own configuration, Deliveries, and release history. Multiple Targets can use the same type.
 //
 // POST /targets
 func (s *TargetsService) Create(ctx context.Context, body TargetCreateRequest, params *TargetsCreateParams, opts ...RequestOption) (*TargetResponse, error) {

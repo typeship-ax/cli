@@ -81,7 +81,7 @@ func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsLi
 
 // Get a Spec Revision.
 //
-// Returns metadata for a saved Spec Revision with a Diagnostics summary. Pass `include=diagnostics` to add every Diagnostic, evaluated with the Spec's current patches and Diagnostic policy. Add `filter=blocking` to receive only the locations that fail the policy, which is what to fix when `diagnostic_summary.status` is blocked. List its source files and resolved document with listSpecRevisionFiles.
+// Returns metadata for a saved Spec Revision with a Diagnostics summary. Pass `include=diagnostics` to add every Diagnostic, evaluated with the Spec's current patches and Diagnostic policy. Add `filter=blocking` to receive only the locations that fail the policy, which is what to fix when `diagnostic_summary.status` is `failed`. List its source files and resolved document with listSpecRevisionFiles.
 //
 // GET /spec-revisions/{spec_revision_id}
 func (s *SpecRevisionsService) Get(ctx context.Context, specRevisionID string, params *SpecRevisionsGetParams, opts ...RequestOption) (*SpecRevisionResponse, error) {

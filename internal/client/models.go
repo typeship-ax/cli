@@ -10,7 +10,7 @@ import "encoding/json"
 type CreateProjectRequest struct {
 	Name string     `json:"name"`
 	Spec SpecFields `json:"spec"`
-	// Initial first-class Targets. More than one may use the same generator with different identities or Deliveries.
+	// Initial first-class Targets. More than one may use the same type with different identities or Deliveries.
 	Targets []InitialTargetFields `json:"targets"`
 	// Whether Typeship should regenerate automatically when the source or saved configuration changes.
 	AutoGenerate *bool `json:"auto_generate,omitempty"`
@@ -312,7 +312,7 @@ type DiagnosticSuppression struct {
 // InitialTargetFields is an API model.
 type InitialTargetFields struct {
 	Name           string          `json:"name"`
-	Type           GeneratorKind   `json:"type"`
+	Type           TargetType      `json:"type"`
 	Status         *Status         `json:"status,omitempty"`
 	ReleaseChannel *ReleaseChannel `json:"release_channel,omitempty"`
 	Checks         *TargetChecks   `json:"checks,omitempty"`
@@ -339,15 +339,15 @@ func (v *InitialTargetFields) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// GeneratorKind is one of "cli", "mcp", "typescript_sdk", "python_sdk", "go_sdk". Package type selected by a Target. Several Targets may use the same type. The CLI is a self-contained command-line package and requires no SDK Target.
-type GeneratorKind string
+// TargetType is one of "cli", "mcp", "typescript_sdk", "python_sdk", "go_sdk". Package type selected by a Target. Several Targets may use the same type. The CLI is a self-contained command-line package and requires no SDK Target.
+type TargetType string
 
 const (
-	GeneratorKindCLI           GeneratorKind = "cli"
-	GeneratorKindMCP           GeneratorKind = "mcp"
-	GeneratorKindTypescriptSDK GeneratorKind = "typescript_sdk"
-	GeneratorKindPythonSDK     GeneratorKind = "python_sdk"
-	GeneratorKindGoSDK         GeneratorKind = "go_sdk"
+	TargetTypeCLI           TargetType = "cli"
+	TargetTypeMCP           TargetType = "mcp"
+	TargetTypeTypescriptSDK TargetType = "typescript_sdk"
+	TargetTypePythonSDK     TargetType = "python_sdk"
+	TargetTypeGoSDK         TargetType = "go_sdk"
 )
 
 // Status is one of "active", "disabled".
@@ -2030,7 +2030,7 @@ type Generation struct {
 	Status         GenerationStatus  `json:"status"`
 	Trigger        GenerationTrigger `json:"trigger"`
 	TargetID       *TargetID         `json:"target_id"`
-	Type           GeneratorKind     `json:"type"`
+	Type           TargetType        `json:"type"`
 	// Package name; null until known.
 	Name *string `json:"name"`
 	// Package version; null until known.
@@ -2085,9 +2085,12 @@ type GenerationWarning struct {
 
 // GenerationCoverage is an API model.
 type GenerationCoverage struct {
-	Generated int64 `json:"generated"`
-	Omitted   int64 `json:"omitted"`
-	Total     int64 `json:"total"`
+	// Operations in the package.
+	GeneratedCount int64 `json:"generated_count"`
+	// Operations left out of the package.
+	OmittedCount int64 `json:"omitted_count"`
+	// Operations in the Spec.
+	TotalCount int64 `json:"total_count"`
 	// METHOD/path identities of operations omitted from the package.
 	OmittedOperations []string `json:"omitted_operations"`
 	// Present when a plan or anonymous limit omitted operations.
@@ -2563,12 +2566,15 @@ type RepositorySpecRevisionSourceRepository struct {
 	// Git ref resolved for this revision, when recorded.
 	Ref *string `json:"ref,omitempty"`
 	// Exact Git commit consumed, when recorded.
-	CommitSha *string `json:"commit_sha,omitempty"`
+	CommitSha *GitSha `json:"commit_sha,omitempty"`
 }
+
+// GitSha is a generated API type.
+type GitSha string
 
 // DiagnosticSummary is an API model. Counts of grouped Diagnostics, one per rule. Retrieve the revision with include=diagnostics for each Diagnostic.
 type DiagnosticSummary struct {
-	// passed: no Diagnostic fails the Spec's Diagnostic policy. blocked: at least one does; retrieve with include=diagnostics and fix those marked blocking.
+	// passed: no Diagnostic fails the Spec's Diagnostic policy. failed: at least one does; retrieve with include=diagnostics and fix those marked blocking.
 	Status DiagnosticSummaryStatus `json:"status"`
 	// Diagnostics reporting invalid behavior.
 	ErrorCount int64 `json:"error_count"`
@@ -2582,12 +2588,12 @@ type DiagnosticSummary struct {
 	BaselineSpecRevisionID *SpecRevisionID `json:"baseline_spec_revision_id"`
 }
 
-// DiagnosticSummaryStatus is one of "passed", "blocked". passed: no Diagnostic fails the Spec's Diagnostic policy. blocked: at least one does; retrieve with include=diagnostics and fix those marked blocking.
+// DiagnosticSummaryStatus is one of "passed", "failed". passed: no Diagnostic fails the Spec's Diagnostic policy. failed: at least one does; retrieve with include=diagnostics and fix those marked blocking.
 type DiagnosticSummaryStatus string
 
 const (
-	DiagnosticSummaryStatusPassed  DiagnosticSummaryStatus = "passed"
-	DiagnosticSummaryStatusBlocked DiagnosticSummaryStatus = "blocked"
+	DiagnosticSummaryStatusPassed DiagnosticSummaryStatus = "passed"
+	DiagnosticSummaryStatusFailed DiagnosticSummaryStatus = "failed"
 )
 
 // Diagnostic is an API model. Every occurrence of one Diagnostic rule in a Spec Revision, grouped into one decision. Diagnostics are evaluated when read, using the Spec's current patches and Diagnostic policy.
@@ -2760,7 +2766,7 @@ type SpecRevisionFile struct {
 	// Digest of the complete file.
 	Sha256 string `json:"sha256"`
 	// utf8: content is text. base64: content is base64-encoded binary bytes.
-	Encoding SpecRevisionFileEncoding `json:"encoding"`
+	Encoding Encoding `json:"encoding"`
 	// Git file mode for package files; null for Spec source files.
 	Mode *GitFileMode `json:"mode"`
 	// When Typeship first issued this file ID.
@@ -2769,12 +2775,12 @@ type SpecRevisionFile struct {
 	Role SpecRevisionFileRole `json:"role"`
 }
 
-// SpecRevisionFileEncoding is one of "utf8", "base64". utf8: content is text. base64: content is base64-encoded binary bytes.
-type SpecRevisionFileEncoding string
+// Encoding is one of "utf8", "base64".
+type Encoding string
 
 const (
-	SpecRevisionFileEncodingUTF8   SpecRevisionFileEncoding = "utf8"
-	SpecRevisionFileEncodingBase64 SpecRevisionFileEncoding = "base64"
+	EncodingUTF8   Encoding = "utf8"
+	EncodingBase64 Encoding = "base64"
 )
 
 // GitFileMode is one of "100644", "100755", "120000". Git file mode. 100755 is executable; 120000 is a symbolic link whose content is its target.
@@ -2799,7 +2805,7 @@ const (
 type TargetCreateRequest struct {
 	ProjectID      ProjectID       `json:"project_id"`
 	Name           string          `json:"name"`
-	Type           GeneratorKind   `json:"type"`
+	Type           TargetType      `json:"type"`
 	Status         *Status         `json:"status,omitempty"`
 	ReleaseChannel *ReleaseChannel `json:"release_channel,omitempty"`
 	Checks         *TargetChecks   `json:"checks,omitempty"`
@@ -2833,7 +2839,7 @@ type TargetResponse struct {
 	ProjectID      ProjectID      `json:"project_id"`
 	SpecID         SpecID         `json:"spec_id"`
 	Name           string         `json:"name"`
-	Type           GeneratorKind  `json:"type"`
+	Type           TargetType     `json:"type"`
 	Status         Status         `json:"status"`
 	ReleaseChannel ReleaseChannel `json:"release_channel"`
 	// Read-only version of the Target's latest release, or null before its first release. Publishing status is separate; inspect the release for its results.
@@ -3168,7 +3174,7 @@ type Target struct {
 	ProjectID      ProjectID      `json:"project_id"`
 	SpecID         SpecID         `json:"spec_id"`
 	Name           string         `json:"name"`
-	Type           GeneratorKind  `json:"type"`
+	Type           TargetType     `json:"type"`
 	Status         Status         `json:"status"`
 	ReleaseChannel ReleaseChannel `json:"release_channel"`
 	// Read-only version of the Target's latest release, or null before its first release. Publishing status is separate; inspect the release for its results.
@@ -3244,7 +3250,7 @@ type ReleaseResponse struct {
 	Repository     *RepositoryReferenceResponse `json:"repository"`
 	SpecRevisionID *SpecRevisionID              `json:"spec_revision_id"`
 	// Git commit containing the accepted package. Compare it with the Delivery repository history or checked-out commit.
-	CommitSha string                  `json:"commit_sha"`
+	CommitSha GitSha                  `json:"commit_sha"`
 	Checks    []PackageCheck          `json:"checks"`
 	Approvals []CompatibilityApproval `json:"approvals"`
 	// For an adopted Release, compare the tag and registry URL with the published package and its artifact digest. Null for a Release created by Typeship.
@@ -3276,12 +3282,13 @@ type RepositoryReferenceResponse struct {
 
 // PackageCheck is an API model.
 type PackageCheck struct {
-	Name       string             `json:"name"`
-	Source     PackageCheckSource `json:"source"`
-	Required   bool               `json:"required"`
+	Name     string             `json:"name"`
+	Source   PackageCheckSource `json:"source"`
+	Required bool               `json:"required"`
+	// queued: the check has not reported for commit_sha yet. passed and failed: its result. not_assessed: it cannot run until the Draft is generated.
 	Status     PackageCheckStatus `json:"status"`
 	Reason     string             `json:"reason"`
-	CommitSha  string             `json:"commit_sha"`
+	CommitSha  GitSha             `json:"commit_sha"`
 	URL        *string            `json:"url"`
 	ObservedAt *DateTime          `json:"observed_at"`
 }
@@ -3296,11 +3303,11 @@ const (
 	PackageCheckSourceCompatibility PackageCheckSource = "compatibility"
 )
 
-// PackageCheckStatus is one of "pending", "passed", "failed", "not_assessed".
+// PackageCheckStatus is one of "queued", "passed", "failed", "not_assessed". queued: the check has not reported for commit_sha yet. passed and failed: its result. not_assessed: it cannot run until the Draft is generated.
 type PackageCheckStatus string
 
 const (
-	PackageCheckStatusPending     PackageCheckStatus = "pending"
+	PackageCheckStatusQueued      PackageCheckStatus = "queued"
 	PackageCheckStatusPassed      PackageCheckStatus = "passed"
 	PackageCheckStatusFailed      PackageCheckStatus = "failed"
 	PackageCheckStatusNotAssessed PackageCheckStatus = "not_assessed"
@@ -3308,19 +3315,20 @@ const (
 
 // CompatibilityApproval is an API model.
 type CompatibilityApproval struct {
+	// Where the approval was given: the pull request that changed the Spec source, or the Draft pull request.
 	Source      CompatibilityApprovalSource `json:"source"`
 	Reason      string                      `json:"reason"`
 	ApprovedBy  string                      `json:"approved_by"`
-	ApprovedSha string                      `json:"approved_sha"`
+	ApprovedSha GitSha                      `json:"approved_sha"`
 	ApprovedAt  DateTime                    `json:"approved_at"`
 }
 
-// CompatibilityApprovalSource is one of "source_pr", "draft_pr".
+// CompatibilityApprovalSource is one of "source_pull_request", "draft_pull_request". Where the approval was given: the pull request that changed the Spec source, or the Draft pull request.
 type CompatibilityApprovalSource string
 
 const (
-	CompatibilityApprovalSourceSourcePr CompatibilityApprovalSource = "source_pr"
-	CompatibilityApprovalSourceDraftPr  CompatibilityApprovalSource = "draft_pr"
+	CompatibilityApprovalSourceSourcePullRequest CompatibilityApprovalSource = "source_pull_request"
+	CompatibilityApprovalSourceDraftPullRequest  CompatibilityApprovalSource = "draft_pull_request"
 )
 
 // ReleaseResponseImportProvenance is an API model. For an adopted Release, compare the tag and registry URL with the published package and its artifact digest. Null for a Release created by Typeship.
@@ -3525,7 +3533,7 @@ type GenerationResponse struct {
 	Status         GenerationStatus  `json:"status"`
 	Trigger        GenerationTrigger `json:"trigger"`
 	TargetID       *TargetID         `json:"target_id"`
-	Type           GeneratorKind     `json:"type"`
+	Type           TargetType        `json:"type"`
 	// Package name; null until known.
 	Name *string `json:"name"`
 	// Package version; null until known.
@@ -3573,19 +3581,19 @@ type File struct {
 	// Digest of the complete file.
 	Sha256 string `json:"sha256"`
 	// utf8: content is text. base64: content is base64-encoded binary bytes.
-	Encoding SpecRevisionFileEncoding `json:"encoding"`
+	Encoding Encoding `json:"encoding"`
 	// Git file mode for package files; null for Spec source files.
 	Mode *GitFileMode `json:"mode"`
 	// When Typeship first issued this file ID.
 	CreatedAt DateTime `json:"created_at"`
 }
 
-// DraftStatus is one of "idle", "working", "action_required", "ready", "merged". idle: the open Draft has no pending change; generate the Target to start one. working: Typeship is generating, carrying repository edits forward, applying decisions, or checking the Draft; retrieve it again. action_required: use the typed reason to find the customer's next action. ready: required checks passed on head_sha; merge the pull request. merged: the pull request merged and the Draft is final; retrieve the Target for the draft_id of its next Draft.
+// DraftStatus is one of "idle", "running", "action_required", "ready", "merged". idle: the open Draft has no pending change; generate the Target to start one. running: Typeship is generating, carrying repository edits forward, applying decisions, or checking the Draft; retrieve it again. action_required: use the typed reason to find the customer's next action. ready: required checks passed on head_sha; merge the pull request. merged: the pull request merged and the Draft is final; retrieve the Target for the draft_id of its next Draft.
 type DraftStatus string
 
 const (
 	DraftStatusIdle           DraftStatus = "idle"
-	DraftStatusWorking        DraftStatus = "working"
+	DraftStatusRunning        DraftStatus = "running"
 	DraftStatusActionRequired DraftStatus = "action_required"
 	DraftStatusReady          DraftStatus = "ready"
 	DraftStatusMerged         DraftStatus = "merged"
@@ -3615,13 +3623,17 @@ type Draft struct {
 	VersionSource *DraftVersionSource `json:"version_source"`
 	// Null until the Draft has a generated change, and on a merged Draft.
 	Compatibility *DraftCompatibility `json:"compatibility"`
-	// Null until the Draft has a generated change, and on a merged Draft.
-	Version *DraftVersion `json:"version"`
+	// Latest release version that version_next is compared with. Null before the first release, until the Draft has a generated change, and on a merged Draft.
+	VersionPrevious *string `json:"version_previous"`
+	// Minimum assessed version bump. Approval never waives an insufficient bump. Null when no bump has been determined, and on a merged Draft.
+	VersionBumpRequired *DraftVersionBumpRequired `json:"version_bump_required"`
+	// Whether version_next satisfies the assessed change. Null when no verdict is available, and on a merged Draft.
+	VersionCorrect *bool `json:"version_correct"`
 	// What blocks the Draft, one entry per finding, each with a code and suggested_action. Empty unless status is action_required.
 	Errors  []ErrorDetail `json:"errors"`
 	Changes *DraftChanges `json:"changes"`
 	// Draft commit that compatibility, version, checks, and conflicts describe. Send it as expected_head_sha when resolving or discarding.
-	HeadSha *string `json:"head_sha"`
+	HeadSha *GitSha `json:"head_sha"`
 	// The Draft pull request in the destination repository, or null before one is opened.
 	PullRequest *DraftPullRequest `json:"pull_request"`
 	// Generation whose package this Draft contains.
@@ -3631,12 +3643,14 @@ type Draft struct {
 	// When the Draft opened.
 	CreatedAt DateTime `json:"created_at"`
 	UpdatedAt DateTime `json:"updated_at"`
-	// Conflict counts for the current merge stage; null when the Draft has no conflicts.
-	Conflicts *DraftConflicts `json:"conflicts"`
+	// Conflicts in the current merge stage; 0 when the Draft has none.
+	ConflictCount int64 `json:"conflict_count"`
+	// Conflicts with a saved decision for head_sha. Typeship continues once it equals conflict_count.
+	ConflictDecidedCount int64 `json:"conflict_decided_count"`
 	// Files where the Draft differs from the last accepted package; null until the Draft is integrated.
-	CustomizedFiles *int64 `json:"customized_files"`
-	// Present only while status is action_required and reason is history_rewritten.
-	HistoryRecovery *DraftHistoryRecovery `json:"history_recovery"`
+	CustomizedFileCount *int64 `json:"customized_file_count"`
+	// Present only with include=history_recovery on getDraft. Null unless status is action_required and reason is history_rewritten.
+	HistoryRecovery *DraftHistoryRecovery `json:"history_recovery,omitempty"`
 	RequestID       *RequestID            `json:"request_id,omitempty"`
 	Checks          []PackageCheck        `json:"checks"`
 }
@@ -3679,17 +3693,7 @@ const (
 	APIUnknown    API = "unknown"
 )
 
-// DraftVersion is an API model. How version_next relates to the assessed change.
-type DraftVersion struct {
-	// Minimum assessed version bump. Approval never waives an insufficient bump. Null when no bump has been determined.
-	BumpRequired *DraftVersionBumpRequired `json:"bump_required"`
-	// Whether version_next satisfies the assessed change. Null when no verdict is available.
-	Correct *bool `json:"correct"`
-	// Latest release version used for the comparison. Null before the first release.
-	Previous *string `json:"previous"`
-}
-
-// DraftVersionBumpRequired is one of "major", "minor", "patch". Minimum assessed version bump. Approval never waives an insufficient bump. Null when no bump has been determined.
+// DraftVersionBumpRequired is one of "major", "minor", "patch". Minimum assessed version bump. Approval never waives an insufficient bump. Null when no bump has been determined, and on a merged Draft.
 type DraftVersionBumpRequired string
 
 const (
@@ -3721,9 +3725,9 @@ type ErrorDetail struct {
 
 // DraftChanges is an API model.
 type DraftChanges struct {
-	// Cumulative changelog against the latest release.
+	// Cumulative changelog against the latest release. Present only with include=changelog on getDraft.
 	Changelog     *string `json:"changelog,omitempty"`
-	BreakingCount *int64  `json:"breaking_count,omitempty"`
+	BreakingCount *int64  `json:"breaking_count"`
 }
 
 // DraftPullRequest is an API model.
@@ -3732,23 +3736,23 @@ type DraftPullRequest struct {
 	Number int64  `json:"number"`
 }
 
-// DraftConflicts is an API model.
-type DraftConflicts struct {
-	// Conflicts in the current merge stage.
-	Total int64 `json:"total"`
-	// Conflicts with a saved decision for head_sha.
-	Decided int64 `json:"decided"`
-}
-
 // DraftHistoryRecovery is an API model. The approval inputs for a default-branch history rewrite.
 type DraftHistoryRecovery struct {
 	// Rewritten default-branch commit. Send it as expected_default_sha.
-	DefaultSha string `json:"default_sha"`
+	DefaultSha GitSha `json:"default_sha"`
 	// Draft commit Typeship last observed. Send it as expected_head_sha.
-	HeadSha *string `json:"head_sha"`
+	HeadSha *GitSha `json:"head_sha"`
 	// Existing Draft branch that stays available after recovery opens a new Draft.
 	PreservedBranch *string `json:"preserved_branch"`
 }
+
+// DraftsGetParamsInclude is one of "changelog", "history_recovery".
+type DraftsGetParamsInclude string
+
+const (
+	DraftsGetParamsIncludeChangelog       DraftsGetParamsInclude = "changelog"
+	DraftsGetParamsIncludeHistoryRecovery DraftsGetParamsInclude = "history_recovery"
+)
 
 // DraftResponse is an API model.
 type DraftResponse struct {
@@ -3765,13 +3769,17 @@ type DraftResponse struct {
 	VersionSource *DraftVersionSource `json:"version_source"`
 	// Null until the Draft has a generated change, and on a merged Draft.
 	Compatibility *DraftCompatibility `json:"compatibility"`
-	// Null until the Draft has a generated change, and on a merged Draft.
-	Version *DraftVersion `json:"version"`
+	// Latest release version that version_next is compared with. Null before the first release, until the Draft has a generated change, and on a merged Draft.
+	VersionPrevious *string `json:"version_previous"`
+	// Minimum assessed version bump. Approval never waives an insufficient bump. Null when no bump has been determined, and on a merged Draft.
+	VersionBumpRequired *DraftVersionBumpRequired `json:"version_bump_required"`
+	// Whether version_next satisfies the assessed change. Null when no verdict is available, and on a merged Draft.
+	VersionCorrect *bool `json:"version_correct"`
 	// What blocks the Draft, one entry per finding, each with a code and suggested_action. Empty unless status is action_required.
 	Errors  []ErrorDetail         `json:"errors"`
 	Changes *DraftResponseChanges `json:"changes"`
 	// Draft commit that compatibility, version, checks, and conflicts describe. Send it as expected_head_sha when resolving or discarding.
-	HeadSha *string `json:"head_sha"`
+	HeadSha *GitSha `json:"head_sha"`
 	// The Draft pull request in the destination repository, or null before one is opened.
 	PullRequest *DraftResponsePullRequest `json:"pull_request"`
 	// Generation whose package this Draft contains.
@@ -3781,21 +3789,23 @@ type DraftResponse struct {
 	// When the Draft opened.
 	CreatedAt DateTime `json:"created_at"`
 	UpdatedAt DateTime `json:"updated_at"`
-	// Conflict counts for the current merge stage; null when the Draft has no conflicts.
-	Conflicts *DraftConflicts `json:"conflicts"`
+	// Conflicts in the current merge stage; 0 when the Draft has none.
+	ConflictCount int64 `json:"conflict_count"`
+	// Conflicts with a saved decision for head_sha. Typeship continues once it equals conflict_count.
+	ConflictDecidedCount int64 `json:"conflict_decided_count"`
 	// Files where the Draft differs from the last accepted package; null until the Draft is integrated.
-	CustomizedFiles *int64 `json:"customized_files"`
-	// Present only while status is action_required and reason is history_rewritten.
-	HistoryRecovery *DraftHistoryRecovery `json:"history_recovery"`
+	CustomizedFileCount *int64 `json:"customized_file_count"`
+	// Present only with include=history_recovery on getDraft. Null unless status is action_required and reason is history_rewritten.
+	HistoryRecovery *DraftHistoryRecovery `json:"history_recovery,omitempty"`
 	RequestID       RequestID             `json:"request_id"`
 	Checks          []PackageCheck        `json:"checks"`
 }
 
 // DraftResponseChanges is an API model.
 type DraftResponseChanges struct {
-	// Cumulative changelog against the latest release.
+	// Cumulative changelog against the latest release. Present only with include=changelog on getDraft.
 	Changelog     *string `json:"changelog,omitempty"`
-	BreakingCount *int64  `json:"breaking_count,omitempty"`
+	BreakingCount *int64  `json:"breaking_count"`
 }
 
 // DraftResponsePullRequest is an API model.
@@ -3813,12 +3823,15 @@ type DraftUpdateRequest struct {
 // DraftResolveRequest is an API model.
 type DraftResolveRequest struct {
 	// The Draft's head_sha. A newer Draft commit returns 409 resource_changed without saving.
-	ExpectedHeadSha string `json:"expected_head_sha"`
+	ExpectedHeadSha GitShaInput `json:"expected_head_sha"`
 	// Unique current conflict or customized paths. Choose generated to discard a customization, including a Draft-only file. Final file content must total at most 2 MiB. Decisions apply together or not at all.
 	Resolutions []DraftConflictDecision `json:"resolutions"`
 }
 
-// DraftConflictDecision is one of DraftKeepDecision, DraftTextDecision, DraftBinaryDecision, DraftDeleteDecision.
+// GitShaInput is a generated API type.
+type GitShaInput string
+
+// DraftConflictDecision is one of DraftKeepDecision, DraftContentDecision, DraftDeleteDecision.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
@@ -3832,13 +3845,8 @@ func DraftConflictDecisionOfKeep(v DraftKeepDecision) DraftConflictDecision {
 	return DraftConflictDecision(newUnion(v))
 }
 
-// DraftConflictDecisionOfText returns a DraftConflictDecision holding a DraftTextDecision.
-func DraftConflictDecisionOfText(v DraftTextDecision) DraftConflictDecision {
-	return DraftConflictDecision(newUnion(v))
-}
-
-// DraftConflictDecisionOfBinary returns a DraftConflictDecision holding a DraftBinaryDecision.
-func DraftConflictDecisionOfBinary(v DraftBinaryDecision) DraftConflictDecision {
+// DraftConflictDecisionOfContent returns a DraftConflictDecision holding a DraftContentDecision.
+func DraftConflictDecisionOfContent(v DraftContentDecision) DraftConflictDecision {
 	return DraftConflictDecision(newUnion(v))
 }
 
@@ -3888,33 +3896,15 @@ func (u *DraftConflictDecision) FromDraftKeepDecision(v DraftKeepDecision) error
 	return nil
 }
 
-// AsDraftTextDecision decodes the value as DraftTextDecision.
-func (u DraftConflictDecision) AsDraftTextDecision() (DraftTextDecision, error) {
-	var v DraftTextDecision
+// AsDraftContentDecision decodes the value as DraftContentDecision.
+func (u DraftConflictDecision) AsDraftContentDecision() (DraftContentDecision, error) {
+	var v DraftContentDecision
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromDraftTextDecision sets the value to a DraftTextDecision.
-func (u *DraftConflictDecision) FromDraftTextDecision(v DraftTextDecision) error {
-	encoded, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	u.union = encoded
-	u.err = nil
-	return nil
-}
-
-// AsDraftBinaryDecision decodes the value as DraftBinaryDecision.
-func (u DraftConflictDecision) AsDraftBinaryDecision() (DraftBinaryDecision, error) {
-	var v DraftBinaryDecision
-	err := json.Unmarshal(u.union, &v)
-	return v, err
-}
-
-// FromDraftBinaryDecision sets the value to a DraftBinaryDecision.
-func (u *DraftConflictDecision) FromDraftBinaryDecision(v DraftBinaryDecision) error {
+// FromDraftContentDecision sets the value to a DraftContentDecision.
+func (u *DraftConflictDecision) FromDraftContentDecision(v DraftContentDecision) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -3957,22 +3947,15 @@ const (
 	DraftKeepDecisionKeepGenerated DraftKeepDecisionKeep = "generated"
 )
 
-// DraftTextDecision is an API model. Replace the file with final text.
-type DraftTextDecision struct {
+// DraftContentDecision is an API model. Replace the file with final content.
+type DraftContentDecision struct {
 	Path string `json:"path"`
 	Keep string `json:"keep"`
-	// Final file text, stored as UTF-8. An empty string creates an empty file.
-	Content string      `json:"content"`
-	Mode    GitFileMode `json:"mode"`
-}
-
-// DraftBinaryDecision is an API model. Replace the file with final binary bytes.
-type DraftBinaryDecision struct {
-	Path string `json:"path"`
-	Keep string `json:"keep"`
-	// Final file bytes as canonical base64, for binary files.
-	ContentBase64 string      `json:"content_base64"`
-	Mode          GitFileMode `json:"mode"`
+	// Final file content, encoded as encoding says. An empty string creates an empty file.
+	Content string `json:"content"`
+	// utf8: content is text, stored as UTF-8. base64: content is canonical base64 of the exact bytes, for binary files.
+	Encoding *Encoding   `json:"encoding,omitempty"`
+	Mode     GitFileMode `json:"mode"`
 }
 
 // DraftDeleteDecision is an API model. Delete the file.
@@ -3986,9 +3969,9 @@ type DraftDeleteDecision struct {
 // DraftRecoverRequest is an API model.
 type DraftRecoverRequest struct {
 	// The Draft's history_recovery.default_sha.
-	ExpectedDefaultSha string `json:"expected_default_sha"`
+	ExpectedDefaultSha GitShaInput `json:"expected_default_sha"`
 	// The Draft's history_recovery.head_sha; null when the Draft branch is absent.
-	ExpectedHeadSha *string `json:"expected_head_sha"`
+	ExpectedHeadSha *GitShaInput `json:"expected_head_sha"`
 }
 
 // DraftsFilesListParamsFilter is one of "conflicted", "customized", "history".
@@ -4015,21 +3998,21 @@ type DraftFile struct {
 	// Path relative to the Target's package directory.
 	Path string `json:"path"`
 	// How the Draft differs from the last merged package at this path; null when it does not.
-	Customization *Change            `json:"customization"`
+	Customization *FileChange        `json:"customization"`
 	Conflict      *DraftFileConflict `json:"conflict"`
 	History       *DraftFileHistory  `json:"history"`
 	// File IDs to read with getFile for a conflict or history file; null for other customized files.
 	Sides *DraftFileSides `json:"sides"`
 }
 
-// Change is one of "added", "edited", "deleted", "mode_changed".
-type Change string
+// FileChange is one of "added", "edited", "deleted", "mode_changed". How a file differs from the version it is compared with. mode_changed means only its Git file mode changed.
+type FileChange string
 
 const (
-	ChangeAdded       Change = "added"
-	ChangeEdited      Change = "edited"
-	ChangeDeleted     Change = "deleted"
-	ChangeModeChanged Change = "mode_changed"
+	FileChangeAdded       FileChange = "added"
+	FileChangeEdited      FileChange = "edited"
+	FileChangeDeleted     FileChange = "deleted"
+	FileChangeModeChanged FileChange = "mode_changed"
 )
 
 // DraftFileConflict is an API model.
@@ -4077,7 +4060,7 @@ const (
 // DraftFileHistory is an API model.
 type DraftFileHistory struct {
 	// How the rewritten default branch differs from the last merged package; null when only the Draft differs.
-	Change *Change `json:"change"`
+	Change *FileChange `json:"change"`
 	// The Draft branch has a different version than the rewritten default branch. Recovery carries the Draft version forward.
 	DraftDiffers bool `json:"draft_differs"`
 }
@@ -4113,7 +4096,7 @@ type Release struct {
 	Repository     *RepositoryReferenceResponse `json:"repository"`
 	SpecRevisionID *SpecRevisionID              `json:"spec_revision_id"`
 	// Git commit containing the accepted package. Compare it with the Delivery repository history or checked-out commit.
-	CommitSha string                  `json:"commit_sha"`
+	CommitSha GitSha                  `json:"commit_sha"`
 	Checks    []PackageCheck          `json:"checks"`
 	Approvals []CompatibilityApproval `json:"approvals"`
 	// For an adopted Release, compare the tag and registry URL with the published package and its artifact digest. Null for a Release created by Typeship.
@@ -4148,7 +4131,7 @@ type FileResponse struct {
 	// Digest of the complete file.
 	Sha256 string `json:"sha256"`
 	// utf8: content is text. base64: content is base64-encoded binary bytes.
-	Encoding SpecRevisionFileEncoding `json:"encoding"`
+	Encoding Encoding `json:"encoding"`
 	// Git file mode for package files; null for Spec source files.
 	Mode *GitFileMode `json:"mode"`
 	// When Typeship first issued this file ID.
@@ -4165,7 +4148,7 @@ type FileResponse struct {
 // GenerateRequest is an API model.
 type GenerateRequest struct {
 	Spec SpecInput `json:"spec"`
-	// One-shot generator descriptor; no persisted Target is created.
+	// One-shot Target descriptor; no persisted Target is created.
 	Target GenerateRequestTarget `json:"target"`
 	// npm package or Python distribution override. Valid only for the TypeScript and Python SDK targets.
 	PackageName *string `json:"package_name,omitempty"`
@@ -4266,9 +4249,9 @@ type InlineSpecInput struct {
 	Inline string `json:"inline"`
 }
 
-// GenerateRequestTarget is an API model. One-shot generator descriptor; no persisted Target is created.
+// GenerateRequestTarget is an API model. One-shot Target descriptor; no persisted Target is created.
 type GenerateRequestTarget struct {
-	Type GeneratorKind `json:"type"`
+	Type TargetType `json:"type"`
 }
 
 // Config is an API model. Everything Typeship needs beyond the Spec, in one object: generation customization (globals, retries, pagination, naming, readme) and how the generated tooling behaves (cli, mcp, package, docs_url). Plain configuration. Typeship never requires vendor extensions inside the Spec itself. One-shot generation also accepts GraphQL settings here; stored projects keep those settings on their Spec.

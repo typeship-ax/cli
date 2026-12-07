@@ -11,7 +11,230 @@
 
 
 
-## 0.28.0 (2026-12-07)
+## 0.28.0 (2026-12-07) (21 breaking)
+
+### Changed
+- `projects.create()`
+  - **breaking** `body-field-type-changed`: request body.targets\[\].type type changed: GeneratorKind -&gt; TargetType
+  - `documentation-changed`: summary or description changed
+- `projects.generate()`
+  - **breaking** `return-type-changed`: response.data\[\].coverage.generated removed \(was number\)
+  - **breaking** `return-type-changed`: response.data\[\].coverage.omitted removed \(was number\)
+  - **breaking** `return-type-changed`: response.data\[\].coverage.total removed \(was number\)
+  - `return-type-changed`: response.data\[\].coverage.generated\_count added: number \(required\)
+  - `return-type-changed`: response.data\[\].coverage.omitted\_count added: number \(required\)
+  - `return-type-changed`: response.data\[\].coverage.total\_count added: number \(required\)
+  - **breaking** `return-type-changed`: response.data\[\].type type changed: GeneratorKind \| \(string &amp; \{\}\) -&gt; TargetType \| \(string &amp; \{\}\)
+- `specRevisions.list()`
+  - `return-type-changed`: response.data\[\].diagnostic\_summary.status enum value removed: "blocked"
+  - **breaking** `return-type-changed`: response.data\[\].diagnostic\_summary.status enum value added: "failed"
+  - **breaking** `return-type-changed`: response.data\[\].source.repository.commit\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.data\[\].source.repository.commit\_sha variant added: null
+- `specRevisions.get()`
+  - `return-type-changed`: response.diagnostic\_summary.status enum value removed: "blocked"
+  - **breaking** `return-type-changed`: response.diagnostic\_summary.status enum value added: "failed"
+  - **breaking** `return-type-changed`: response.source.repository.commit\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.source.repository.commit\_sha variant added: null
+  - `documentation-changed`: summary or description changed
+- `targets.create()`
+  - **breaking** `body-field-type-changed`: request body.type type changed: GeneratorKind -&gt; TargetType
+  - **breaking** `return-type-changed`: response.type type changed: GeneratorKind \| \(string &amp; \{\}\) -&gt; TargetType \| \(string &amp; \{\}\)
+  - `documentation-changed`: summary or description changed
+- `targets.list()`
+  - **breaking** `return-type-changed`: response.data\[\].type type changed: GeneratorKind \| \(string &amp; \{\}\) -&gt; TargetType \| \(string &amp; \{\}\)
+- `targets.get()`
+  - **breaking** `return-type-changed`: response.type type changed: GeneratorKind \| \(string &amp; \{\}\) -&gt; TargetType \| \(string &amp; \{\}\)
+- `targets.update()`
+  - **breaking** `return-type-changed`: response.type type changed: GeneratorKind \| \(string &amp; \{\}\) -&gt; TargetType \| \(string &amp; \{\}\)
+- `targets.adopt()`
+  - **breaking** `return-type-changed`: response.approvals\[\].approved\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.approvals\[\].source enum values removed: "draft\_pr", "source\_pr"
+  - **breaking** `return-type-changed`: response.approvals\[\].source enum values added: "draft\_pull\_request", "source\_pull\_request"
+  - **breaking** `return-type-changed`: response.checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.commit\_sha type changed: string -&gt; GitSha
+- `generations.get()`
+  - **breaking** `return-type-changed`: response.coverage.generated removed \(was number\)
+  - **breaking** `return-type-changed`: response.coverage.omitted removed \(was number\)
+  - **breaking** `return-type-changed`: response.coverage.total removed \(was number\)
+  - `return-type-changed`: response.coverage.generated\_count added: number \(required\)
+  - `return-type-changed`: response.coverage.omitted\_count added: number \(required\)
+  - `return-type-changed`: response.coverage.total\_count added: number \(required\)
+  - **breaking** `return-type-changed`: response.type type changed: GeneratorKind \| \(string &amp; \{\}\) -&gt; TargetType \| \(string &amp; \{\}\)
+- `generations.list()`
+  - **breaking** `return-type-changed`: response.data\[\].coverage.generated removed \(was number\)
+  - **breaking** `return-type-changed`: response.data\[\].coverage.omitted removed \(was number\)
+  - **breaking** `return-type-changed`: response.data\[\].coverage.total removed \(was number\)
+  - `return-type-changed`: response.data\[\].coverage.generated\_count added: number \(required\)
+  - `return-type-changed`: response.data\[\].coverage.omitted\_count added: number \(required\)
+  - `return-type-changed`: response.data\[\].coverage.total\_count added: number \(required\)
+  - **breaking** `return-type-changed`: response.data\[\].type type changed: GeneratorKind \| \(string &amp; \{\}\) -&gt; TargetType \| \(string &amp; \{\}\)
+- `drafts.list()`
+  - **breaking** `param-type-changed`: request parameter.status enum value removed: "working"
+  - `param-type-changed`: request parameter.status enum value added: "running"
+  - `return-type-changed`: response.data\[\].changes.breaking\_count is now required
+  - **breaking** `return-type-changed`: response.data\[\].checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.data\[\].checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.data\[\].checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.data\[\].conflicts removed \(was DraftConflicts \| null\)
+  - **breaking** `return-type-changed`: response.data\[\].customized\_files removed \(was number \| null\)
+  - **breaking** `return-type-changed`: response.data\[\].head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.data\[\].head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.data\[\].history\_recovery.default\_sha type changed: string -&gt; GitSha
+  - **breaking** `return-type-changed`: response.data\[\].history\_recovery.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.data\[\].history\_recovery.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.data\[\].history\_recovery is now optional
+  - `return-type-changed`: response.data\[\].status enum value removed: "working"
+  - **breaking** `return-type-changed`: response.data\[\].status enum value added: "running"
+  - **breaking** `return-type-changed`: response.data\[\].version removed \(was DraftVersion \| null\)
+  - `return-type-changed`: response.data\[\].conflict\_count added: number \(required\)
+  - `return-type-changed`: response.data\[\].conflict\_decided\_count added: number \(required\)
+  - `return-type-changed`: response.data\[\].customized\_file\_count added: number \| null \(required\)
+  - `return-type-changed`: response.data\[\].version\_bump\_required added: \("major" \| "minor" \| "patch" \| null\) \| \(string &amp; \{\}\) \| null \(required\)
+  - `return-type-changed`: response.data\[\].version\_correct added: boolean \| null \(required\)
+  - `return-type-changed`: response.data\[\].version\_previous added: string \| null \(required\)
+- `drafts.get()`
+  - `param-added`: request parameter.include added: Array&lt;"changelog" \| "history\_recovery"&gt; \(optional\)
+  - `return-type-changed`: response.changes.breaking\_count is now required
+  - **breaking** `return-type-changed`: response.checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.conflicts removed \(was DraftConflicts \| null\)
+  - **breaking** `return-type-changed`: response.customized\_files removed \(was number \| null\)
+  - **breaking** `return-type-changed`: response.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.history\_recovery.default\_sha type changed: string -&gt; GitSha
+  - **breaking** `return-type-changed`: response.history\_recovery.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.history\_recovery.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.history\_recovery is now optional
+  - `return-type-changed`: response.status enum value removed: "working"
+  - **breaking** `return-type-changed`: response.status enum value added: "running"
+  - **breaking** `return-type-changed`: response.version removed \(was DraftVersion \| null\)
+  - `return-type-changed`: response.conflict\_count added: number \(required\)
+  - `return-type-changed`: response.conflict\_decided\_count added: number \(required\)
+  - `return-type-changed`: response.customized\_file\_count added: number \| null \(required\)
+  - `return-type-changed`: response.version\_bump\_required added: \("major" \| "minor" \| "patch" \| null\) \| \(string &amp; \{\}\) \| null \(required\)
+  - `return-type-changed`: response.version\_correct added: boolean \| null \(required\)
+  - `return-type-changed`: response.version\_previous added: string \| null \(required\)
+  - `documentation-changed`: summary or description changed
+  - **breaking** `error-added`: 400: BadRequestError
+- `drafts.update()`
+  - `return-type-changed`: response.changes.breaking\_count is now required
+  - **breaking** `return-type-changed`: response.checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.conflicts removed \(was DraftConflicts \| null\)
+  - **breaking** `return-type-changed`: response.customized\_files removed \(was number \| null\)
+  - **breaking** `return-type-changed`: response.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.history\_recovery.default\_sha type changed: string -&gt; GitSha
+  - **breaking** `return-type-changed`: response.history\_recovery.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.history\_recovery.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.history\_recovery is now optional
+  - `return-type-changed`: response.status enum value removed: "working"
+  - **breaking** `return-type-changed`: response.status enum value added: "running"
+  - **breaking** `return-type-changed`: response.version removed \(was DraftVersion \| null\)
+  - `return-type-changed`: response.conflict\_count added: number \(required\)
+  - `return-type-changed`: response.conflict\_decided\_count added: number \(required\)
+  - `return-type-changed`: response.customized\_file\_count added: number \| null \(required\)
+  - `return-type-changed`: response.version\_bump\_required added: \("major" \| "minor" \| "patch" \| null\) \| \(string &amp; \{\}\) \| null \(required\)
+  - `return-type-changed`: response.version\_correct added: boolean \| null \(required\)
+  - `return-type-changed`: response.version\_previous added: string \| null \(required\)
+- `drafts.resolve()`
+  - **breaking** `body-field-type-changed`: request body.expected\_head\_sha type changed: string -&gt; GitShaInput
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\].content\_base64 removed \(was string\)
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\].content added: string \(required\)
+  - `body-field-type-changed`: request body.resolutions\[\].encoding added: "utf8" \| "base64" \(optional\)
+  - **breaking** `body-field-type-changed`: request body.resolutions\[\] variant removed: DraftTextDecision
+  - `return-type-changed`: response.changes.breaking\_count is now required
+  - **breaking** `return-type-changed`: response.checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.conflicts removed \(was DraftConflicts \| null\)
+  - **breaking** `return-type-changed`: response.customized\_files removed \(was number \| null\)
+  - **breaking** `return-type-changed`: response.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.history\_recovery.default\_sha type changed: string -&gt; GitSha
+  - **breaking** `return-type-changed`: response.history\_recovery.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.history\_recovery.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.history\_recovery is now optional
+  - `return-type-changed`: response.status enum value removed: "working"
+  - **breaking** `return-type-changed`: response.status enum value added: "running"
+  - **breaking** `return-type-changed`: response.version removed \(was DraftVersion \| null\)
+  - `return-type-changed`: response.conflict\_count added: number \(required\)
+  - `return-type-changed`: response.conflict\_decided\_count added: number \(required\)
+  - `return-type-changed`: response.customized\_file\_count added: number \| null \(required\)
+  - `return-type-changed`: response.version\_bump\_required added: \("major" \| "minor" \| "patch" \| null\) \| \(string &amp; \{\}\) \| null \(required\)
+  - `return-type-changed`: response.version\_correct added: boolean \| null \(required\)
+  - `return-type-changed`: response.version\_previous added: string \| null \(required\)
+  - `documentation-changed`: summary or description changed
+- `drafts.recover()`
+  - **breaking** `body-field-type-changed`: request body.expected\_default\_sha type changed: string -&gt; GitShaInput
+  - `body-field-type-changed`: request body.expected\_head\_sha variant added: GitShaInput
+  - `body-field-type-changed`: request body.expected\_head\_sha variant added: null
+  - `return-type-changed`: response.changes.breaking\_count is now required
+  - **breaking** `return-type-changed`: response.checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.conflicts removed \(was DraftConflicts \| null\)
+  - **breaking** `return-type-changed`: response.customized\_files removed \(was number \| null\)
+  - **breaking** `return-type-changed`: response.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.history\_recovery.default\_sha type changed: string -&gt; GitSha
+  - **breaking** `return-type-changed`: response.history\_recovery.head\_sha variant added: GitSha
+  - **breaking** `return-type-changed`: response.history\_recovery.head\_sha variant added: null
+  - **breaking** `return-type-changed`: response.history\_recovery is now optional
+  - `return-type-changed`: response.status enum value removed: "working"
+  - **breaking** `return-type-changed`: response.status enum value added: "running"
+  - **breaking** `return-type-changed`: response.version removed \(was DraftVersion \| null\)
+  - `return-type-changed`: response.conflict\_count added: number \(required\)
+  - `return-type-changed`: response.conflict\_decided\_count added: number \(required\)
+  - `return-type-changed`: response.customized\_file\_count added: number \| null \(required\)
+  - `return-type-changed`: response.version\_bump\_required added: \("major" \| "minor" \| "patch" \| null\) \| \(string &amp; \{\}\) \| null \(required\)
+  - `return-type-changed`: response.version\_correct added: boolean \| null \(required\)
+  - `return-type-changed`: response.version\_previous added: string \| null \(required\)
+  - `documentation-changed`: summary or description changed
+- `drafts.files.list()`
+  - `return-type-changed`: response.data\[\].customization enum values removed: "added", "deleted", "edited", "mode\_changed", null
+  - **breaking** `return-type-changed`: response.data\[\].customization variant added: FileChange \| \(string &amp; \{\}\)
+  - **breaking** `return-type-changed`: response.data\[\].customization variant added: null
+  - `return-type-changed`: response.data\[\].history.change enum values removed: "added", "deleted", "edited", "mode\_changed", null
+  - **breaking** `return-type-changed`: response.data\[\].history.change variant added: FileChange \| \(string &amp; \{\}\)
+  - **breaking** `return-type-changed`: response.data\[\].history.change variant added: null
+  - `documentation-changed`: summary or description changed
+- `releases.list()`
+  - **breaking** `return-type-changed`: response.data\[\].approvals\[\].approved\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.data\[\].approvals\[\].source enum values removed: "draft\_pr", "source\_pr"
+  - **breaking** `return-type-changed`: response.data\[\].approvals\[\].source enum values added: "draft\_pull\_request", "source\_pull\_request"
+  - **breaking** `return-type-changed`: response.data\[\].checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.data\[\].checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.data\[\].checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.data\[\].commit\_sha type changed: string -&gt; GitSha
+- `releases.get()`
+  - **breaking** `return-type-changed`: response.approvals\[\].approved\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.approvals\[\].source enum values removed: "draft\_pr", "source\_pr"
+  - **breaking** `return-type-changed`: response.approvals\[\].source enum values added: "draft\_pull\_request", "source\_pull\_request"
+  - **breaking** `return-type-changed`: response.checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.commit\_sha type changed: string -&gt; GitSha
+- `releases.retry()`
+  - **breaking** `return-type-changed`: response.approvals\[\].approved\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.approvals\[\].source enum values removed: "draft\_pr", "source\_pr"
+  - **breaking** `return-type-changed`: response.approvals\[\].source enum values added: "draft\_pull\_request", "source\_pull\_request"
+  - **breaking** `return-type-changed`: response.checks\[\].commit\_sha type changed: string -&gt; GitSha
+  - `return-type-changed`: response.checks\[\].status enum value removed: "pending"
+  - **breaking** `return-type-changed`: response.checks\[\].status enum value added: "queued"
+  - **breaking** `return-type-changed`: response.commit\_sha type changed: string -&gt; GitSha
+- `packages.generate()`
+  - **breaking** `body-field-type-changed`: request body.target.type type changed: GeneratorKind -&gt; TargetType
+  - **breaking** `return-type-changed`: response.coverage.generated removed \(was number\)
+  - **breaking** `return-type-changed`: response.coverage.omitted removed \(was number\)
+  - **breaking** `return-type-changed`: response.coverage.total removed \(was number\)
+  - `return-type-changed`: response.coverage.generated\_count added: number \(required\)
+  - `return-type-changed`: response.coverage.omitted\_count added: number \(required\)
+  - `return-type-changed`: response.coverage.total\_count added: number \(required\)
 
 ### Fixed
 - A redirect loop now fails right away with `REDIRECT_FAILED` instead of being retried as a network error. The message says how many redirects the API sent and suggests checking the base URL and proxy settings.
@@ -21,6 +244,7 @@
 
 ### SDK
 - `internal/client` adds `TooManyRedirectsError`, with the number of redirects (`Hops`) and the last URL requested. It is wrapped in the transport error; match it with `errors.As`.
+
 ## 0.27.0 (2026-12-07) (3 breaking)
 
 ### Changed

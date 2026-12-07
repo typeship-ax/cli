@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "target_id": "tgt_fc588abaa296f1cc",
-  "generation_id": "gen_rp9mbwbcxdol5fyj",
+  "generation_id": "gen_3jijgw5occk6mrd8",
   "spec_revision_id": "srev_g1wsjbl9iwj1dkoi",
   "output": "cli",
   "version": "0.27.0",
@@ -10,7 +10,7 @@
   "module_path": "github.com/typeship-ax/cli",
   "canonical_tag": "v0.27.0",
   "release_notes": "## 0.27.0 (2026-12-07) (3 breaking)\n\n### Changed\n- `targets.update()`\n  - `documentation-changed`: summary or description changed\n- `deliveries.create()`\n  - **breaking** `error-added`: 402: PaymentRequiredError\n- `deliveries.update()`\n  - **breaking** `error-added`: 402: PaymentRequiredError\n- `deliveries.delete()`\n  - **breaking** `error-added`: 402: PaymentRequiredError\n  - **breaking** `error-added`: 422: UnprocessableEntityError",
-  "source_digest": "96be2196084644a042cead5381a8d10b376d52d10a220b41d1fd45d6875242ce",
+  "source_digest": "d67060b4d576329ae650dc2048e0f94ed600af63559be55f6c6335b7bcc93392",
   "source_files": {
     ".github/dependabot.yml": "fbdaf09b0a6c019dc5c96006b474b33710912346e15cd63e80a4ca2365960b02",
     ".github/workflows/typeship-release.yml": "5b90cc9f62b9f66e8aa4c0e58d7195ee2a68a3dde243f80780c6636197e6ae44",
@@ -21,7 +21,7 @@
     ".typeship/.gitattributes": "fa12257a7a2d16071fba627ba9cab3e66180b1e4e9cc2c18da3b33c05da23b74",
     ".typeship/README.md": "2b1539d08350e81d73a8960f477a8cb5f591c9be1e336d297b0d9e141ef3bc05",
     ".typeship/run-package-checks.mjs": "6cfede1aecddc9f5d773d464c2b1576c7306485938250bc07cc0d360debe1545",
-    ".typeship/surface.json": "99896e1f8cf0fb39730b240bf7f76189d5e7b5da8d60e833b3400b96ca610a2b",
+    ".typeship/surface.json": "f08bd4225b3c0722fc3b087f02def1f834a4828d00073255ffffa685b181fae1",
     ".typeship/targets/tgt_fc588abaa296f1cc-checks.json": "a81cb1425e892deaaf2fa645999d6a734b1cd44f220c783e29be2f5b06ee10f5",
     ".typeship/targets/tgt_fc588abaa296f1cc-surface.mjs": "37802b5d497cd12b43d4d062a7d8c73fdc26c7a7efe1086a73a43b04a03b7bbb",
     "AGENTS.md": "5d953d04f526b08eaa0e2331de127f2aaed640fcc506e56205fe17b97998cc90",

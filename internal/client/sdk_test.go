@@ -130,6 +130,78 @@ func (s *stub) expectBody(t *testing.T, index int, body string) {
 	}
 }
 
+// expectJSON checks a request's JSON body, compared as parsed values.
+func (s *stub) expectJSON(t *testing.T, index int, want string) {
+	t.Helper()
+	body := s.request(t, index).body
+	var got, expected any
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("body = %s, not JSON: %v", body, err)
+	}
+	if err := json.Unmarshal([]byte(want), &expected); err != nil {
+		t.Fatal(err)
+	}
+	if !sameJSON(got, expected) {
+		t.Fatalf("body = %s, want %s", body, want)
+	}
+}
+
+// sameJSON compares a sent value with the expected one. An extra key with a
+// zero value ("", 0, false, null) is tolerated: a struct shared by requests
+// and responses still carries a readOnly field the caller leaves unset.
+func sameJSON(got, want any) bool {
+	switch w := want.(type) {
+	case map[string]any:
+		g, ok := got.(map[string]any)
+		if !ok {
+			return false
+		}
+		for key, value := range g {
+			if expected, present := w[key]; present {
+				if !sameJSON(value, expected) {
+					return false
+				}
+			} else if value != nil && value != "" && value != false && value != float64(0) {
+				return false
+			}
+		}
+		for key := range w {
+			if _, present := g[key]; !present {
+				return false
+			}
+		}
+		return true
+	case []any:
+		g, ok := got.([]any)
+		if !ok || len(g) != len(w) {
+			return false
+		}
+		for i := range w {
+			if !sameJSON(g[i], w[i]) {
+				return false
+			}
+		}
+		return true
+	default:
+		return reflect.DeepEqual(got, want)
+	}
+}
+
+// expectQueryValues checks every query key and value a request carried.
+func (s *stub) expectQueryValues(t *testing.T, index int, want string) {
+	t.Helper()
+	var expected map[string][]string
+	if err := json.Unmarshal([]byte(want), &expected); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string(s.request(t, index).query)
+	if len(got) != 0 || len(expected) != 0 {
+		if !reflect.DeepEqual(got, expected) {
+			t.Fatalf("query = %v, want %v", got, expected)
+		}
+	}
+}
+
 // variable reads a GraphQL variable from a request's JSON body.
 func (s *stub) variable(t *testing.T, index int, name string) string {
 	t.Helper()
@@ -211,6 +283,8 @@ func TestProjectsCreate(t *testing.T) {
 	}
 	stub.expect(t, 0, "POST", `/projects`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectJSON(t, 0, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"url":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example"}`)
 }
 
@@ -224,6 +298,7 @@ func TestSpecsGet(t *testing.T) {
 	}
 	stub.expect(t, 0, "GET", `/specs/spec_2p8m4q7k1v9d6h3c`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"spec_2p8m4q7k1v9d6h3c","object":"spec","project_id":"prj_4f8k2m7x9q1v6b3n"}`)
 }
 
@@ -238,6 +313,7 @@ func TestSpecRevisionsGet(t *testing.T) {
 	}
 	stub.expect(t, 0, "GET", `/spec-revisions/srev_6m1q8v4k2p9d7h3c`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"srev_6m1q8v4k2p9d7h3c","object":"spec_revision","project_id":"prj_4f8k2m7x9q1v6b3n"}`)
 }
 
@@ -254,6 +330,8 @@ func TestTargetsCreate(t *testing.T) {
 	}
 	stub.expect(t, 0, "POST", `/targets`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectJSON(t, 0, `{"project_id":"prj_4f8k2m7x9q1v6b3n","name":"Parcel CLI","type":"cli","config":{"cli":{"command_name":"parcel"}},"deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"tgt_5m8q2v7k1p9d4h6c","object":"target","project_id":"prj_4f8k2m7x9q1v6b3n"}`)
 }
 
@@ -270,6 +348,8 @@ func TestDeliveriesCreate(t *testing.T) {
 	}
 	stub.expect(t, 0, "POST", `/deliveries`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectJSON(t, 0, `{"target_id":"tgt_5m8q2v7k1p9d4h6c","type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"dlv_4q8m2v7k1p9d5h6c","object":"delivery","target_id":"tgt_5m8q2v7k1p9d4h6c"}`)
 }
 
@@ -283,6 +363,7 @@ func TestGenerationsGet(t *testing.T) {
 	}
 	stub.expect(t, 0, "GET", `/generations/gen_7h2p5d9c3m8w1k6q`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"gen_7h2p5d9c3m8w1k6q","object":"generation","project_id":"prj_4f8k2m7x9q1v6b3n"}`)
 }
 
@@ -296,6 +377,7 @@ func TestDraftsGet(t *testing.T) {
 	}
 	stub.expect(t, 0, "GET", `/drafts/drf_3q7m1v8k2p5d9h4c`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"drf_3q7m1v8k2p5d9h4c","object":"draft","target_id":"tgt_5m8q2v7k1p9d4h6c"}`)
 }
 
@@ -309,6 +391,7 @@ func TestReleasesGet(t *testing.T) {
 	}
 	stub.expect(t, 0, "GET", `/releases/rel_7m2q8v4k1p9d5h6c`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"rel_7m2q8v4k1p9d5h6c","object":"release","target_id":"tgt_5m8q2v7k1p9d4h6c"}`)
 }
 
@@ -323,6 +406,7 @@ func TestFilesGet(t *testing.T) {
 	}
 	stub.expect(t, 0, "GET", `/files/file_4k8m2v7q1p9d5h6c`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"file_4k8m2v7q1p9d5h6c","object":"file","path":"path/to/file.txt"}`)
 }
 
@@ -339,6 +423,8 @@ func TestPackagesGenerate(t *testing.T) {
 	}
 	stub.expect(t, 0, "POST", `/generate`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectJSON(t, 0, `{"spec":{"url":"https://typeship.dev/examples/petstore/openapi.yaml"},"target":{"type":"cli"}}`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"object":"package","request_id":"req_3k8m1v6q9p2d7h4c"}`)
 }
 
@@ -352,6 +438,7 @@ func TestOrganizationGet(t *testing.T) {
 	}
 	stub.expect(t, 0, "GET", `/organization`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"id_123","object":"organization","name":"example"}`)
 }
 
@@ -365,6 +452,7 @@ func TestAPIKeysGet(t *testing.T) {
 	}
 	stub.expect(t, 0, "GET", `/api-keys/apikey_2nY8mR6pQ4vK9cH3`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
+	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"id_123","object":"api_key","name":"example"}`)
 }
 

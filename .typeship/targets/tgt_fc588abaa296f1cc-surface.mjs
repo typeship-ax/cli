@@ -22,16 +22,17 @@ if (["typescript-sdk", "mcp"].includes(expected.output)) {
     assert.equal(typeof exports[name], "function", "Missing public client " + name);
     // Never sends a request: the no-op hook stands in for a credential.
     const client = new exports[name]({ baseUrl: "http://127.0.0.1:1", onRequest: () => {} });
-    for (const [resource, method] of expected.members) assert.equal(typeof client[resource]?.[method], "function", "Missing generated method " + resource + "." + method);
+    // A nested resource is a dotted path: client.customers.cards.list.
+    for (const [resource, method] of expected.members) assert.equal(typeof resource.split(".").reduce((value, key) => value?.[key], client)?.[method], "function", "Missing generated method " + resource + "." + method);
   }
 } else if (expected.output === "python-sdk") {
   const source = [
-    "import importlib",
+    "import functools, importlib",
     "package = importlib.import_module(" + JSON.stringify(expected.moduleName) + ")",
     "for name in " + JSON.stringify(expected.clients) + ":",
     "    client = getattr(package, name)(base_url='http://127.0.0.1:1', on_request=lambda *args: None)",
     "    for resource, method in " + JSON.stringify(expected.members) + ":",
-    "        value = getattr(getattr(client, resource), method)",
+    "        value = getattr(functools.reduce(getattr, resource.split('.'), client), method)",
     "        assert callable(value), 'Missing generated method: ' + resource + '.' + method",
   ].join("\n");
   run("python", ["-c", source]);

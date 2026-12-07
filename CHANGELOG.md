@@ -8,7 +8,7 @@
 
 
 
-## 0.26.0 (2026-12-06) (3 breaking)
+## 0.26.0 (2026-12-07) (3 breaking)
 
 ### Added
 - `specRevisions.files.list()`: GET `/spec-revisions/{spec_revision_id}/files`
@@ -39,6 +39,8 @@
   - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)
   - `return-type-changed`: response.config.retries.idempotency\_header added: string \(optional\)
   - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
+- `specs.refresh()`
+  - `documentation-changed`: summary or description changed
 - `targets.create()`
   - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)
   - `body-field-type-changed`: request body.config.naming added: NamingConfig \(optional\)

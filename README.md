@@ -30,7 +30,7 @@ $env:TYPESHIP_INSTALL_DIR = 'D:\tools'; irm https://github.com/typeship-ax/cli/r
 
 To install by hand, download the archive and `checksums.txt` from the [releases page](https://github.com/typeship-ax/cli/releases), verify the archive, and put `typeship` on your PATH (`typeship.exe` on Windows).
 
-To build this source package, install Go 1.21 or later and run `go build -o typeship .` from this directory.
+To build this source package, install Go 1.27 or later and run `go build -o typeship .` from this directory.
 
 ## Usage
 

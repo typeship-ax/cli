@@ -1,3 +1,3 @@
 module github.com/typeship-ax/cli
 
-go 1.21
+go 1.27

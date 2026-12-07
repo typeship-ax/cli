@@ -232,7 +232,7 @@ func runDoctorCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		}
 	}
 	checks := []map[string]any{
-		doctorCheck("go", goMinor >= 21, runtime.Version(), "Install Go 1.21 or newer."),
+		doctorCheck("go", goMinor >= 27, runtime.Version(), "Install Go 1.27 or newer."),
 		doctorCheck("cli", true, bin+" "+version, ""),
 		doctorCheck("configuration", base != "", configDetail, configDetailFn()),
 		doctorCheck("credentials", authenticated, credentialDetail, credentialFix),

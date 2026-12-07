@@ -57,9 +57,11 @@ func (s *SpecsService) Get(ctx context.Context, specID string, opts ...RequestOp
 // If the Spec or its Project configuration changes during validation, returns 409 resource_changed without saving the rejected update. Retrieve the current Spec and Project, reconcile your changes,
 // and submit a new request with a new Idempotency-Key if using one.
 //
-// See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
+// See [conditional writes] for ETag and If-Match.
 //
 // PATCH /specs/{spec_id}
+//
+// [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdateRequest, params *SpecsUpdateParams, opts ...RequestOption) (*Spec, error) {
 	headers := map[string]string{}
 	if params != nil {
@@ -89,7 +91,7 @@ func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdat
 
 // Refresh a Spec.
 //
-// Fetches the configured source now and creates a new Spec Revision only when its content changes. Diagnostics then reads that revision. If automatic generation is enabled, refresh queues generation for active Targets even when the source is unchanged. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.
+// Fetches the configured source now and creates a new Spec Revision only when its content changes. Diagnostics then reads that revision. If automatic generation is enabled and the refreshed Spec differs from the one last generated, refresh queues generation for active Targets. An unchanged Spec queues nothing; use `POST /projects/{project_id}/generate` to force generation. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.
 //
 // POST /specs/{spec_id}/refresh
 func (s *SpecsService) Refresh(ctx context.Context, specID string, params *SpecsRefreshParams, opts ...RequestOption) (*Spec, error) {

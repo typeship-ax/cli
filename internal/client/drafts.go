@@ -110,9 +110,11 @@ func (s *DraftsService) Get(ctx context.Context, draftID string, opts ...Request
 //
 // A `502` response means the selected version was saved, but regeneration failed. Follow the error's retryable and suggested_action fields. Repeating an unfinished selection resumes generation; repeating a completed selection starts no new work. If using If-Match, retrieve the Draft and confirm the saved selection before retrying with its current ETag.
 // A `409 draft_merged` means the Draft merged; retrieve the Target and select a version on its `draft_id`. A `409 target_busy` means the Target is publishing; wait and retry. A `409 version_occupied` means the version is already released; retrieve the Draft and releases, choose a new version, and retry.
-// See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
+// See [conditional writes] for ETag and If-Match.
 //
 // PATCH /drafts/{draft_id}
+//
+// [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *DraftsService) Update(ctx context.Context, draftID string, body DraftUpdateRequest, params *DraftsUpdateParams, opts ...RequestOption) (*DraftResponse, error) {
 	headers := map[string]string{}
 	if params != nil {

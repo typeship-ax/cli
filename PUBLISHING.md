@@ -4,7 +4,7 @@ How to build, release, and maintain this CLI. Its users need only [README.md](RE
 
 ## Build and test
 
-Requires Go 1.21 or later. From this directory:
+Requires Go 1.27 or later. From this directory:
 
 ```sh
 go build -o typeship .

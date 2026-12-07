@@ -30,7 +30,7 @@ type PackagesDownloadParams struct {
 //
 // Returns one generated package without creating a Project.
 //
-// Supports [idempotent retries](https://typeship.dev/docs/typeship-api/idempotency); keyed responses include generated files in the replay cache.
+// Supports [idempotent retries]; keyed responses include generated files in the replay cache.
 //
 // Use `download.url` to save the complete ZIP, verify `download.sha256`, and extract it into an empty directory. The link expires at `download.expires_at` and grants access to anyone who has it. CLI, MCP, and SDK calls supply an idempotency key automatically. Agents should request `fields=["download","coverage","warnings","claim"]` to keep the MCP result compact; files can exceed the response limit. Download the ZIP instead of repeating generation to retrieve omitted files.
 //
@@ -39,6 +39,8 @@ type PackagesDownloadParams struct {
 // An anonymous URL request without source headers may return `claim.url`. Sign in through that link within seven days to save the recipe as a Project.
 //
 // POST /generate
+//
+// [idempotent retries]: https://typeship.dev/docs/typeship-api/idempotency
 func (s *PackagesService) Generate(ctx context.Context, body GenerateRequest, params *PackagesGenerateParams, opts ...RequestOption) (*GenerationResult, error) {
 	headers := map[string]string{}
 	if params != nil {

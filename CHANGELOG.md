@@ -12,7 +12,15 @@
 
 ## 0.27.1 (2026-12-07)
 
-Release 0.27.1.
+### Fixed
+- A redirect loop now fails right away with `REDIRECT_FAILED` instead of being retried as a network error. The message says how many redirects the API sent and suggests checking the base URL and proxy settings.
+- A 3xx response the CLI cannot follow (no `Location`, or HTTP 300 or 305) now reports `REDIRECT_FAILED` with the status and next steps, instead of a generic API error.
+- `auth check --live` no longer reports a redirect from the identity endpoint as a connection or credential problem.
+- `api` raw requests now report a 304 Not Modified the same way typed commands do, and leave `--out` untouched.
+
+### SDK
+- `internal/client` adds `TooManyRedirectsError`, with the number of redirects (`Hops`) and the last URL requested. It is wrapped in the transport error; match it with `errors.As`.
+
 ## 0.27.0 (2026-12-07) (3 breaking)
 
 ### Changed

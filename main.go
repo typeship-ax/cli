@@ -1548,8 +1548,8 @@ func bundleSummary(rendered any) string {
 			Written int    `json:"written"`
 		} `json:"out"`
 		Coverage *struct {
-			Generated *int `json:"generated"`
-			Total     *int `json:"total"`
+			Generated *int `json:"generated_count"`
+			Total     *int `json:"total_count"`
 		} `json:"coverage"`
 		Warnings *[]any `json:"warnings"`
 		Claim    *struct {

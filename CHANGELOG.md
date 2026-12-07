@@ -11,6 +11,7 @@
 
 
 
+
 ## 0.28.0 (2026-12-07) (21 breaking)
 
 ### Changed
@@ -244,7 +245,6 @@
 
 ### SDK
 - `internal/client` adds `TooManyRedirectsError`, with the number of redirects (`Hops`) and the last URL requested. It is wrapped in the transport error; match it with `errors.As`.
-
 ## 0.27.0 (2026-12-07) (3 breaking)
 
 ### Changed

@@ -674,6 +674,12 @@ func runRawAPICommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		message, next, retryable := failureGuidance(err, code)
 		return writeFailureEnvelope(args, stdout, stderr, code, message, errorDetail(err, args), next, &retryable, 1)
 	}
+	// A conditional request matched: Raw returns the 304 as a response, and
+	// the output says so as typed commands do, without touching --out.
+	if resp.NotModified {
+		writeNotModified(&sdk.NotModifiedError{Header: resp.Header}, stdout)
+		return 0
+	}
 	if parsed.out != "" {
 		if err := rawAPIInstallFile(parsed.out, resp.Body); err != nil {
 			return writeFailure(args, stdout, stderr, "CALL_FAILED", "could not write the response file", err.Error(), nil, 1)

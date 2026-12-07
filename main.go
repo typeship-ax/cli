@@ -30,7 +30,7 @@ const bin = "typeship"
 // version is the version the CLI reports. Release builds stamp version and
 // builtBy at link time with -X (see .goreleaser.yml); builtBy marks the
 // production channel for `upgrade`'s install-channel detection.
-var version = "0.27.0"
+var version = "0.27.1"
 var builtBy = ""
 var authFlags = []string{"base-url", "credentials", "token", "subject", "account", "organization"}
 
@@ -366,11 +366,20 @@ func failureCode(err error) string {
 			return "SPEC_INVALID"
 		case api.Status == 400 || api.Status == 409 || api.Status == 413 || api.Status == 422:
 			return "INVALID_REQUEST"
+		case api.Status >= 300 && api.Status < 400 && api.Status != 304:
+			// The SDK follows redirects, so a 3xx that comes back is one it
+			// could not follow: no Location, or a 300 or 305. A 304 answers a
+			// conditional request; it is not a redirect.
+			return "REDIRECT_FAILED"
 		case api.Status >= 500:
 			return "SERVER_ERROR"
 		default:
 			return "CALL_FAILED"
 		}
+	}
+	var tooManyRedirects *sdk.TooManyRedirectsError
+	if errors.As(err, &tooManyRedirects) {
+		return "REDIRECT_FAILED"
 	}
 	var pagination *sdk.PaginationError
 	if errors.As(err, &pagination) {
@@ -484,6 +493,10 @@ func isRequestFailure(err error) bool {
 func failureGuidance(err error, code string) (string, []string, bool) {
 	var api *sdk.APIError
 	if !errors.As(err, &api) {
+		var tooManyRedirects *sdk.TooManyRedirectsError
+		if errors.As(err, &tooManyRedirects) {
+			return fmt.Sprintf("the API redirected %d times without a final response", tooManyRedirects.Hops), []string{fmt.Sprintf("The API redirected %d times without a final response (last: %s). Check the base URL and any proxy settings; retrying will not help.", tooManyRedirects.Hops, tooManyRedirects.URL)}, false
+		}
 		var transport *sdk.TransportError
 		if errors.As(err, &transport) {
 			return err.Error(), []string{"The API could not be reached (network, DNS, TLS, or timeout). Check the connection and base URL, then retry once."}, true
@@ -505,7 +518,14 @@ func failureGuidance(err error, code string) (string, []string, bool) {
 	if step := failureNextStep(code, api); step != "" {
 		next = append(next, step)
 	}
-	if retryable == nil {
+	if code == "REDIRECT_FAILED" {
+		if redirectReason(err, api.Status) == "unfollowable" {
+			next = append(next, fmt.Sprintf("The API answered HTTP %d, a redirect this CLI does not follow. Check the base URL and the endpoint's current address.", api.Status))
+		} else {
+			next = append(next, fmt.Sprintf("The API answered HTTP %d without a Location to follow. Check the base URL and the endpoint's current address.", api.Status))
+		}
+	}
+	if retryable == nil || code == "REDIRECT_FAILED" {
 		retry := code == "RATE_LIMITED" || code == "SERVER_ERROR" || api.Status == 408
 		retryable = &retry
 	}
@@ -597,6 +617,33 @@ func failureNextStep(code string, api *sdk.APIError) string {
 	return ""
 }
 
+// redirectsRefused marks a failure from a client that follows no redirects,
+// such as the identity read, so any 3xx it returns is unfollowable even when
+// it carries a Location.
+type redirectsRefused struct {
+	error
+}
+
+func (e redirectsRefused) Unwrap() error {
+	return e.error
+}
+
+// redirectReason says why a 3xx came back instead of being followed. The SDK
+// follows 301, 302, 303, 307, and 308 whenever they carry a Location, so one
+// that arrives had none, unless the client refuses redirects; 300, 305, and
+// any other 3xx are never followed.
+func redirectReason(err error, status int) string {
+	var refused redirectsRefused
+	if errors.As(err, &refused) {
+		return "unfollowable"
+	}
+	switch status {
+	case 301, 302, 303, 307, 308:
+		return "no_location"
+	}
+	return "unfollowable"
+}
+
 // credentialSetupStep names how this CLI accepts a credential.
 func credentialSetupStep(prefix string) string {
 	envs := []string{}
@@ -639,17 +686,42 @@ func errorDetail(err error, args []string, extraSecrets ...string) any {
 	var api *sdk.APIError
 	if errors.As(err, &api) {
 		detail := map[string]any{"status": api.Status, "request_id": api.RequestID}
+		if api.Status >= 300 && api.Status < 400 && api.Status != 304 {
+			detail["reason"] = redirectReason(err, api.Status)
+		}
 		var body any
 		if json.Unmarshal(api.Body, &body) == nil {
 			detail["body"] = body
 		}
 		return redactValue(detail, requestSecretValues(args, extraSecrets))
 	}
+	var tooManyRedirects *sdk.TooManyRedirectsError
+	if errors.As(err, &tooManyRedirects) {
+		return redactValue(map[string]any{"reason": "too_many_redirects", "hops": tooManyRedirects.Hops, "last_url": tooManyRedirects.URL}, requestSecretValues(args, extraSecrets))
+	}
 	var pagination *sdk.PaginationError
 	if errors.As(err, &pagination) {
 		return map[string]any{"code": pagination.Code, "status": pagination.Status, "request_id": pagination.RequestID}
 	}
 	return redact(err.Error(), args, extraSecrets...)
+}
+
+// writeNotModified reports a 304 as a result, not a failure: the
+// conditional request matched, so the output says so, with the ETag to
+// send next time.
+func writeNotModified(err error, stdout io.Writer) bool {
+	var notModified *sdk.NotModifiedError
+	if !errors.As(err, &notModified) {
+		return false
+	}
+	report := struct {
+		Ok          bool   `json:"ok"`
+		NotModified bool   `json:"not_modified"`
+		ETag        string `json:"etag,omitempty"`
+	}{Ok: true, NotModified: true, ETag: notModified.ETag()}
+	b, _ := json.MarshalIndent(report, "", "  ")
+	fmt.Fprintln(stdout, string(b))
+	return true
 }
 
 func nextCommandFor(op opDef, positionals []string, next map[string]any, fields string) string {
@@ -1525,22 +1597,4 @@ func helpExample(help string) string {
 type redirectResponseBody struct {
 	body        []byte
 	contentType string
-}
-
-// writeNotModified reports a 304 as a result, not a failure: the
-// conditional request matched, so the output says so, with the ETag to
-// send next time.
-func writeNotModified(err error, stdout io.Writer) bool {
-	var notModified *sdk.NotModifiedError
-	if !errors.As(err, &notModified) {
-		return false
-	}
-	report := struct {
-		Ok          bool   `json:"ok"`
-		NotModified bool   `json:"not_modified"`
-		ETag        string `json:"etag,omitempty"`
-	}{Ok: true, NotModified: true, ETag: notModified.ETag()}
-	b, _ := json.MarshalIndent(report, "", "  ")
-	fmt.Fprintln(stdout, string(b))
-	return true
 }

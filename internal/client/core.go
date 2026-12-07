@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -591,7 +592,10 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				DurationMS: time.Since(started).Milliseconds(),
 				Err:        err,
 			})
-			if attempt < attempts && retryAllowed && ctx.Err() == nil {
+			// A redirect loop is not a network failure: retrying it would
+			// walk the same chain again.
+			var tooManyRedirects *TooManyRedirectsError
+			if attempt < attempts && retryAllowed && ctx.Err() == nil && !errors.As(err, &tooManyRedirects) {
 				if automaticKey {
 					original = &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
 				}
@@ -1307,7 +1311,7 @@ func withRedirectPolicy(client *http.Client) *http.Client {
 			return inner(req, via)
 		}
 		if len(via) >= 10 {
-			return fmt.Errorf("stopped after %d redirects", len(via))
+			return &TooManyRedirectsError{Hops: len(via), URL: redactURL(via[len(via)-1].URL.String())}
 		}
 		return nil
 	}

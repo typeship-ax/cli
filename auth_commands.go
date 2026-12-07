@@ -440,6 +440,11 @@ func whoamiCall(ctx context.Context, args, surfaceArgs []string) (any, string, s
 		if code == "AUTH_INVALID" && !credentialPresent(args) {
 			code = "NO_AUTH"
 		}
+		if code == "REDIRECT_FAILED" {
+			// The identity client follows no redirects; the credential was
+			// not judged.
+			return nil, code, "the identity endpoint answered with a redirect, which the identity read does not follow"
+		}
 		return nil, code, redact("the API rejected the credential for its identity read", args, pathSecrets...)
 	}
 	return result, "", ""
@@ -510,6 +515,8 @@ func runWhoamiCommand(ctx context.Context, args, surfaceArgs []string, stdout, s
 		if ctx.Err() != nil {
 			return 130
 		}
+		// The identity client follows no redirects.
+		err = redirectsRefused{err}
 		return writeRequestFailure(args, stdout, stderr, err, pathSecrets...)
 	}
 	out, err := json.MarshalIndent(result, "", "  ")
@@ -585,6 +592,9 @@ func runAuthCheckCommand(ctx context.Context, args, surfaceArgs []string, stdout
 			report["status"] = "action_required"
 			report["live"] = map[string]any{"ok": false, "code": code, "message": message}
 			report["next_steps"] = []string{"run '" + bin + " login' to refresh credentials, then retry '" + bin + " auth check --live'"}
+			if code == "REDIRECT_FAILED" {
+				report["next_steps"] = []string{"Check the base URL; the identity endpoint should answer without redirecting. Then retry '" + bin + " auth check --live'."}
+			}
 		}
 	}
 	b, _ := json.MarshalIndent(redactReport(report, args), "", "  ")

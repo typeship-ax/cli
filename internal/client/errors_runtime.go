@@ -6,6 +6,7 @@ package apiclient
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -365,10 +366,32 @@ type TransportError struct {
 }
 
 func (e *TransportError) Error() string {
+	// A redirect loop is not a connection problem, and it is never retried.
+	var tooManyRedirects *TooManyRedirectsError
+	if errors.As(e.Err, &tooManyRedirects) {
+		return fmt.Sprintf("%s %s failed: %v. Check the base URL and any proxy settings; retrying will not help.", e.Method, e.URL, e.Err)
+	}
 	return fmt.Sprintf("%s %s failed: %v. Check the connection and retry.", e.Method, e.URL, e.Err)
 }
 
 func (e *TransportError) Unwrap() error { return e.Err }
+
+// TooManyRedirectsError is a redirect chain that hit the limit of ten
+// redirects, usually a loop. The call returns it wrapped in a *TransportError, since no
+// final response arrived, but it is never retried: the same request would
+// loop the same way. Match it with errors.As.
+type TooManyRedirectsError struct {
+	// Hops is the number of redirects the API answered before the client
+	// stopped.
+	Hops int
+	// URL is the last URL requested, the one that redirected again, without
+	// userinfo or query values.
+	URL string
+}
+
+func (e *TooManyRedirectsError) Error() string {
+	return fmt.Sprintf("stopped after %d redirects", e.Hops)
+}
 
 // ResponseParseError preserves a malformed successful response and its cause.
 type ResponseParseError struct {

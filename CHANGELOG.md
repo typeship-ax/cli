@@ -8,7 +8,7 @@
 
 
 
-## 0.26.0 (2026-12-07) (13 breaking)
+## 0.26.0 (2026-12-07) (14 breaking)
 
 ### Added
 - `specRevisions.files.list()`: GET `/spec-revisions/{spec_revision_id}/files`
@@ -54,6 +54,7 @@
   - `return-type-changed`: response.config.naming added: NamingConfigResponse \(optional\)
 - `specs.refresh()`
   - `documentation-changed`: summary or description changed
+  - **breaking** `error-added`: 413: PayloadTooLargeError
 - `targets.create()`
   - **breaking** `body-field-type-changed`: request body.config.mcp.reference\_resolvers.\*.\* type changed: \{ /\*\* OperationId, "METHOD /path", MCP tool name, or dott... -&gt; ReferenceResolver
   - `body-field-type-changed`: request body.config.retries.idempotency\_header added: string \(optional\)

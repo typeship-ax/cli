@@ -105,6 +105,7 @@ func (s *SpecsService) Refresh(ctx context.Context, specID string, params *Specs
 		Method:            "POST",
 		Path:              fmt.Sprintf("/specs/%s/refresh", url.PathEscape(specID)),
 		Headers:           headers,
+		Errors:            map[string]func(int, []byte, string) error{"413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{"apiKey": {}}},
 		SchemaKey:         "specs.refresh",
 		IdempotencyHeader: "Idempotency-Key",

@@ -8,6 +8,19 @@
 
 
 
+
+## 0.27.0 (2026-12-07) (3 breaking)
+
+### Changed
+- `targets.update()`
+  - `documentation-changed`: summary or description changed
+- `deliveries.create()`
+  - **breaking** `error-added`: 402: PaymentRequiredError
+- `deliveries.update()`
+  - **breaking** `error-added`: 402: PaymentRequiredError
+- `deliveries.delete()`
+  - **breaking** `error-added`: 402: PaymentRequiredError
+  - **breaking** `error-added`: 422: UnprocessableEntityError
 ## 0.26.0 (2026-12-07) (14 breaking)
 
 ### Added

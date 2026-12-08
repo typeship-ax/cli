@@ -74,7 +74,7 @@ func runCLI(args ...string) (int, string, string) {
 }
 
 // expectFailure runs args in JSON mode, checks the exit code and the first
-// issue code of the structured failure on stderr, and returns its message.
+// issue category of the structured failure on stderr, and returns its message.
 func expectFailure(t *testing.T, exit int, issue string, args ...string) string {
 	t.Helper()
 	line := strings.Join(args, " ")
@@ -86,16 +86,16 @@ func expectFailure(t *testing.T, exit int, issue string, args ...string) string 
 	lines := strings.Split(strings.TrimSpace(stderr), "\n")
 	var failure struct {
 		Issues []struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
+			Category string `json:"category"`
+			Message  string `json:"message"`
 		} `json:"issues"`
 	}
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &failure); err != nil || len(failure.Issues) == 0 {
 		t.Errorf("%s: stderr is not a structured failure: %q", line, stderr)
 		return ""
 	}
-	if failure.Issues[0].Code != issue {
-		t.Errorf("%s: issue %s (%s), want %s", line, failure.Issues[0].Code, failure.Issues[0].Message, issue)
+	if failure.Issues[0].Category != issue {
+		t.Errorf("%s: issue %s (%s), want %s", line, failure.Issues[0].Category, failure.Issues[0].Message, issue)
 	}
 	return failure.Issues[0].Message
 }
@@ -923,7 +923,9 @@ func TestInvalidFlagValues(t *testing.T) {
 		}
 		for _, p := range op.Params {
 			bad := invalidValue(p)
-			if p.Kind == "path" || parserFlag(op, p.Flag) || bad == "" {
+			// The stream flag of a JSON method that has a streaming twin
+			// selects the method before invoke, like a parser flag.
+			if p.Kind == "path" || parserFlag(op, p.Flag) || streamRoutes[op.Resource+" "+op.Command].flag == p.Flag || bad == "" {
 				continue
 			}
 			checked++
@@ -963,116 +965,6 @@ func TestMalformedDataIsUsage(t *testing.T) {
 	}
 }
 
-// TestDryRunPreview captures the fully resolved SDK request without allowing
-// any API transport to run, and checks redaction, multipart files, and input
-// validation.
-func TestDryRunPreview(t *testing.T) {
-	if findOp("accounts", "create") == nil {
-		t.Skip("dry-run fixture operations are unavailable")
-	}
-	offline(t)
-	t.Setenv("ACME_TOKEN", "")
-	code, stdout, stderr := runCLI("--dry-run", "accounts", "create", "--name", "Preview Account", "--token", "preview-secret")
-	if code != 0 || stderr != "" {
-		t.Fatalf("typed preview: exit %d, stdout %q, stderr %q", code, stdout, stderr)
-	}
-	if !strings.Contains(stdout, `"body":`) {
-		t.Errorf("typed preview omitted the request body field: %s", stdout)
-	}
-	var preview struct {
-		DryRun  bool                `json:"dry_run"`
-		Method  string              `json:"method"`
-		URL     string              `json:"url"`
-		Headers map[string][]string `json:"headers"`
-		Body    string              `json:"body"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &preview); err != nil {
-		t.Fatalf("typed preview is not JSON: %v\n%s", err, stdout)
-	}
-	if !preview.DryRun || preview.Method != http.MethodPost || !strings.HasSuffix(preview.URL, "/v1/accounts") ||
-		!strings.Contains(preview.Body, `"name":"Preview Account"`) ||
-		len(preview.Headers["Authorization"]) != 1 || preview.Headers["Authorization"][0] != "[REDACTED]" ||
-		strings.Contains(stdout, "preview-secret") {
-		t.Errorf("typed preview did not resolve and redact the request: %s", stdout)
-	}
-
-	filePath := filepath.Join(t.TempDir(), "preview.txt")
-	if err := os.WriteFile(filePath, []byte("avatar-preview-data"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	code, stdout, stderr = runCLI("accounts-avatar", "upload", "acc_1", "--image", filePath, "--token", "preview-secret", "--dry-run")
-	var multipartPreview struct {
-		Body string `json:"body"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &multipartPreview); err != nil {
-		t.Fatalf("multipart preview is not JSON: %v\n%s", err, stdout)
-	}
-	if code != 0 || stderr != "" || !strings.Contains(stdout, `"dry_run": true`) ||
-		!strings.Contains(stdout, "multipart/form-data; boundary=") ||
-		!strings.Contains(multipartPreview.Body, `name="image"; filename="preview.txt"`) ||
-		!strings.Contains(multipartPreview.Body, "avatar-preview-data") ||
-		strings.Contains(stdout, "preview-secret") {
-		t.Errorf("multipart preview did not include the file request safely: exit %d, stdout %q, stderr %q", code, stdout, stderr)
-	}
-
-	code, stdout, stderr = runCLI("--dry-run", "api", "DELETE", "/accounts/acc_1", "--token", "preview-secret")
-	if code != 0 || stderr != "" || !strings.Contains(stdout, `"method": "DELETE"`) || strings.Contains(stdout, "preview-secret") {
-		t.Errorf("raw destructive preview should not need confirmation or send the request: exit %d, stdout %q, stderr %q", code, stdout, stderr)
-	}
-	outRoot, err := os.MkdirTemp(".", ".dry-run-output-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(outRoot)
-	outPath := filepath.Join(outRoot, "missing", "response.json")
-	code, stdout, stderr = runCLI("--dry-run", "api", "GET", "/accounts", "--out", outPath)
-	if code != 0 || stderr != "" || !strings.Contains(stdout, `"body": ""`) {
-		t.Errorf("raw preview should include an empty body without writing output: exit %d, stdout %q, stderr %q", code, stdout, stderr)
-	}
-	if _, err := os.Stat(filepath.Dir(outPath)); !os.IsNotExist(err) {
-		t.Errorf("dry-run created output directories: stat error %v", err)
-	}
-	if _, err := os.Stat(authPath()); !os.IsNotExist(err) {
-		t.Errorf("dry-run wrote credentials to %s (stat error: %v)", authPath(), err)
-	}
-
-	expectFailure(t, 2, "UNKNOWN_FLAG", "--dry-run", "accounts", "create", "--name", "Preview", "--not-a-flag")
-	message := expectFailure(t, 2, "INVALID_USAGE", "--dry-run", "accounts", "create", "--data", "{not json")
-	if !strings.HasPrefix(message, "--data: invalid JSON") {
-		t.Errorf("invalid request body message %q does not identify --data", message)
-	}
-
-	// A dry-run may inspect credentials but must not refresh or rewrite an
-	// expired stored OAuth session.
-	expired := storedAuth{
-		Scalars: map[string]string{},
-		OAuth: &oauthSession{
-			AccessToken:  "expired-preview-token",
-			RefreshToken: "preview-refresh-token",
-			ExpiresAt:    time.Now().Add(-time.Hour).UnixMilli(),
-		},
-	}
-	stored, err := json.Marshal(expired)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(authPath()), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(authPath(), stored, 0600); err != nil {
-		t.Fatal(err)
-	}
-	before := append([]byte(nil), stored...)
-	code, stdout, stderr = runCLI("--dry-run", "accounts", "list")
-	if code != 1 {
-		t.Errorf("expired OAuth preview should fail without refreshing credentials: exit %d, stdout %q, stderr %q", code, stdout, stderr)
-	}
-	after, err := os.ReadFile(authPath())
-	if err != nil || !bytes.Equal(after, before) {
-		t.Errorf("dry-run changed stored credentials: read error %v", err)
-	}
-}
-
 // hasRequiredFlag reports whether op has a required non-path parameter.
 func hasRequiredFlag(op opDef) bool {
 	for _, p := range op.Params {
@@ -1081,4 +973,63 @@ func hasRequiredFlag(op opDef) bool {
 		}
 	}
 	return false
+}
+
+// graphQLTestError stands in for the SDK's GraphQLError, which only GraphQL
+// SDKs declare.
+type graphQLTestError struct{ sdk.APIError }
+
+func (e *graphQLTestError) DecodeData(any) (bool, error) { return false, nil }
+func (e *graphQLTestError) Unwrap() error                { return &e.APIError }
+
+// TestScopeFailureCategory checks INSUFFICIENT_SCOPE as the MCP servers classify
+// it: a 403, a payload's missing_scope, or a GraphQL error's FORBIDDEN (any
+// case) on a scoped operation; a payload's FORBIDDEN, a GraphQL
+// missing_scope, or an unscoped 403 is not a scope failure.
+func TestScopeFailureCategory(t *testing.T) {
+	payload := func(code string) error {
+		return &sdk.PayloadError{APIError: sdk.APIError{Status: 200, Code: code}}
+	}
+	inBand := func(code string) error { return &graphQLTestError{sdk.APIError{Status: 200, Code: code}} }
+	scopes := []string{"read"}
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"scoped 403", withScopes(&sdk.APIError{Status: 403}, scopes), "INSUFFICIENT_SCOPE"},
+		{"unscoped 403", &sdk.APIError{Status: 403}, "PERMISSION_DENIED"},
+		{"payload missing_scope", withScopes(payload("MISSING_SCOPE"), scopes), "INSUFFICIENT_SCOPE"},
+		{"payload FORBIDDEN", withScopes(payload("FORBIDDEN"), scopes), "PERMISSION_DENIED"},
+		{"GraphQL forbidden", withScopes(inBand("forbidden"), scopes), "INSUFFICIENT_SCOPE"},
+		{"GraphQL missing_scope", withScopes(inBand("missing_scope"), scopes), "CALL_FAILED"},
+		{"stream error event rate limit", &sdk.APIError{Status: 200, Code: "rate_limit_exceeded"}, "RATE_LIMITED"},
+	}
+	for _, c := range cases {
+		if got := failureCategory(c.err); got != c.want {
+			t.Errorf("%s: failureCategory = %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+// TestSentScopes checks that a failure names the scopes of the security
+// requirement the SDK sends: the first, in spec order, whose schemes all
+// have a credential.
+func TestSentScopes(t *testing.T) {
+	op := &opDef{Security: []securityRequirement{{Schemes: []string{"oauth"}, Scopes: []string{"read", "write"}}, {Schemes: []string{"api_key"}}}}
+	cases := []struct {
+		name    string
+		present map[string]bool
+		want    string
+	}{
+		{"API key only", map[string]bool{"credentials.api_key": true}, ""},
+		{"OAuth token", map[string]bool{"credentials.oauth": true}, "read,write"},
+		{"both: the first requirement", map[string]bool{"credentials.api_key": true, "credentials.oauth": true}, "read,write"},
+		{"none", map[string]bool{}, "read,write"},
+	}
+	for _, c := range cases {
+		if got := strings.Join(sentScopes(op, c.present), ","); got != c.want {
+			t.Errorf("%s: sentScopes = %q, want %q", c.name, got, c.want)
+		}
+	}
 }

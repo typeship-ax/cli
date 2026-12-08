@@ -551,6 +551,22 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		}
 	}
 	var original error
+	// callKey is the Idempotency-Key the call carries, generated or
+	// supplied, reported on failure so the caller can replay the call.
+	// A per-call header replaces the generated key on the wire, so it wins
+	// here too.
+	callKey := idempotencyKey
+	if req.IdempotencyHeader != "" {
+		if callKey == "" {
+			callKey = req.Headers[req.IdempotencyHeader]
+		}
+		for name, value := range cfg.headers {
+			if strings.EqualFold(name, req.IdempotencyHeader) {
+				callKey = value
+			}
+		}
+	}
+	idempotent := req.Idempotent || req.Method == http.MethodGet || req.Method == http.MethodHead
 
 	var lastErr error
 	endpoint := ""
@@ -593,9 +609,10 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				Err:        err,
 			})
 			// A redirect loop is not a network failure: retrying it would
-			// walk the same chain again.
+			// walk the same chain again. Nor would a retry find a missing
+			// host or trust a certificate it could not verify.
 			var tooManyRedirects *TooManyRedirectsError
-			if attempt < attempts && retryAllowed && ctx.Err() == nil && !errors.As(err, &tooManyRedirects) {
+			if attempt < attempts && retryAllowed && ctx.Err() == nil && !errors.As(err, &tooManyRedirects) && permanentTransportReason(err) == "" {
 				if automaticKey {
 					original = &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
 				}
@@ -605,6 +622,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				continue
 			}
 			transportErr := &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
+			annotateFailure(transportErr, sent, idempotent, callKey, nil)
 			if c.onError != nil {
 				c.onError(transportErr, req.Method, req.Path)
 			}
@@ -634,7 +652,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				}
 				continue
 			}
-			return &TransportError{Code: "transport_error", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: redactURL(endpoint), Err: readErr}
+			return annotateFailure(&TransportError{Code: "transport_error", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: redactURL(endpoint), Err: readErr}, sent, idempotent, callKey, nil)
 		}
 
 		// A conditional request matched: nothing changed. Returned as an
@@ -701,6 +719,8 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			ceiling = time.Minute
 		}
 		if original != nil && (resp.StatusCode == http.StatusConflict || resp.StatusCode == http.StatusTooManyRequests) {
+			// This response's Retry-After says when the same key can be sent again.
+			annotateFailure(original, sent, idempotent, callKey, resp.Header)
 			if c.onError != nil {
 				c.onError(original, req.Method, req.Path)
 			}
@@ -719,14 +739,39 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			continue
 		}
 
-		apiErr := apiError(resp.StatusCode, body, requestID, resp.Header, req.Errors)
+		apiErr := annotateFailure(apiError(resp.StatusCode, body, requestID, resp.Header, req.Errors), sent, idempotent, callKey, resp.Header)
 		if c.onError != nil {
 			c.onError(apiErr, req.Method, req.Path)
 		}
 		return apiErr
 	}
 
-	return &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: lastErr}
+	return annotateFailure(&TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: lastErr}, sent, idempotent, callKey, nil)
+}
+
+// annotateFailure records on a failed call how many times it was sent,
+// whether sending it again is safe, the Idempotency-Key it carried, and,
+// from header, when the API said to try again.
+func annotateFailure(err error, attempts int, idempotent bool, key string, header http.Header) error {
+	var transport *TransportError
+	if errors.As(err, &transport) {
+		transport.Attempts, transport.Idempotent, transport.IdempotencyKey = attempts, idempotent, key
+		return err
+	}
+	var carrier interface{ apiErr() *APIError }
+	if errors.As(err, &carrier) {
+		api := carrier.apiErr()
+		api.Attempts, api.Idempotent, api.IdempotencyKey = attempts, idempotent, key
+		if api.RateLimit != nil && api.RateLimit.RetryAt != nil {
+			api.RetryAt = api.RateLimit.RetryAt
+		} else if header != nil {
+			if wait, ok := retryAfter(header.Get("Retry-After")); ok {
+				at := time.Now().Add(wait)
+				api.RetryAt = &at
+			}
+		}
+	}
+	return err
 }
 
 func requestIDFromBody(body []byte) string {

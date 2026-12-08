@@ -644,7 +644,7 @@ func runRawAPICommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	}
 	client, err := sdk.New(authState.Options...)
 	if err != nil {
-		return writeFailure(args, stdout, stderr, failureCode(err), "unable to initialize the client", errorDetail(err, args), nil, 1)
+		return writeFailure(args, stdout, stderr, failureCategory(err), "unable to initialize the client", errorDetail(err, args), nil, 1)
 	}
 	rawReq := sdk.RawRequest{
 		Method:      parsed.method,
@@ -667,12 +667,9 @@ func runRawAPICommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if ctx.Err() != nil {
 			return 130
 		}
-		code := failureCode(err)
-		if code == "AUTH_INVALID" && !credentialPresent(args) {
-			code = "NO_AUTH"
-		}
-		message, next, retryable := failureGuidance(err, code)
-		return writeFailureEnvelope(args, stdout, stderr, code, message, errorDetail(err, args), next, &retryable, 1)
+		category := requestFailureCategory(err, args)
+		message, next, retryable := failureGuidance(err, category, args)
+		return writeFailureEnvelope(args, stdout, stderr, category, err, message, errorDetail(err, args), next, &retryable, 1)
 	}
 	// A conditional request matched: Raw returns the 304 as a response, and
 	// the output says so as typed commands do, without touching --out.

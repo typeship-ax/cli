@@ -77,7 +77,7 @@ func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdat
 		Path:              fmt.Sprintf("/specs/%s", url.PathEscape(specID)),
 		Headers:           headers,
 		Body:              body,
-		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
+		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError, "413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{"apiKey": {}}},
 		SchemaKey:         "specs.update",
 		IdempotencyHeader: "Idempotency-Key",

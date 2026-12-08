@@ -17,7 +17,7 @@ The API client is included in this package. Build and release the CLI on its own
 
 ## Publish the module
 
-`go.mod` declares `github.com/typeship-ax/cli`. Set it to the repository path you publish from, then push a `v<major>.<minor>.<patch>` tag. Users install a release with `go install github.com/typeship-ax/cli@<version>`.
+`go.mod` declares `github.com/typeship-ax/cli`. Set it to the repository path you publish from, then push a `v<major>.<minor>.<patch>` tag. Go developers can then build a release with `go install github.com/typeship-ax/cli@<version>`. Go names that executable `cli` after the module path, not `typeship`.
 
 ## Release archives
 

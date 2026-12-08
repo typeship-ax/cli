@@ -16134,12 +16134,12 @@
           "required": false
         }
       ],
-      "example_command": "typeship api-keys revoke apikey_2nY8mR6pQ4vK9cH3",
+      "example_command": "typeship api-keys revoke apikey_2nY8mR6pQ4vK9cH3 --force",
       "method": "POST",
       "path": "/api-keys/{api_key_id}/revoke",
       "summary": "Revoke an API key",
       "description": "Revokes a key immediately. The key stays listed with `status: revoked`. Repeating the request returns the same result.\n\nWith OAuth, members can revoke their own keys; organization admins can revoke any key. Organization API keys can revoke any key in their organization.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
-      "safety": "write",
+      "safety": "destructive",
       "auth": "required",
       "security": [
         {

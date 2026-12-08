@@ -1237,7 +1237,14 @@ func run_Drafts_Recover(c *sdk.Client, ctx context.Context, positionals []string
 		} else {
 			var fv sdk.GitShaInput
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
-				return nil, usageErrorf("--expected-head-sha: invalid JSON: %w", err)
+				// The schema admits a string, so a plain string is the string itself;
+				// text that starts like JSON must be valid JSON, so a typo is not sent
+				// as a string.
+				var asString sdk.GitShaInput
+				if quoted, _ := json.Marshal(v.scalar); looksLikeJSONText(v.scalar) || json.Unmarshal(quoted, &asString) != nil {
+					return nil, usageErrorf("--expected-head-sha: invalid JSON: %w", err)
+				}
+				fv = asString
 			}
 			body.ExpectedHeadSha = &fv
 		}

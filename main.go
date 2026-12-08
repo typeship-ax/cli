@@ -11,16 +11,26 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"mime"
+	"mime/multipart"
+	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
 	"sort"
+	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	sdk "github.com/typeship-ax/cli/internal/client"
 )
@@ -32,7 +42,7 @@ const bin = "typeship"
 // production channel for `upgrade`'s install-channel detection.
 var version = "0.28.0"
 var builtBy = ""
-var authFlags = []string{"base-url", "credentials", "token", "subject", "account", "organization"}
+var authFlags = []string{"base-url", "credentials", "token"}
 
 // whoamiResource and whoamiCommand name the API's identity operation, when
 // it declares one: a zero-argument GET returning the caller. `whoami` calls
@@ -114,9 +124,13 @@ const agentModeEnv = "TYPESHIP_MODE"
 const mcpReadOnlyEnv = "TYPESHIP_MCP_READ_ONLY"
 const mcpToolsEnv = "TYPESHIP_MCP_TOOLS"
 
+// cliIssue is one failure. Category is the CLI's stable class, always
+// present; Code is the API's own error code, present only when the API
+// sent one.
 type cliIssue struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Category string `json:"category"`
+	Code     string `json:"code,omitempty"`
+	Message  string `json:"message"`
 }
 
 type cliFailure struct {
@@ -331,41 +345,92 @@ func colorFor(args []string) bool {
 	return false
 }
 
-// specRejected reports a 422 whose first error is spec_error: the API could
-// not read the spec it was given, as the MCP servers classify it.
+// scopedFailure carries the OAuth scopes the failed operation requires, so
+// a 403 reads as INSUFFICIENT_SCOPE, as the MCP servers classify it.
+type scopedFailure struct {
+	err    error
+	scopes []string
+}
+
+func (e *scopedFailure) Error() string {
+	return e.err.Error()
+}
+
+func (e *scopedFailure) Unwrap() error {
+	return e.err
+}
+
+// withScopes attaches an operation's required scopes to its failure.
+func withScopes(err error, scopes []string) error {
+	if err == nil || len(scopes) == 0 {
+		return err
+	}
+	return &scopedFailure{err: err, scopes: scopes}
+}
+
+func requiredScopesOf(err error) []string {
+	var scoped *scopedFailure
+	if errors.As(err, &scoped) {
+		return scoped.scopes
+	}
+	return nil
+}
+
+// specRejected reports a 422 whose first error is spec_invalid: the API
+// could not read the spec it was given, as the MCP servers classify it.
 func specRejected(body []byte) bool {
 	var parsed struct {
 		Errors []struct {
 			Code string `json:"code"`
 		} `json:"errors"`
 	}
-	return json.Unmarshal(body, &parsed) == nil && len(parsed.Errors) > 0 && parsed.Errors[0].Code == "spec_error"
+	return json.Unmarshal(body, &parsed) == nil && len(parsed.Errors) > 0 && parsed.Errors[0].Code == "spec_invalid"
 }
 
-// failureCode classifies SDK, transport, and validation errors into stable
-// CLI issue codes.
-func failureCode(err error) string {
+// failureCategory classifies SDK, transport, and validation errors into stable
+// CLI categories.
+func failureCategory(err error) string {
 	var api *sdk.APIError
 	if errors.As(err, &api) {
+		// As the MCP servers classify it: a GraphQL error's code with the
+		// GraphQL table, and any other in-band code (a payload's, or a
+		// stream's error event) with the payload table. A 403, an in-band
+		// missing_scope (Slack), or a GraphQL FORBIDDEN on an operation that
+		// needs scopes is INSUFFICIENT_SCOPE. The interface matches the
+		// SDK's GraphQLError without naming it, so REST SDKs compile too.
+		var graphql interface{ DecodeData(any) (bool, error) }
+		isGraphQL := errors.As(err, &graphql)
+		scopeCode := "missing_scope"
+		if isGraphQL {
+			scopeCode = "FORBIDDEN"
+		}
+		scopeDenied := api.Status == 403 || api.Status < 300 && strings.EqualFold(api.Code, scopeCode)
 		switch {
 		case api.RateLimit != nil:
 			return "RATE_LIMITED"
+		case len(requiredScopesOf(err)) > 0 && scopeDenied:
+			return "INSUFFICIENT_SCOPE"
+		case api.Status < 300 && isGraphQL:
+			return graphqlFailureCategory(api.Code)
 		case api.Status < 300:
-			return inBandFailureCode(api.Code)
+			return payloadFailureCategory(api.Code)
 		case api.Status == 401:
 			return "AUTH_INVALID"
 		case api.Status == 402:
 			return "PLAN_LIMIT"
 		case api.Status == 403:
-			return "AUTH_INVALID"
+			return "PERMISSION_DENIED"
 		case api.Status == 404:
 			return "NOT_FOUND"
 		case api.Status == 429:
 			return "RATE_LIMITED"
 		case api.Status == 422 && specRejected(api.Body):
 			return "SPEC_INVALID"
-		case api.Status == 400 || api.Status == 409 || api.Status == 413 || api.Status == 422:
+		case api.Status == 400 || api.Status == 413 || api.Status == 422:
 			return "INVALID_REQUEST"
+		case api.Status == 409 || api.Status == 412 || api.Status == 423 || api.Status == 428:
+			// The request was valid; the resource's current state refused it.
+			return "CONFLICT"
 		case api.Status >= 300 && api.Status < 400 && api.Status != 304:
 			// The SDK follows redirects, so a 3xx that comes back is one it
 			// could not follow: no Location, or a 300 or 305. A 304 answers a
@@ -395,19 +460,34 @@ func failureCode(err error) string {
 	return "CALL_FAILED"
 }
 
-// inBandFailureCode classifies a failure the API reported inside a
-// successful response: a GraphQL error's extensions.code, or a payload code
-// such as Slack's "invalid_auth". Codes whose meaning is unambiguous map to
-// the stable codes; any other is CALL_FAILED, with the API's code in detail.
-func inBandFailureCode(code string) string {
+// payloadFailureCategory classifies a code the API reported in a successful
+// response's payload, such as Slack's "invalid_auth", and graphqlFailureCategory
+// a GraphQL error's extensions.code. Both use the MCP servers' tables: codes
+// whose meaning is unambiguous map to the stable categories; any other is
+// CALL_FAILED, with the API's body in detail.
+func payloadFailureCategory(code string) string {
 	switch strings.ToLower(code) {
-	case "not_found":
-		return "NOT_FOUND"
-	case "unauthenticated", "authentication_error", "not_authed", "invalid_auth", "token_revoked", "token_expired", "account_inactive", "unauthorized", "forbidden", "access_denied", "missing_scope":
+	case "not_authed", "invalid_auth", "token_revoked", "token_expired", "account_inactive", "unauthorized", "unauthenticated":
 		return "AUTH_INVALID"
-	case "bad_user_input", "graphql_validation_failed", "graphql_parse_failed", "input_error":
+	case "forbidden", "access_denied", "missing_scope":
+		return "PERMISSION_DENIED"
+	case "ratelimited", "rate_limited", "rate_limit_exceeded", "too_many_requests":
+		return "RATE_LIMITED"
+	}
+	return "CALL_FAILED"
+}
+
+func graphqlFailureCategory(code string) string {
+	switch strings.ToUpper(code) {
+	case "NOT_FOUND":
+		return "NOT_FOUND"
+	case "UNAUTHENTICATED", "AUTHENTICATION_ERROR":
+		return "AUTH_INVALID"
+	case "FORBIDDEN":
+		return "PERMISSION_DENIED"
+	case "BAD_USER_INPUT", "GRAPHQL_VALIDATION_FAILED", "GRAPHQL_PARSE_FAILED", "INPUT_ERROR":
 		return "INVALID_REQUEST"
-	case "rate_limited", "ratelimited", "rate_limit_exceeded", "too_many_requests":
+	case "RATE_LIMITED", "RATELIMITED":
 		return "RATE_LIMITED"
 	}
 	return "CALL_FAILED"
@@ -432,7 +512,7 @@ func writeAuthOptionsFailure(args []string, stdout, stderr io.Writer, err error)
 	if errors.As(err, &missing) {
 		names := strings.Join(missing.schemes, ", ")
 		next := []string{credentialSetupStep("No credential was sent."), "Pass one complete alternative with '--credentials @<file>' using the named schemes: " + names + ".", "Or set " + namedCredentialsEnv + " to the same JSON object."}
-		return writeFailureEnvelope(args, stdout, stderr, "NO_AUTH", "This operation needs one complete credential alternative.", nil, next, nil, 1)
+		return writeFailureEnvelope(args, stdout, stderr, "NO_AUTH", nil, "This operation needs one complete credential alternative.", nil, next, nil, 1)
 	}
 	return writeFailure(args, stdout, stderr, "AUTH_INVALID", err.Error(), nil, []string{fmt.Sprintf("run '%s login' to sign in again", bin)}, 1)
 }
@@ -452,20 +532,24 @@ func writeRequestFailure(args []string, stdout, stderr io.Writer, err error, ext
 	if errors.As(err, &usage) {
 		return writeFailure(args, stdout, stderr, "INVALID_USAGE", usage.Error(), nil, []string{"Correct the input named in the message; no request was sent."}, 2)
 	}
-	code := failureCode(err)
-	if code == "AUTH_INVALID" && !credentialPresent(args) {
+	category := requestFailureCategory(err, args)
+	message, next, retryable := failureGuidance(err, category, args)
+	return writeFailureEnvelope(args, stdout, stderr, category, err, message, errorDetail(err, args, extraSecrets...), next, &retryable, 1, extraSecrets...)
+}
+
+// requestFailureCategory is failureCategory for a sent request: a credential
+// rejection when no credential was configured is NO_AUTH.
+func requestFailureCategory(err error, args []string) string {
+	code := failureCategory(err)
+	if (code == "AUTH_INVALID" || code == "PERMISSION_DENIED" || code == "INSUFFICIENT_SCOPE") && !credentialPresent(args) {
 		code = "NO_AUTH"
 	}
-	message, next, retryable := failureGuidance(err, code)
-	return writeFailureEnvelope(args, stdout, stderr, code, message, errorDetail(err, args, extraSecrets...), next, &retryable, 1, extraSecrets...)
+	return code
 }
 
 func writeIterationFailure(args []string, stdout, stderr io.Writer, err error, partial bool, extraSecrets ...string) int {
-	code := failureCode(err)
-	if code == "AUTH_INVALID" && !credentialPresent(args) {
-		code = "NO_AUTH"
-	}
-	message, next, retryable := failureGuidance(err, code)
+	category := requestFailureCategory(err, args)
+	message, next, retryable := failureGuidance(err, category, args)
 	detail := errorDetail(err, args, extraSecrets...)
 	if partial {
 		if fields, ok := detail.(map[string]any); ok {
@@ -477,7 +561,7 @@ func writeIterationFailure(args []string, stdout, stderr io.Writer, err error, p
 		}
 		message += "; partial output was written to stdout"
 	}
-	return writeFailureEnvelope(args, stdout, stderr, code, message, detail, next, &retryable, 1, extraSecrets...)
+	return writeFailureEnvelope(args, stdout, stderr, category, err, message, detail, next, &retryable, 1, extraSecrets...)
 }
 
 // isRequestFailure reports whether err came from the API or the transport
@@ -489,8 +573,10 @@ func isRequestFailure(err error) bool {
 }
 
 // failureGuidance returns the message, next steps, and retryability for a
-// classified failure.
-func failureGuidance(err error, code string) (string, []string, bool) {
+// classified failure. The API's own recovery steps come first; the CLI adds
+// its status step only where it cannot contradict them. retryable means
+// running the same command again can succeed and cannot apply it twice.
+func failureGuidance(err error, code string, args []string) (string, []string, bool) {
 	var api *sdk.APIError
 	if !errors.As(err, &api) {
 		var tooManyRedirects *sdk.TooManyRedirectsError
@@ -499,11 +585,12 @@ func failureGuidance(err error, code string) (string, []string, bool) {
 		}
 		var transport *sdk.TransportError
 		if errors.As(err, &transport) {
-			return err.Error(), []string{"The API could not be reached (network, DNS, TLS, or timeout). Check the connection and base URL, then retry once."}, true
+			step, retry := transportGuidance(transport, args)
+			return err.Error(), step, retry
 		}
 		return err.Error(), []string{}, false
 	}
-	messages, actions, retryable := apiErrorGuidance(api.Body)
+	messages, actions, apiRetryable := apiErrorGuidance(api.Body)
 	if len(messages) == 0 && api.Message != "" {
 		messages = []string{api.Message}
 	}
@@ -514,9 +601,20 @@ func failureGuidance(err error, code string) (string, []string, bool) {
 	if len(messages) > 0 {
 		message += ": " + strings.Join(messages, "; ")
 	}
+	retry, unknown := apiOutcome(err, api, args)
 	next := append([]string{}, actions...)
-	if step := failureNextStep(code, api); step != "" {
-		next = append(next, step)
+	// A body that states its retryable flag and its own recovery step
+	// settles who can act: the generic access step (use another credential,
+	// ask an administrator) could contradict it, so only the credential and
+	// rate-limit steps are kept.
+	settled := apiRetryable != nil && len(actions) > 0
+	if len(actions) == 0 || (keepsStatusStep(code) && !(settled && code == "PERMISSION_DENIED")) {
+		if step := failureNextStep(code, api, retry, unknown, requiredScopesOf(err)); step != "" {
+			next = append(next, step)
+		}
+	}
+	if unknown {
+		next = append(next, outcomeUnknownStep(args, api.IdempotencyKey))
 	}
 	if code == "REDIRECT_FAILED" {
 		if redirectReason(err, api.Status) == "unfollowable" {
@@ -525,11 +623,196 @@ func failureGuidance(err error, code string) (string, []string, bool) {
 			next = append(next, fmt.Sprintf("The API answered HTTP %d without a Location to follow. Check the base URL and the endpoint's current address.", api.Status))
 		}
 	}
-	if retryable == nil || code == "REDIRECT_FAILED" {
-		retry := code == "RATE_LIMITED" || code == "SERVER_ERROR" || api.Status == 408
-		retryable = &retry
+	return message, next, retry
+}
+
+// apiOutcome reports whether running the same command again can succeed,
+// and whether a write may have been applied. The API's own retryable flag
+// wins over the status; a key the caller supplied makes a repeat safe.
+func apiOutcome(err error, api *sdk.APIError, args []string) (bool, bool) {
+	unknown := outcomeUnknown(err)
+	// A rate limit reported in a successful response's body has no status
+	// to go by; waiting it out can still succeed.
+	retry := statusRetryable(api, unknown) || failureCategory(err) == "RATE_LIMITED"
+	// An error body that states its own retryable flag is the API's answer:
+	// it handled the request and said what happened, so the outcome is
+	// known and its flag wins, even over a key the caller supplied. A
+	// redirect is judged by the CLI: the body describes the redirect.
+	if _, _, apiRetryable := apiErrorGuidance(api.Body); apiRetryable != nil && (api.Status < 300 || api.Status >= 400) {
+		return *apiRetryable, false
 	}
-	return message, next, *retryable
+	if unknown && userIdempotencyKey(args, api.IdempotencyKey) {
+		retry, unknown = true, false
+	}
+	return retry, unknown
+}
+
+// keepsStatusStep reports codes whose CLI step adds to any step the API
+// gave instead of contradicting it: how to supply a credential, and when a
+// rate limit resets.
+func keepsStatusStep(code string) bool {
+	return code == "NO_AUTH" || code == "AUTH_INVALID" || code == "PERMISSION_DENIED" || code == "INSUFFICIENT_SCOPE" || code == "RATE_LIMITED"
+}
+
+// statusRetryable reports whether sending the same command again can
+// succeed and cannot apply it twice: the statuses the SDK retries, and a
+// 423 lock, except a write whose outcome is unknown.
+func statusRetryable(api *sdk.APIError, unknown bool) bool {
+	if unknown {
+		return false
+	}
+	if api.RateLimit != nil {
+		return true
+	}
+	switch api.Status {
+	case 408, 423, 429, 500, 502, 503, 504:
+		return true
+	}
+	return false
+}
+
+// outcomeUnknown reports a write that may have been applied: it was sent,
+// is not idempotent, and failed without a definite answer (a timeout or
+// reset after sending, or a 500, 502, or 504). A 503 or 429 means the API
+// did not process it.
+func outcomeUnknown(err error) bool {
+	var api *sdk.APIError
+	if errors.As(err, &api) {
+		return !api.Idempotent && api.Attempts > 0 && (api.Status == 500 || api.Status == 502 || api.Status == 504)
+	}
+	var tooManyRedirects *sdk.TooManyRedirectsError
+	if errors.As(err, &tooManyRedirects) {
+		return false
+	}
+	var transport *sdk.TransportError
+	if errors.As(err, &transport) && !transport.Idempotent && transport.Attempts > 0 {
+		reason, _ := transportReason(transport)
+		return reason == "timeout" || reason == "connection_reset" || reason == "network"
+	}
+	return false
+}
+
+// userIdempotencyKey reports that the caller supplied the call's
+// Idempotency-Key, so running the same command again replays the original
+// result instead of applying the write twice.
+func userIdempotencyKey(args []string, key string) bool {
+	if key == "" {
+		return false
+	}
+	for _, arg := range args {
+		if strings.Contains(arg, key) {
+			return true
+		}
+	}
+	return false
+}
+
+// outcomeUnknownStep is the recovery step for a write that may have been
+// applied: replay it with its key when the command takes one.
+func outcomeUnknownStep(args []string, key string) string {
+	if flag := idempotencyKeyFlag(args); key != "" && flag != "" {
+		return "The request may have been applied. Run the same command with --" + flag + " " + key + " to get the original result without applying it twice."
+	}
+	return "The request may have been applied. Check the resource with a get or list command before running it again; running it again unchanged may apply it twice."
+}
+
+// idempotencyKeyFlag is the flag through which the command sends its
+// Idempotency-Key header, or "" when it takes none (the raw api command, or
+// a key the SDK adds from configuration alone).
+func idempotencyKeyFlag(args []string) string {
+	if len(args) < 2 {
+		return ""
+	}
+	op := findOp(args[0], args[1])
+	if op == nil {
+		return ""
+	}
+	for _, param := range op.Params {
+		if param.Kind == "header" && strings.Contains(strings.ToLower(param.Name), "idempotency") {
+			return param.Flag
+		}
+	}
+	return ""
+}
+
+// transportReason classifies a failure with no HTTP response, and reports
+// whether running the command again can help. DNS, TLS, and connection
+// failures happen before anything is sent.
+func transportReason(transport *sdk.TransportError) (string, bool) {
+	err := transport.Err
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		return "dns", !dns.IsNotFound
+	}
+	var verify *tls.CertificateVerificationError
+	var hostname x509.HostnameError
+	var authority x509.UnknownAuthorityError
+	var invalid x509.CertificateInvalidError
+	var record tls.RecordHeaderError
+	// net/http reports a plain HTTP server behind an https:// URL as
+	// ErrSchemeMismatch instead of the RecordHeaderError under it.
+	if errors.As(err, &verify) || errors.As(err, &hostname) || errors.As(err, &authority) || errors.As(err, &invalid) || errors.As(err, &record) || errors.Is(err, http.ErrSchemeMismatch) {
+		return "tls", false
+	}
+	if errors.Is(err, syscall.ECONNREFUSED) {
+		return "connection_refused", true
+	}
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "dial" {
+		if op.Timeout() {
+			return "connect_timeout", true
+		}
+		return "connect_failed", true
+	}
+	if strings.Contains(err.Error(), "TLS handshake timeout") {
+		return "connect_timeout", true
+	}
+	var timeout interface{ Timeout() bool }
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {
+		return "timeout", true
+	}
+	if errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		return "connection_reset", true
+	}
+	return "network", true
+}
+
+// transportGuidance is the recovery step and retryability for a failure
+// with no HTTP response, by its reason.
+func transportGuidance(transport *sdk.TransportError, args []string) ([]string, bool) {
+	reason, retryable := transportReason(transport)
+	base := "--base-url or " + authPrefix + "_BASE_URL"
+	tried := ""
+	if transport.Attempts > 1 {
+		tried = fmt.Sprintf(" The CLI already tried %d times.", transport.Attempts)
+	}
+	switch reason {
+	case "dns":
+		if !retryable {
+			return []string{"The API's host name does not exist. Check the base URL (" + base + "); retrying will not help."}, false
+		}
+		return []string{"The API's host name could not be looked up right now. Check the network and DNS settings, then run the command again." + tried}, true
+	case "tls":
+		if errors.Is(transport.Err, http.ErrSchemeMismatch) {
+			return []string{"The server answered in plain HTTP, not HTTPS. Check the base URL's scheme and port (" + base + "); retrying will not help."}, false
+		}
+		return []string{"The API's TLS certificate could not be verified. Check the base URL (" + base + "), any proxy or corporate certificate authority (SSL_CERT_FILE), and the system clock; retrying will not help."}, false
+	case "connection_refused":
+		return []string{"Nothing accepted the connection, so the request was not sent. Check the base URL and port (" + base + ") and that the API is running, then run the command again." + tried}, true
+	case "connect_timeout", "connect_failed":
+		return []string{"The API could not be reached, so the request was not sent. Check the network, any proxy, and the base URL (" + base + "), then run the command again." + tried}, true
+	}
+	if outcomeUnknown(transport) {
+		if userIdempotencyKey(args, transport.IdempotencyKey) {
+			flag := idempotencyKeyFlag(args)
+			if flag == "" {
+				flag = "idempotency-key"
+			}
+			return []string{"The connection failed after the request was sent. Running the same command again replays the original result with the same --" + flag + "."}, true
+		}
+		return []string{"The connection failed after the request was sent (" + strings.ReplaceAll(reason, "_", " ") + ").", outcomeUnknownStep(args, transport.IdempotencyKey)}, false
+	}
+	return []string{"The connection failed after the request was sent (" + strings.ReplaceAll(reason, "_", " ") + "); repeating it is safe." + tried + " Run the command again, and raise --timeout if the operation is slow."}, true
 }
 
 // apiErrorGuidance reads the common error-body shapes: an errors array whose
@@ -587,34 +870,153 @@ func apiErrorGuidance(body []byte) ([]string, []string, *bool) {
 	return messages, actions, retryable
 }
 
-// failureNextStep is the recovery step for a stable code, after any the API
-// gave.
-func failureNextStep(code string, api *sdk.APIError) string {
+// failureAPICode is the API's own error code for a failed request, or ""
+// when the failure has none (a transport, redirect-limit, or local error).
+func failureAPICode(err error) string {
+	var api *sdk.APIError
+	if errors.As(err, &api) {
+		return apiErrorCode(api.Body)
+	}
+	return ""
+}
+
+// failureDocsURL is the page the API named for its error (errors[0].docs_url,
+// error.docs_url, or a top-level docs_url), or "".
+func failureDocsURL(err error) string {
+	var api *sdk.APIError
+	var probe map[string]any
+	if !errors.As(err, &api) || json.Unmarshal(api.Body, &probe) != nil {
+		return ""
+	}
+	candidates := []any{}
+	if items, ok := probe["errors"].([]any); ok && len(items) > 0 {
+		if first, ok := items[0].(map[string]any); ok {
+			candidates = append(candidates, first["docs_url"])
+		}
+	}
+	if nested, ok := probe["error"].(map[string]any); ok {
+		candidates = append(candidates, nested["docs_url"])
+	}
+	for _, candidate := range append(candidates, probe["docs_url"]) {
+		if url, ok := candidate.(string); ok && strings.TrimSpace(url) != "" {
+			return strings.TrimSpace(url)
+		}
+	}
+	return ""
+}
+
+// apiErrorCode is the API's own error code from its body (errors[0].code,
+// error.code, or a top-level code), so a caller can branch on the reason the
+// CLI's category groups with others.
+func apiErrorCode(body []byte) string {
+	var probe map[string]any
+	if json.Unmarshal(body, &probe) != nil || probe == nil {
+		return ""
+	}
+	candidates := []any{}
+	if list, ok := probe["errors"].([]any); ok && len(list) > 0 {
+		if entry, ok := list[0].(map[string]any); ok {
+			candidates = append(candidates, entry["code"])
+		}
+	}
+	if nested, ok := probe["error"].(map[string]any); ok {
+		candidates = append(candidates, nested["code"])
+	}
+	candidates = append(candidates, probe["code"])
+	for _, candidate := range candidates {
+		if text, ok := candidate.(string); ok && strings.TrimSpace(text) != "" {
+			return strings.TrimSpace(text)
+		}
+	}
+	return ""
+}
+
+// failureNextStep is the recovery step for a category, after any the API
+// gave. retry and unknown are the failure's retryability and whether a write
+// may have been applied; scopes are the OAuth scopes the operation requires.
+func failureNextStep(code string, api *sdk.APIError, retry, unknown bool, scopes []string) string {
+	tried := ""
+	if api.Attempts > 1 {
+		tried = fmt.Sprintf("The CLI already sent it %d times. ", api.Attempts)
+	}
+	wait := "wait a minute"
+	if api.RetryAt != nil {
+		wait = "wait until " + retryAtText(*api.RetryAt)
+	}
 	switch code {
 	case "NO_AUTH":
 		return credentialSetupStep("No credential was sent.")
 	case "AUTH_INVALID":
-		if api.Status == 403 || (api.Status < 300 && strings.EqualFold(api.Code, "missing_scope")) {
-			return "The credential lacks access to this operation. Use a credential with the required permissions; retrying unchanged will fail again."
-		}
 		return credentialSetupStep("The credential was rejected; it may be expired, revoked, or for another environment.")
+	case "PERMISSION_DENIED":
+		return "The credential is valid but lacks access to this operation or resource. Ask an administrator for access, or use a credential that has it; retrying unchanged will fail again."
 	case "PLAN_LIMIT":
 		return "The account's plan does not allow this. Do not retry unchanged; change the plan or stay within its limits."
 	case "RATE_LIMITED":
-		if api.RateLimit != nil && api.RateLimit.RetryAt != nil {
-			return "Rate limited: wait until " + api.RateLimit.RetryAt.UTC().Format("2006-01-02T15:04:05Z") + ", then retry once."
+		if api.RetryAt != nil {
+			return tried + "Rate limited: " + wait + ", then run the command once more."
 		}
-		return "Rate limited: wait before retrying once."
+		return tried + "Rate limited: wait before running the command once more."
 	case "NOT_FOUND":
 		return "Check the identifier; list the resource first to find the right one."
 	case "INVALID_REQUEST":
+		switch api.Status {
+		case 413:
+			return "The request is too large. Send less data in one request, then run the command again."
+		}
 		return "Correct the argument the error names, then run the command again."
+	case "CONFLICT":
+		switch api.Status {
+		case 412:
+			return "The resource changed since the ETag you sent. Get it again, reconcile your change, then repeat the command with its new ETag in --if-match."
+		case 423:
+			return tried + "The resource is locked by another operation. " + strings.ToUpper(wait[:1]) + wait[1:] + ", then run the command again."
+		case 428:
+			return "The API requires a conditional write. Get the resource, then repeat the command with its ETag in --if-match."
+		}
+		return "The resource changed or is in a conflicting state. Get it again, reconcile your change with its current state, then repeat the command (with its new ETag in --if-match when the command takes one)."
+	case "INSUFFICIENT_SCOPE":
+		return "This operation requires the OAuth scopes: " + strings.Join(scopes, ", ") + ". Use a credential granted them. If it already has them, the account may lack access to this resource."
 	case "SPEC_INVALID":
 		return "The API rejected the spec it was given; its error message names the invalid part. Fix the spec, then run the command again."
 	case "SERVER_ERROR":
-		return "Retry once with backoff. If it persists, report the request_id in detail."
+		if api.Status == 501 || api.Status == 505 {
+			return "The API does not support this operation at this base URL. Check the base URL, and run '" + bin + " upgrade' in case the CLI does not match the API; retrying will not help."
+		}
+		if unknown {
+			return "The API failed while handling the request. If it persists, report the request_id in detail."
+		}
+		if !retry {
+			return fmt.Sprintf("The API failed with HTTP %d, which running the command again is not expected to fix. Report the request_id in detail.", api.Status)
+		}
+		return tried + strings.ToUpper(wait[:1]) + wait[1:] + ", then run the command once more. If it persists, report the request_id in detail."
+	case "CALL_FAILED":
+		switch api.Status {
+		case 405:
+			return "The API does not accept this method at this path. Check the base URL, and run '" + bin + " upgrade' in case the CLI does not match the API."
+		case 406, 415:
+			return "The API rejected the request's content type or the response type it asked for, so the CLI may not match the API. Run '" + bin + " upgrade'; if it persists, report the request_id in detail."
+		case 408:
+			return tried + "The API timed out waiting for the request. Run the command again; for a large upload, check the connection."
+		case 410:
+			return "The resource was permanently removed; do not look it up again. List the resource to find what replaced it."
+		case 414, 431:
+			return "The request's URL or headers are too large. Pass fewer or shorter query values, or move them into --data."
+		case 451:
+			return "The API refuses this request for legal reasons in this region or account. Contact the API owner; retrying will not help."
+		}
 	}
 	return ""
+}
+
+// retryAtText formats a retry time, rounded up to the second so that
+// waiting until it is never early.
+func retryAtText(at time.Time) string {
+	at = at.UTC()
+	if at.Nanosecond() > 0 {
+		at = at.Truncate(time.Second).Add(time.Second)
+	}
+	return at.Format("2006-01-02T15:04:05Z")
 }
 
 // redirectsRefused marks a failure from a client that follows no redirects,
@@ -689,6 +1091,18 @@ func errorDetail(err error, args []string, extraSecrets ...string) any {
 		if api.Status >= 300 && api.Status < 400 && api.Status != 304 {
 			detail["reason"] = redirectReason(err, api.Status)
 		}
+		if api.Attempts > 0 {
+			detail["attempts"] = api.Attempts
+		}
+		if api.RetryAt != nil {
+			detail["retry_at"] = retryAtText(*api.RetryAt)
+		}
+		if _, unknown := apiOutcome(err, api, args); unknown {
+			detail["outcome"] = "unknown"
+			if api.IdempotencyKey != "" {
+				detail["idempotency_key"] = api.IdempotencyKey
+			}
+		}
 		var body any
 		if json.Unmarshal(api.Body, &body) == nil {
 			detail["body"] = body
@@ -702,6 +1116,21 @@ func errorDetail(err error, args []string, extraSecrets ...string) any {
 	var pagination *sdk.PaginationError
 	if errors.As(err, &pagination) {
 		return map[string]any{"code": pagination.Code, "status": pagination.Status, "request_id": pagination.RequestID}
+	}
+	var transport *sdk.TransportError
+	if errors.As(err, &transport) {
+		reason, _ := transportReason(transport)
+		detail := map[string]any{"reason": reason, "error": err.Error()}
+		if transport.Attempts > 0 {
+			detail["attempts"] = transport.Attempts
+		}
+		if outcomeUnknown(err) && !userIdempotencyKey(args, transport.IdempotencyKey) {
+			detail["outcome"] = "unknown"
+			if transport.IdempotencyKey != "" {
+				detail["idempotency_key"] = transport.IdempotencyKey
+			}
+		}
+		return redactValue(detail, requestSecretValues(args, extraSecrets))
 	}
 	return redact(err.Error(), args, extraSecrets...)
 }
@@ -799,31 +1228,54 @@ const cliFailureDocsURL = "https://typeship.dev/docs"
 
 // writeFailure writes a redacted structured or human-readable diagnostic and
 // returns exit unchanged.
-func writeFailure(args []string, stdout, stderr io.Writer, code, message string, detail any, next []string, exit int) int {
-	return writeFailureEnvelope(args, stdout, stderr, code, message, detail, next, nil, exit)
+func writeFailure(args []string, stdout, stderr io.Writer, category, message string, detail any, next []string, exit int) int {
+	return writeFailureEnvelope(args, stdout, stderr, category, nil, message, detail, next, nil, exit)
 }
 
-// writeFailureEnvelope is writeFailure with the request's retryability.
-func writeFailureEnvelope(args []string, stdout, stderr io.Writer, code, message string, detail any, next []string, retryable *bool, exit int, extraSecrets ...string) int {
+// writeFailureEnvelope is writeFailure for a failed request: cause supplies
+// the API's own error code and the page that documents it, when the API sent
+// them, and retryable the request's retryability.
+func writeFailureEnvelope(args []string, stdout, stderr io.Writer, category string, cause error, message string, detail any, next []string, retryable *bool, exit int, extraSecrets ...string) int {
 	secrets := requestSecretValues(args, extraSecrets)
 	message = redactWith(message, secrets)
+	apiCode := redactWith(failureAPICode(cause), secrets)
+	docsURL := cliFailureDocsURL
+	if own := failureDocsURL(cause); own != "" {
+		docsURL = redactWith(own, secrets)
+	}
 	next = redactValue(append([]string{}, next...), secrets).([]string)
 	detail = redactValue(detail, secrets)
 	if modeFor(args, stdout) == agentMode {
 		status := "error"
-		if code == "NO_AUTH" || code == "PLAN_LIMIT" || code == "RATE_LIMITED" || code == "CONFIRMATION_REQUIRED" || code == "TTY_REQUIRED" || code == "UPGRADE_REQUIRED" {
+		if category == "NO_AUTH" || category == "PLAN_LIMIT" || category == "RATE_LIMITED" || category == "CONFIRMATION_REQUIRED" || category == "TTY_REQUIRED" || category == "UPGRADE_REQUIRED" {
 			status = "action_required"
 		}
-		b, _ := json.Marshal(cliFailure{Status: status, Issues: []cliIssue{{Code: code, Message: message}}, DocsURL: cliFailureDocsURL, NextSteps: next, Retryable: retryable, Detail: detail})
+		b, _ := json.Marshal(cliFailure{Status: status, Issues: []cliIssue{{Category: category, Code: apiCode, Message: message}}, DocsURL: docsURL, NextSteps: next, Retryable: retryable, Detail: detail})
 		fmt.Fprintln(stderr, string(b))
 		return exit
 	}
-	if colorFor(args) {
-		fmt.Fprintf(stderr, "\x1b[31m%s: %s\x1b[0m\n", bin, message)
-	} else {
-		fmt.Fprintf(stderr, "%s: %s\n", bin, message)
+	line := message
+	if category != "" {
+		line += " (" + category + ")"
 	}
-	if detail != nil {
+	if colorFor(args) {
+		fmt.Fprintf(stderr, "\x1b[31m%s: %s\x1b[0m\n", bin, line)
+	} else {
+		fmt.Fprintf(stderr, "%s: %s\n", bin, line)
+	}
+	for _, step := range next {
+		fmt.Fprintln(stderr, "  Next: "+step)
+	}
+	// Structured detail (the API's body) is for --json; a person gets the
+	// request ID to report, and when to try again.
+	if fields, ok := detail.(map[string]any); ok {
+		if at, ok := fields["retry_at"].(string); ok && at != "" {
+			fmt.Fprintln(stderr, "  Retry after: "+at)
+		}
+		if id, ok := fields["request_id"].(string); ok && id != "" {
+			fmt.Fprintln(stderr, "  Request ID: "+id)
+		}
+	} else if detail != nil {
 		fmt.Fprintln(stderr, detail)
 	}
 	return exit
@@ -1382,6 +1834,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if optErr != nil {
 		return writeAuthOptionsFailure(args, stdout, stderr, optErr)
 	}
+	if option, ok := numberLiteralOption(*op, values); ok {
+		authState.Options = append(authState.Options, option)
+	}
 	var capture *dryRunTransport
 	if dryRun {
 		capture = &dryRunTransport{}
@@ -1394,7 +1849,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	client, err := sdk.New(authState.Options...)
 	if err != nil {
-		return writeFailure(args, stdout, stderr, failureCode(err), "unable to initialize the client", errorDetail(err, args), nil, 1)
+		return writeFailure(args, stdout, stderr, failureCategory(err), "unable to initialize the client", errorDetail(err, args), nil, 1)
 	}
 	result, err := invoke(client, ctx, *op, resolvedPositionals, values, data)
 	if dryRun && capture.request == nil {
@@ -1417,12 +1872,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if writeNotModified(err, stdout) {
 			return 0
 		}
-		return writeRequestFailure(args, stdout, stderr, err, pathSecrets...)
+		return writeRequestFailure(args, stdout, stderr, withScopes(err, authState.Scopes), pathSecrets...)
 	}
 	if op.SSE {
 		if streamErr := renderCLIStream(result, values["__fields"].scalar, stdout); streamErr != nil {
 			if isRequestFailure(streamErr) {
-				return writeRequestFailure(args, stdout, stderr, streamErr, pathSecrets...)
+				return writeRequestFailure(args, stdout, stderr, withScopes(streamErr, authState.Scopes), pathSecrets...)
 			}
 			return writeFailure(args, stdout, stderr, "CALL_FAILED", "stream failed", streamErr.Error(), nil, 1)
 		}
@@ -1453,7 +1908,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 				if writeNotModified(iterator.Err(), stdout) {
 					return 0
 				}
-				return writeIterationFailure(args, stdout, stderr, iterator.Err(), partialOutput, pathSecrets...)
+				return writeIterationFailure(args, stdout, stderr, withScopes(iterator.Err(), authState.Scopes), partialOutput, pathSecrets...)
 			}
 			return 0
 		}
@@ -1462,7 +1917,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		if pageErr != nil {
-			return writeIterationFailure(args, stdout, stderr, pageErr, false, pathSecrets...)
+			return writeIterationFailure(args, stdout, stderr, withScopes(pageErr, authState.Scopes), false, pathSecrets...)
 		}
 		if next := iterator.NextPageParams(); next != nil {
 			if command := nextCommandFor(*op, positionals, next, values["__fields"].scalar); command != "" {
@@ -1578,6 +2033,196 @@ func bundleSummary(rendered any) string {
 		line += "\nKeep this result: " + obj.Claim.URL
 	}
 	return line
+}
+
+// setCLIUserAgent names this CLI and its version in a request's User-Agent,
+// in place of the client package's own.
+func setCLIUserAgent(req *http.Request) {
+	req.Header.Set("User-Agent", bin+"/"+version)
+}
+
+// numberLiteral is one number a flag supplied: its wire name, the form the
+// SDK renders it in, and the text the user typed.
+type numberLiteral struct {
+	name, query, json, typed string
+}
+
+// numberLiteralOption sends each number flag exactly as it was typed. It
+// replaces authOptions' request hook, so it names the CLI too. The SDK
+// holds a number as a float64 and renders its shortest form, so Slack's
+// --ts 1712345678.100000 would go out as 1712345678.1, a different message.
+// The returned option puts the typed text back where the SDK wrote the
+// rendered one: a query pair, a form body pair, a multipart text part, or a
+// top-level JSON body field or its array items. It reports false when every rendering already
+// matches.
+func numberLiteralOption(op opDef, values map[string]opFlagValue) (sdk.Option, bool) {
+	var literals []numberLiteral
+	for _, p := range op.Params {
+		v, ok := values[p.Flag]
+		if !ok || (p.Kind != "query" && p.Kind != "body") || (p.Type != "number" && !(p.Type == "array" && p.ItemType == "number")) {
+			continue
+		}
+		typed := v.list
+		if !v.isList {
+			typed = []string{v.scalar}
+		}
+		for _, raw := range typed {
+			f, err := strconv.ParseFloat(raw, 64)
+			if err != nil || strings.TrimSpace(raw) != raw || !json.Valid([]byte(raw)) {
+				continue
+			}
+			rendered, _ := json.Marshal(f)
+			if query := strconv.FormatFloat(f, 'f', -1, 64); query != raw || string(rendered) != raw {
+				literals = append(literals, numberLiteral{name: p.Name, query: query, json: string(rendered), typed: raw})
+			}
+		}
+	}
+	if len(literals) == 0 {
+		return nil, false
+	}
+	return sdk.WithOnRequest(func(req *http.Request) {
+		setCLIUserAgent(req)
+		req.URL.RawQuery = typedFormPairs(req.URL.RawQuery, literals)
+		if req.Body == nil || req.GetBody == nil {
+			return
+		}
+		body, err := req.GetBody()
+		if err != nil {
+			return
+		}
+		encoded, err := io.ReadAll(body)
+		body.Close()
+		if err != nil {
+			return
+		}
+		contentType := req.Header.Get("Content-Type")
+		rewritten := encoded
+		if strings.HasPrefix(contentType, "application/x-www-form-urlencoded") {
+			rewritten = []byte(typedFormPairs(string(encoded), literals))
+		} else if strings.HasPrefix(contentType, "multipart/form-data") {
+			rewritten = typedMultipartFields(encoded, contentType, literals)
+		} else if strings.Contains(contentType, "json") {
+			rewritten = typedJSONFields(encoded, literals)
+		}
+		if bytes.Equal(rewritten, encoded) {
+			return
+		}
+		req.Body = io.NopCloser(bytes.NewReader(rewritten))
+		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(rewritten)), nil }
+		req.ContentLength = int64(len(rewritten))
+	}), true
+}
+
+// typedFormPairs replaces each name=rendered pair of a query string or form
+// body with the typed number, once per supplied value, in place.
+func typedFormPairs(encoded string, literals []numberLiteral) string {
+	if encoded == "" {
+		return encoded
+	}
+	pairs := strings.Split(encoded, "&")
+	used := make([]bool, len(literals))
+	for i, pair := range pairs {
+		for j, literal := range literals {
+			if !used[j] && pair == url.QueryEscape(literal.name)+"="+url.QueryEscape(literal.query) {
+				pairs[i] = url.QueryEscape(literal.name) + "=" + url.QueryEscape(literal.typed)
+				used[j] = true
+				break
+			}
+		}
+	}
+	return strings.Join(pairs, "&")
+}
+
+// typedMultipartFields replaces a multipart text part holding a rendered
+// number with the typed one, once per supplied value, and rewrites every
+// other part unchanged under the same boundary.
+func typedMultipartFields(encoded []byte, contentType string, literals []numberLiteral) []byte {
+	_, params, err := mime.ParseMediaType(contentType)
+	if err != nil || params["boundary"] == "" {
+		return encoded
+	}
+	reader := multipart.NewReader(bytes.NewReader(encoded), params["boundary"])
+	var out bytes.Buffer
+	writer := multipart.NewWriter(&out)
+	if writer.SetBoundary(params["boundary"]) != nil {
+		return encoded
+	}
+	used := make([]bool, len(literals))
+	changed := false
+	for {
+		part, err := reader.NextRawPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return encoded
+		}
+		content, err := io.ReadAll(part)
+		if err != nil {
+			return encoded
+		}
+		if part.FileName() == "" {
+			for j, literal := range literals {
+				if !used[j] && part.FormName() == literal.name && string(content) == literal.json {
+					content, used[j], changed = []byte(literal.typed), true, true
+					break
+				}
+			}
+		}
+		w, err := writer.CreatePart(part.Header)
+		if err != nil {
+			return encoded
+		}
+		if _, err := w.Write(content); err != nil {
+			return encoded
+		}
+	}
+	if !changed || writer.Close() != nil {
+		return encoded
+	}
+	return out.Bytes()
+}
+
+// typedJSONFields replaces a top-level JSON body field, or an item of its
+// array, holding a rendered number with the typed one.
+func typedJSONFields(encoded []byte, literals []numberLiteral) []byte {
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	var fields map[string]any
+	if decoder.Decode(&fields) != nil || fields == nil {
+		return encoded
+	}
+	changed := false
+	swap := func(value any, literal numberLiteral) (any, bool) {
+		if number, ok := value.(json.Number); ok && string(number) == literal.json {
+			return json.Number(literal.typed), true
+		}
+		return value, false
+	}
+	for _, literal := range literals {
+		value, ok := fields[literal.name]
+		if !ok {
+			continue
+		}
+		if items, isList := value.([]any); isList {
+			for i := range items {
+				if swapped, ok := swap(items[i], literal); ok {
+					items[i], changed = swapped, true
+					break
+				}
+			}
+		} else if swapped, ok := swap(value, literal); ok {
+			fields[literal.name], changed = swapped, true
+		}
+	}
+	if !changed {
+		return encoded
+	}
+	rewritten, err := json.Marshal(fields)
+	if err != nil {
+		return encoded
+	}
+	return rewritten
 }
 
 // helpExample returns the example command from a command's help text, so a

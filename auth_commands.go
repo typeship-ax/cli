@@ -38,7 +38,9 @@ func runAuthCommand(ctx context.Context, args, surfaceArgs []string, stdout, std
 		}
 		return 0
 	}
-	if err := validateAuthFlags(args); err != nil {
+	// login's identity expectations are read like credentials, but only by
+	// login: an API command's --account is the API's own field.
+	if err := validateAuthFlags(args, "subject", "account", "organization"); err != nil {
 		return writeFailure(args, stdout, stderr, "INVALID_USAGE", err.Error(), nil, nil, 2)
 	}
 	switch args[0] {
@@ -404,50 +406,48 @@ func runLogoutCommand(args []string, stdout, stderr io.Writer) int {
 
 // whoamiCall invokes the configured identity operation with the
 // resolved credentials. It returns the API's identity payload on
-// success, or the classified issue code and a one-line message.
-func whoamiCall(ctx context.Context, args, surfaceArgs []string) (any, string, string) {
+// success, or the classified issue category, a one-line message, and the
+// OAuth scopes the request sent.
+func whoamiCall(ctx context.Context, args, surfaceArgs []string) (any, string, string, []string) {
 	op := findOp(whoamiResource, whoamiCommand)
 	if op == nil {
-		return nil, "CALL_FAILED", "the configured identity operation is not available in this package"
+		return nil, "CALL_FAILED", "the configured identity operation is not available in this package", nil
 	}
 	code, message, _ := identitySurfaceError(op, surfaceArgs)
 	if code != "" {
-		return nil, code, message
+		return nil, code, message, nil
 	}
 	authState, optErr := authOptions(ctx, args, op, surfaceArgs)
 	if optErr != nil {
 		var missing *missingCredentialsError
 		if errors.As(optErr, &missing) {
-			return nil, "NO_AUTH", "This operation needs one complete credential alternative; no request was sent."
+			return nil, "NO_AUTH", "This operation needs one complete credential alternative; no request was sent.", nil
 		}
-		return nil, "AUTH_INVALID", optErr.Error()
+		return nil, "AUTH_INVALID", optErr.Error(), nil
 	}
 	positionals, pathSecrets, pathErr := resolvePathArguments(*op, nil, authState.PathCredentials)
 	if pathErr != nil {
-		return nil, "MISSING_ARGUMENT", pathErr.Error()
+		return nil, "MISSING_ARGUMENT", pathErr.Error(), nil
 	}
 	opts := append(authState.Options, identityTransportOptions()...)
 	client, err := sdk.New(opts...)
 	if err != nil {
-		return nil, failureCode(err), "unable to initialize the client"
+		return nil, failureCategory(err), "unable to initialize the client", nil
 	}
 	result, err := invoke(client, ctx, *op, positionals, map[string]opFlagValue{}, nil)
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, "CALL_FAILED", "cancelled"
+			return nil, "CALL_FAILED", "cancelled", nil
 		}
-		code := failureCode(err)
-		if code == "AUTH_INVALID" && !credentialPresent(args) {
-			code = "NO_AUTH"
-		}
+		code := requestFailureCategory(withScopes(err, authState.Scopes), args)
 		if code == "REDIRECT_FAILED" {
 			// The identity client follows no redirects; the credential was
 			// not judged.
-			return nil, code, "the identity endpoint answered with a redirect, which the identity read does not follow"
+			return nil, code, "the identity endpoint answered with a redirect, which the identity read does not follow", authState.Scopes
 		}
-		return nil, code, redact("the API rejected the credential for its identity read", args, pathSecrets...)
+		return nil, code, redact("the API rejected the credential for its identity read", args, pathSecrets...), authState.Scopes
 	}
-	return result, "", ""
+	return result, "", "", nil
 }
 
 // runWhoamiCommand prints the caller's identity. With an identity
@@ -464,7 +464,7 @@ func runWhoamiCommand(ctx context.Context, args, surfaceArgs []string, stdout, s
 		problem := storedCredentialProblem(ctx, args)
 		if problem != nil {
 			report["authenticated"] = false
-			report["issues"] = []map[string]string{{"code": "AUTH_INVALID", "message": problem.Error()}}
+			report["issues"] = []map[string]string{{"category": "AUTH_INVALID", "message": problem.Error()}}
 			report["next_steps"] = storedCredentialNextSteps()
 		}
 		b, _ := json.MarshalIndent(redactReport(report, args), "", "  ")
@@ -508,7 +508,7 @@ func runWhoamiCommand(ctx context.Context, args, surfaceArgs []string, stdout, s
 	opts := append(authState.Options, identityTransportOptions()...)
 	client, err := sdk.New(opts...)
 	if err != nil {
-		return writeFailure(args, stdout, stderr, failureCode(err), "unable to initialize the client", errorDetail(err, args), nil, 1)
+		return writeFailure(args, stdout, stderr, failureCategory(err), "unable to initialize the client", errorDetail(err, args), nil, 1)
 	}
 	result, err := invoke(client, ctx, *op, positionals, values, data)
 	if err != nil {
@@ -517,7 +517,7 @@ func runWhoamiCommand(ctx context.Context, args, surfaceArgs []string, stdout, s
 		}
 		// The identity client follows no redirects.
 		err = redirectsRefused{err}
-		return writeRequestFailure(args, stdout, stderr, err, pathSecrets...)
+		return writeRequestFailure(args, stdout, stderr, withScopes(err, authState.Scopes), pathSecrets...)
 	}
 	out, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
@@ -555,7 +555,7 @@ func runAuthCheckCommand(ctx context.Context, args, surfaceArgs []string, stdout
 		authenticated = false
 		report["status"] = "action_required"
 		report["authenticated"] = false
-		report["issues"] = []map[string]string{{"code": "AUTH_INVALID", "message": resolveErr.Error()}}
+		report["issues"] = []map[string]string{{"category": "AUTH_INVALID", "message": resolveErr.Error()}}
 		report["next_steps"] = []string{"select a configured environment or API base URL, then run '" + bin + " auth check'"}
 	}
 	if _, err := os.Stat(authPath()); err == nil {
@@ -572,28 +572,32 @@ func runAuthCheckCommand(ctx context.Context, args, surfaceArgs []string, stdout
 		authenticated = false
 		report["status"] = "action_required"
 		report["authenticated"] = false
-		report["issues"] = []map[string]string{{"code": "AUTH_INVALID", "message": problem.Error()}}
+		report["issues"] = []map[string]string{{"category": "AUTH_INVALID", "message": problem.Error()}}
 		report["next_steps"] = storedCredentialNextSteps()
 	}
 	if authenticated && hasFlag(args, "--live") && !whoamiEnabled {
 		report["live"] = map[string]any{"ok": nil, "message": "this API declares no identity operation, so the credential was checked locally only"}
 	}
 	if authenticated && hasFlag(args, "--live") && whoamiEnabled {
-		identity, code, message := whoamiCall(ctx, args, surfaceArgs)
+		identity, code, message, scopes := whoamiCall(ctx, args, surfaceArgs)
 		if code == "" {
 			if err := validateLiveIdentity(ctx, identity, args); err != nil {
 				report["status"] = "action_required"
-				report["live"] = map[string]any{"ok": false, "code": "AUTH_INVALID", "message": err.Error()}
+				report["live"] = map[string]any{"ok": false, "category": "AUTH_INVALID", "message": err.Error()}
 				report["next_steps"] = []string{"run '" + bin + " login' with the intended account and organization, then retry '" + bin + " auth check --live'"}
 			} else {
 				report["identity"] = identity
 			}
 		} else {
 			report["status"] = "action_required"
-			report["live"] = map[string]any{"ok": false, "code": code, "message": message}
+			report["live"] = map[string]any{"ok": false, "category": code, "message": message}
 			report["next_steps"] = []string{"run '" + bin + " login' to refresh credentials, then retry '" + bin + " auth check --live'"}
 			if code == "REDIRECT_FAILED" {
 				report["next_steps"] = []string{"Check the base URL; the identity endpoint should answer without redirecting. Then retry '" + bin + " auth check --live'."}
+			}
+			if code == "INSUFFICIENT_SCOPE" {
+				// Logging in again requests the same scopes; name the missing ones.
+				report["next_steps"] = []string{failureNextStep(code, &sdk.APIError{}, false, false, scopes) + " Then retry '" + bin + " auth check --live'."}
 			}
 		}
 	}

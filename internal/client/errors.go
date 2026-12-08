@@ -20,6 +20,16 @@ func (e *PaymentRequiredError) Unwrap() error {
 	return &e.APIError
 }
 
+// PayloadTooLargeError is returned for HTTP 413 responses.
+type PayloadTooLargeError struct {
+	APIError
+}
+
+// Unwrap returns the underlying *APIError, so errors.As can match either type.
+func (e *PayloadTooLargeError) Unwrap() error {
+	return &e.APIError
+}
+
 // RateLimitedError is an alias of RateLimitError.
 //
 // Deprecated: use RateLimitError, returned for every HTTP 429 response.
@@ -45,16 +55,6 @@ func (e *PreconditionFailedError) Unwrap() error {
 // Deprecated: use ServerError, returned for every 5xx response.
 type BadGatewayError = ServerError
 
-// PayloadTooLargeError is returned for HTTP 413 responses.
-type PayloadTooLargeError struct {
-	APIError
-}
-
-// Unwrap returns the underlying *APIError, so errors.As can match either type.
-func (e *PayloadTooLargeError) Unwrap() error {
-	return &e.APIError
-}
-
 // APIResponseError is returned for "default" responses.
 type APIResponseError struct {
 	APIError
@@ -70,7 +70,7 @@ func (e *APIResponseError) Unwrap() error {
 // the family type whether documented or not, and ranges and default
 // cover the rest.
 func apiError(status int, body []byte, requestID string, header http.Header, errs map[string]func(int, []byte, string) error) error {
-	base := APIError{Code: codeFromBody(body, status), Status: status, Body: body, RequestID: requestID, Message: messageFromBody(body)}
+	base := newAPIError(status, body, requestID)
 	limit := rateLimitInfo(status, header, time.Now())
 	if limit != nil {
 		base.RateLimit = limit
@@ -96,17 +96,17 @@ func apiError(status int, body []byte, requestID string, header http.Header, err
 }
 
 func newPaymentRequiredError(status int, body []byte, requestID string) error {
-	return &PaymentRequiredError{APIError: APIError{Code: codeFromBody(body, status), Status: status, Body: body, RequestID: requestID, Message: messageFromBody(body)}}
-}
-
-func newPreconditionFailedError(status int, body []byte, requestID string) error {
-	return &PreconditionFailedError{APIError: APIError{Code: codeFromBody(body, status), Status: status, Body: body, RequestID: requestID, Message: messageFromBody(body)}}
+	return &PaymentRequiredError{APIError: newAPIError(status, body, requestID)}
 }
 
 func newPayloadTooLargeError(status int, body []byte, requestID string) error {
-	return &PayloadTooLargeError{APIError: APIError{Code: codeFromBody(body, status), Status: status, Body: body, RequestID: requestID, Message: messageFromBody(body)}}
+	return &PayloadTooLargeError{APIError: newAPIError(status, body, requestID)}
+}
+
+func newPreconditionFailedError(status int, body []byte, requestID string) error {
+	return &PreconditionFailedError{APIError: newAPIError(status, body, requestID)}
 }
 
 func newAPIResponseError(status int, body []byte, requestID string) error {
-	return &APIResponseError{APIError: APIError{Code: codeFromBody(body, status), Status: status, Body: body, RequestID: requestID, Message: messageFromBody(body)}}
+	return &APIResponseError{APIError: newAPIError(status, body, requestID)}
 }

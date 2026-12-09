@@ -134,6 +134,8 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 		return run_Projects_Delete(c, ctx, positionals, values, data)
 	case "Projects.Generate":
 		return run_Projects_Generate(c, ctx, positionals, values, data)
+	case "Specs.List":
+		return run_Specs_List(c, ctx, positionals, values, data)
 	case "Specs.Get":
 		return run_Specs_Get(c, ctx, positionals, values, data)
 	case "Specs.Update":
@@ -387,6 +389,10 @@ func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []strin
 		fv := v.scalar
 		params.IfMatch = &fv
 	}
+	if v, ok := values["idempotency-key"]; ok {
+		fv := v.scalar
+		params.IdempotencyKey = &fv
+	}
 	out, err := c.Projects.Update(ctx, positionals[0], body, params)
 	if err != nil {
 		return nil, err
@@ -469,6 +475,31 @@ func run_Projects_Generate(c *sdk.Client, ctx context.Context, positionals []str
 	}
 	envelope["data"] = completed
 	return envelope, nil
+}
+
+// run_Specs_List calls c.Specs.List with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_Specs_List(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.SpecsListParams{}
+	if v, ok := values["limit"]; ok {
+		n, err := strconv.ParseInt(v.scalar, 10, 64)
+		if err != nil {
+			return nil, usageErrorf("--limit: expected an integer, got %q", v.scalar)
+		}
+		fv := n
+		params.Limit = &fv
+	}
+	if v, ok := values["cursor"]; ok {
+		fv := v.scalar
+		params.Cursor = &fv
+	}
+	if v, ok := values["project-id"]; ok {
+		fv := sdk.ProjectID(v.scalar)
+		params.ProjectID = &fv
+	}
+	it := c.Specs.List(ctx, params)
+	return &cliIterAdapter[sdk.Spec]{it: it}, nil
 }
 
 // run_Specs_Get calls c.Specs.Get with request data built from
@@ -600,6 +631,10 @@ func run_SpecRevisions_List(c *sdk.Client, ctx context.Context, positionals []st
 	if v, ok := values["cursor"]; ok {
 		fv := v.scalar
 		params.Cursor = &fv
+	}
+	if v, ok := values["project-id"]; ok {
+		fv := sdk.ProjectID(v.scalar)
+		params.ProjectID = &fv
 	}
 	if v, ok := values["spec-id"]; ok {
 		fv := sdk.SpecID(v.scalar)
@@ -777,6 +812,20 @@ func run_Targets_List(c *sdk.Client, ctx context.Context, positionals []string, 
 		fv := v.scalar
 		params.Cursor = &fv
 	}
+	if v, ok := values["status"]; ok {
+		if !containsStr([]string{"active", "disabled"}, v.scalar) {
+			return nil, usageErrorf("--status: expected one of active, disabled, got %q", v.scalar)
+		}
+		fv := sdk.Status(v.scalar)
+		params.Status = &fv
+	}
+	if v, ok := values["type"]; ok {
+		if !containsStr([]string{"cli", "mcp", "typescript_sdk", "python_sdk", "go_sdk"}, v.scalar) {
+			return nil, usageErrorf("--type: expected one of cli, mcp, typescript_sdk, python_sdk, go_sdk, got %q", v.scalar)
+		}
+		fv := sdk.TargetType(v.scalar)
+		params.Type = &fv
+	}
 	if v, ok := values["project-id"]; ok {
 		fv := sdk.ProjectID(v.scalar)
 		params.ProjectID = &fv
@@ -866,6 +915,10 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 	if v, ok := values["if-match"]; ok {
 		fv := v.scalar
 		params.IfMatch = &fv
+	}
+	if v, ok := values["idempotency-key"]; ok {
+		fv := v.scalar
+		params.IdempotencyKey = &fv
 	}
 	out, err := c.Targets.Update(ctx, positionals[0], body, params)
 	if err != nil {
@@ -960,6 +1013,24 @@ func run_Deliveries_List(c *sdk.Client, ctx context.Context, positionals []strin
 		fv := v.scalar
 		params.Cursor = &fv
 	}
+	if v, ok := values["project-id"]; ok {
+		fv := sdk.ProjectID(v.scalar)
+		params.ProjectID = &fv
+	}
+	if v, ok := values["status"]; ok {
+		if !containsStr([]string{"active", "action_required", "disabled"}, v.scalar) {
+			return nil, usageErrorf("--status: expected one of active, action_required, disabled, got %q", v.scalar)
+		}
+		fv := sdk.RepositoryDeliveryStatus(v.scalar)
+		params.Status = &fv
+	}
+	if v, ok := values["type"]; ok {
+		if !containsStr([]string{"repository", "hosted_mcp"}, v.scalar) {
+			return nil, usageErrorf("--type: expected one of repository, hosted_mcp, got %q", v.scalar)
+		}
+		fv := sdk.Type(v.scalar)
+		params.Type = &fv
+	}
 	if v, ok := values["target-id"]; ok {
 		fv := sdk.TargetID(v.scalar)
 		params.TargetID = &fv
@@ -1000,6 +1071,10 @@ func run_Deliveries_Update(c *sdk.Client, ctx context.Context, positionals []str
 	if v, ok := values["if-match"]; ok {
 		fv := v.scalar
 		params.IfMatch = &fv
+	}
+	if v, ok := values["idempotency-key"]; ok {
+		fv := v.scalar
+		params.IdempotencyKey = &fv
 	}
 	out, err := c.Deliveries.Update(ctx, positionals[0], body, params)
 	if err != nil {
@@ -1067,6 +1142,13 @@ func run_Generations_List(c *sdk.Client, ctx context.Context, positionals []stri
 		fv := sdk.GenerationStatus(v.scalar)
 		params.Status = &fv
 	}
+	if v, ok := values["type"]; ok {
+		if !containsStr([]string{"cli", "mcp", "typescript_sdk", "python_sdk", "go_sdk"}, v.scalar) {
+			return nil, usageErrorf("--type: expected one of cli, mcp, typescript_sdk, python_sdk, go_sdk, got %q", v.scalar)
+		}
+		fv := sdk.TargetType(v.scalar)
+		params.Type = &fv
+	}
 	it := c.Generations.List(ctx, params)
 	return &cliIterAdapter[sdk.Generation]{it: it}, nil
 }
@@ -1108,6 +1190,10 @@ func run_Drafts_List(c *sdk.Client, ctx context.Context, positionals []string, v
 	if v, ok := values["cursor"]; ok {
 		fv := v.scalar
 		params.Cursor = &fv
+	}
+	if v, ok := values["project-id"]; ok {
+		fv := sdk.ProjectID(v.scalar)
+		params.ProjectID = &fv
 	}
 	if v, ok := values["target-id"]; ok {
 		fv := sdk.TargetID(v.scalar)
@@ -1173,6 +1259,10 @@ func run_Drafts_Update(c *sdk.Client, ctx context.Context, positionals []string,
 	if v, ok := values["if-match"]; ok {
 		fv := v.scalar
 		params.IfMatch = &fv
+	}
+	if v, ok := values["idempotency-key"]; ok {
+		fv := v.scalar
+		params.IdempotencyKey = &fv
 	}
 	out, err := c.Drafts.Update(ctx, positionals[0], body, params)
 	if err != nil {
@@ -1300,6 +1390,17 @@ func run_Releases_List(c *sdk.Client, ctx context.Context, positionals []string,
 	if v, ok := values["cursor"]; ok {
 		fv := v.scalar
 		params.Cursor = &fv
+	}
+	if v, ok := values["project-id"]; ok {
+		fv := sdk.ProjectID(v.scalar)
+		params.ProjectID = &fv
+	}
+	if v, ok := values["release-channel"]; ok {
+		if !containsStr([]string{"stable", "prerelease"}, v.scalar) {
+			return nil, usageErrorf("--release-channel: expected one of stable, prerelease, got %q", v.scalar)
+		}
+		fv := sdk.ReleaseChannel(v.scalar)
+		params.ReleaseChannel = &fv
 	}
 	if v, ok := values["target-id"]; ok {
 		fv := sdk.TargetID(v.scalar)

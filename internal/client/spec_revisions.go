@@ -23,6 +23,8 @@ type SpecRevisionsListParams struct {
 	Limit *int64 `json:"-"`
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
+	// ProjectID Only revisions in this Project.
+	ProjectID *ProjectID `json:"-"`
 	// SpecID Only revisions of this Spec.
 	SpecID *SpecID `json:"-"`
 }
@@ -56,6 +58,9 @@ func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsLi
 		}
 		if params.Cursor != nil {
 			query["cursor"] = *params.Cursor
+		}
+		if params.ProjectID != nil {
+			query["project_id"] = *params.ProjectID
 		}
 		if params.SpecID != nil {
 			query["spec_id"] = *params.SpecID

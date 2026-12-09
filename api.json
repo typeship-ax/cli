@@ -34,6 +34,10 @@
       ],
       [
         "specs",
+        "list"
+      ],
+      [
+        "specs",
         "get"
       ],
       [
@@ -215,6 +219,12 @@
         "field": "Projects",
         "command": "generate",
         "method": "Generate"
+      },
+      {
+        "resource": "specs",
+        "field": "Specs",
+        "command": "list",
+        "method": "List"
       },
       {
         "resource": "specs",
@@ -468,6 +478,12 @@
         "command": [
           "projects",
           "generate"
+        ]
+      },
+      {
+        "command": [
+          "specs",
+          "list"
         ]
       },
       {
@@ -754,6 +770,17 @@
         "tool": "projects_generate",
         "httpMethod": "POST",
         "path": "/projects/{project_id}/generate"
+      },
+      {
+        "resource": "specs",
+        "method": "list",
+        "command": [
+          "specs",
+          "list"
+        ],
+        "tool": "specs_list",
+        "httpMethod": "GET",
+        "path": "/specs"
       },
       {
         "resource": "specs",
@@ -2783,14 +2810,22 @@
           "in": "header",
           "type": "string",
           "required": false
+        },
+        {
+          "name": "Idempotency-Key",
+          "flag": "--idempotency-key",
+          "in": "header",
+          "type": "string",
+          "required": false
         }
       ],
-      "example_command": "typeship projects update prj_4f8k2m7x9q1v6b3n --auto-generate false",
+      "example_command": "typeship projects update prj_4f8k2m7x9q1v6b3n --auto-generate false --force",
       "method": "PATCH",
       "path": "/projects/{project_id}",
       "summary": "Update a Project",
       "description": "Omitted fields keep their current values. A supplied config replaces the entire stored object; null or an empty object clears it.\nWith auto_generate enabled, changing shared config queues a Generation for each Target whose effective config changes. A queued or running Target reuses that Generation.\nOmitting If-Match applies the update to the current resource; with If-Match, a stale ETag returns 412 precondition_failed without saving.\n\nA `409 target_busy` means a Target is publishing. Retrieve the Project, wait for publishing to finish, reconcile your update, and retry.\nA `502 follow_up_failed` means the Project was saved, but an obsolete Draft pull request could not be retired. Retrieve the Project and retry the same update to finish retiring reviews if that update is still desired.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
-      "safety": "write",
+      "safety": "destructive",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -2814,6 +2849,13 @@
             "maxLength": 1024,
             "type": "string",
             "description": "ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes."
+          },
+          "Idempotency-Key": {
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$",
+            "type": "string",
+            "description": "Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write."
           },
           "name": {
             "minLength": 1,
@@ -3446,6 +3488,7 @@
       "summary": "Delete a Project",
       "description": "A `502 repository_unavailable` means the Project was not deleted because its Draft pull requests could not be retired. Retry deletion to finish retiring the remaining reviews. Repeating a completed deletion returns `404`.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "destructive",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -3539,12 +3582,13 @@
           "required": false
         }
       ],
-      "example_command": "typeship projects generate prj_4f8k2m7x9q1v6b3n --target-id tgt_5m8q2v7k1p9d4h6c",
+      "example_command": "typeship projects generate prj_4f8k2m7x9q1v6b3n --target-id tgt_5m8q2v7k1p9d4h6c --force",
       "method": "POST",
       "path": "/projects/{project_id}/generate",
       "summary": "Generate a Project's Targets",
       "description": "Queues one Generation per active Target and returns their IDs. Retrieve each Generation until its status moves from `queued` to `running` and then `completed` or `failed`. `completed` means generated files are saved; check Delivery and Draft status separately for repository delivery and pull requests. A Target already queued or running is returned without starting another Generation. A `409 targets_inactive` means the Project has no active Target to generate. A matching Idempotency-Key replay returns the same Generations with their current statuses.\n\nIf the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.",
       "safety": "write",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -3747,6 +3791,335 @@
         "project_id": "prj_4f8k2m7x9q1v6b3n",
         "target_id": "tgt_5m8q2v7k1p9d4h6c"
       }
+    },
+    {
+      "operation": "specs.list",
+      "signature": "typeship specs list [flags]",
+      "command": [
+        "typeship",
+        "specs",
+        "list"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "flag": "--limit",
+          "in": "query",
+          "type": "number",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "flag": "--cursor",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "project_id",
+          "flag": "--project-id",
+          "in": "query",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "example_command": "typeship specs list",
+      "method": "GET",
+      "path": "/specs",
+      "summary": "List Specs",
+      "description": "Lists the organization's Specs, newest first. Each Project has one Spec.",
+      "safety": "read",
+      "auth": "required",
+      "security": [
+        {
+          "apiKey": []
+        }
+      ],
+      "paginated": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100,
+            "type": "integer",
+            "description": "Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid. Default: 20."
+          },
+          "cursor": {
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string",
+            "description": "Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests."
+          },
+          "project_id": {
+            "description": "Unique identifier for a project. Accepts an ID or an exact name (resolved via projects_list). IDs come from projects_list.",
+            "examples": [
+              "example-name",
+              "prj_4f8k2m7x9q1v6b3n"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "properties": {
+                "id": {
+                  "description": "Unique identifier for a project's logical API Spec.",
+                  "examples": [
+                    "spec_2p8m4q7k1v9d6h3c"
+                  ],
+                  "pattern": "^spec_[a-z0-9]{16}$",
+                  "type": "string"
+                },
+                "object": {
+                  "const": "spec",
+                  "type": "string"
+                },
+                "project_id": {
+                  "description": "Unique identifier for a project.",
+                  "examples": [
+                    "prj_4f8k2m7x9q1v6b3n"
+                  ],
+                  "pattern": "^prj_[a-z0-9]{16}$",
+                  "type": "string"
+                },
+                "source": {
+                  "description": "The single source of truth for where a Project's Spec lives.",
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "type": {
+                          "const": "url",
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "object"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "type": {
+                          "const": "repository",
+                          "type": "string"
+                        },
+                        "repository": {
+                          "type": "object"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                },
+                "format": {
+                  "enum": [
+                    "openapi",
+                    "graphql",
+                    null
+                  ],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "patches": {
+                  "items": {
+                    "description": "A fix applied to the resolved Spec before generation. Paths are JSON\nPointers into the document. A patch whose target no longer exists is\nskipped and reported as a warning on the generation, never silently.",
+                    "examples": [
+                      {
+                        "op": "remove",
+                        "path": "/components/schemas/Legacy"
+                      }
+                    ],
+                    "properties": {
+                      "op": {
+                        "enum": [
+                          "set",
+                          "append",
+                          "remove",
+                          "rename"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "description": "JSON-Pointer-style path. Pattern segments enable bulk fixes:\n* (any child), ** (any depth), [key=value] (filter), e.g.\n/paths/**/parameters/[name=account_id]/schema/type. Renaming a\nschema under /components/schemas also rewrites its $refs.",
+                        "type": "string"
+                      },
+                      "value": {
+                        "description": "set only; the replacement value."
+                      },
+                      "to": {
+                        "description": "rename only; the new key name.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "reason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "graphql": {
+                  "anyOf": [
+                    {
+                      "description": "What a GraphQL schema cannot say about itself. Ignored for OpenAPI specs.",
+                      "properties": {
+                        "endpoint": {
+                          "format": "uri",
+                          "description": "The URL every request is POSTed to; the generated client's default baseUrl. Defaults to the URL the schema was fetched from. Without either, baseUrl is a required client option.",
+                          "type": "string"
+                        },
+                        "environments": {
+                          "description": "Named endpoints (sandbox, production). Each becomes a client environment; the first is the default unless endpoint is set.",
+                          "maxItems": 10,
+                          "type": "array"
+                        },
+                        "auth": {
+                          "enum": [
+                            "bearer",
+                            "basic",
+                            "basic_api_key",
+                            "api_key",
+                            "api_key_or_bearer",
+                            "none"
+                          ],
+                          "description": "How requests authenticate. bearer sends Authorization: Bearer; basic is for key-pair APIs (public key as username, private key as password); basic_api_key sends one API key as the Basic-auth username with an empty password; api_key sends a header named by api_key_header; api_key_or_bearer sends a key in api_key_header (Authorization for a raw key) and also accepts an OAuth access token as Authorization: Bearer; none generates no auth option.",
+                          "default": "bearer",
+                          "type": "string"
+                        },
+                        "api_key_header": {
+                          "description": "Header carrying the key when auth is api_key or api_key_or_bearer. Required for those modes; Typeship does not invent a vendor-specific header name.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "The API's name; drives the package and client names (\"Acme\" gives acme and AcmeClient). Defaults to a name derived from the endpoint's host.",
+                          "maxLength": 80,
+                          "type": "string"
+                        },
+                        "scalars": {
+                          "description": "JSON representation of each custom scalar, keyed by GraphQL scalar name. Unmapped scalars generate as the language's untyped JSON value and produce a warning. Unmatched keys warn.",
+                          "type": "object"
+                        },
+                        "error_types": {
+                          "description": "Object types that report a failure when an operation's union or interface result resolves to them (errors returned as data). Replaces the default, which is every member whose name ends in Error when the result can also be something else. An empty array treats no result as a failure. Names that are not object types in the schema produce a generation warning.",
+                          "maxItems": 100,
+                          "uniqueItems": true,
+                          "type": "array"
+                        },
+                        "page_size": {
+                          "description": "Page size a paginated connection call sends as first when the caller passes neither first nor last. Relay servers such as GitHub reject a connection query without one. Ignored for a connection whose first argument has a schema default.",
+                          "default": 100,
+                          "minimum": 1,
+                          "maximum": 1000,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "diagnostic_policy": {
+                  "description": "Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed rule or location exceptions.",
+                  "properties": {
+                    "fail_on": {
+                      "enum": [
+                        "never",
+                        "error",
+                        "warning"
+                      ],
+                      "description": "Severity threshold that fails the API change review check.",
+                      "default": "error",
+                      "type": "string"
+                    },
+                    "only_new": {
+                      "description": "Enforce only occurrences introduced by the proposed source change.",
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "suppressions": {
+                      "default": [],
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "revision_latest_id": {
+                  "anyOf": [
+                    {
+                      "description": "Unique identifier for an immutable resolved Spec Revision.",
+                      "examples": [
+                        "srev_6m1q8v4k2p9d7h3c"
+                      ],
+                      "pattern": "^srev_[a-z0-9]{16}$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "created_at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "updated_at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "request_id": {
+                  "description": "Server-generated identifier used to correlate this response with Typeship logs.",
+                  "examples": [
+                    "req_3k8m1v6q9p2d7h4c"
+                  ],
+                  "pattern": "^req_[a-z0-9]{16}$",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether another page exists"
+          },
+          "nextPage": {
+            "type": "object",
+            "description": "Arguments that fetch the next page; pass them to this tool",
+            "additionalProperties": true
+          },
+          "nextCommand": {
+            "type": "string",
+            "description": "Command to fetch the next page when CLI flags can express the continuation"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Request ID for the first page, when available"
+          }
+        }
+      },
+      "example_arguments": {}
     },
     {
       "operation": "specs.get",
@@ -4502,6 +4875,7 @@
         ]
       },
       "output_schema": {
+        "description": "The saved Spec and the Generations this write queued.",
         "properties": {
           "id": {
             "description": "Unique identifier for a project's logical API Spec.",
@@ -4799,6 +5173,18 @@
             ],
             "pattern": "^req_[a-z0-9]{16}$",
             "type": "string"
+          },
+          "generation_ids": {
+            "description": "The Generations that will apply this write, one per affected active Target.",
+            "items": {
+              "description": "Unique identifier for a generation.",
+              "examples": [
+                "gen_7h2p5d9c3m8w1k6q"
+              ],
+              "pattern": "^gen_[a-z0-9]{16}$",
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -4874,6 +5260,7 @@
         ]
       },
       "output_schema": {
+        "description": "The saved Spec and the Generations this write queued.",
         "properties": {
           "id": {
             "description": "Unique identifier for a project's logical API Spec.",
@@ -5171,6 +5558,18 @@
             ],
             "pattern": "^req_[a-z0-9]{16}$",
             "type": "string"
+          },
+          "generation_ids": {
+            "description": "The Generations that will apply this write, one per affected active Target.",
+            "items": {
+              "description": "Unique identifier for a generation.",
+              "examples": [
+                "gen_7h2p5d9c3m8w1k6q"
+              ],
+              "pattern": "^gen_[a-z0-9]{16}$",
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -5198,6 +5597,13 @@
         {
           "name": "cursor",
           "flag": "--cursor",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "project_id",
+          "flag": "--project-id",
           "in": "query",
           "type": "string",
           "required": false
@@ -5239,6 +5645,14 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "type": "string",
             "description": "Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests."
+          },
+          "project_id": {
+            "description": "Unique identifier for a project. Accepts an ID or an exact name (resolved via projects_list). IDs come from projects_list.",
+            "examples": [
+              "example-name",
+              "prj_4f8k2m7x9q1v6b3n"
+            ],
+            "type": "string"
           },
           "spec_id": {
             "description": "Unique identifier for a project's logical API Spec.",
@@ -7016,6 +7430,20 @@
           "required": false
         },
         {
+          "name": "status",
+          "flag": "--status",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "type",
+          "flag": "--type",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
           "name": "project_id",
           "flag": "--project-id",
           "in": "query",
@@ -7051,6 +7479,25 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "type": "string",
             "description": "Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests."
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "type": "string",
+            "description": "Only Targets with this status."
+          },
+          "type": {
+            "enum": [
+              "cli",
+              "mcp",
+              "typescript_sdk",
+              "python_sdk",
+              "go_sdk"
+            ],
+            "description": "Package type selected by a Target. Several Targets may use the same type. The CLI is a self-contained command-line package and requires no SDK Target.",
+            "type": "string"
           },
           "project_id": {
             "description": "Unique identifier for a project. Accepts an ID or an exact name (resolved via projects_list). IDs come from projects_list.",
@@ -7644,6 +8091,13 @@
           "in": "header",
           "type": "string",
           "required": false
+        },
+        {
+          "name": "Idempotency-Key",
+          "flag": "--idempotency-key",
+          "in": "header",
+          "type": "string",
+          "required": false
         }
       ],
       "example_command": "typeship targets update tgt_5m8q2v7k1p9d4h6c --status disabled",
@@ -7675,6 +8129,13 @@
             "maxLength": 1024,
             "type": "string",
             "description": "ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes."
+          },
+          "Idempotency-Key": {
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$",
+            "type": "string",
+            "description": "Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write."
           },
           "name": {
             "minLength": 1,
@@ -8405,6 +8866,7 @@
       "summary": "Delete a Target",
       "description": "Deletes a Target with no Generation history, release history, or active Draft. A `409 resource_has_dependencies` means one of those resources still depends on it. Retrieve the Target, disable it instead, or resolve the dependency before retrying.\n\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "destructive",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -8505,12 +8967,13 @@
           "required": false
         }
       ],
-      "example_command": "typeship targets adopt tgt_5m8q2v7k1p9d4h6c --body-version 1.0.0 --tag v1.0.0",
+      "example_command": "typeship targets adopt tgt_5m8q2v7k1p9d4h6c --body-version 1.0.0 --tag v1.0.0 --force",
       "method": "POST",
       "path": "/targets/{target_id}/adopt",
       "summary": "Adopt a package release",
       "description": "Checks the repository tag, package metadata, and registry artifact, then records the package as an Imported latest release. Opens the first Typeship Draft at the next major version; review it to establish the baseline for preserving existing code.",
       "safety": "write",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -9269,6 +9732,27 @@
           "required": false
         },
         {
+          "name": "project_id",
+          "flag": "--project-id",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "status",
+          "flag": "--status",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "type",
+          "flag": "--type",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
           "name": "target_id",
           "flag": "--target-id",
           "in": "query",
@@ -9304,6 +9788,31 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "type": "string",
             "description": "Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests."
+          },
+          "project_id": {
+            "description": "Unique identifier for a project. Accepts an ID or an exact name (resolved via projects_list). IDs come from projects_list.",
+            "examples": [
+              "example-name",
+              "prj_4f8k2m7x9q1v6b3n"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "action_required",
+              "disabled"
+            ],
+            "type": "string",
+            "description": "Only Deliveries with this status."
+          },
+          "type": {
+            "enum": [
+              "repository",
+              "hosted_mcp"
+            ],
+            "type": "string",
+            "description": "Only Deliveries of this type."
           },
           "target_id": {
             "description": "Stable identifier for one configured generated product. Accepts an ID or an exact name (resolved via targets_list). IDs come from targets_list.",
@@ -9762,6 +10271,13 @@
           "in": "header",
           "type": "string",
           "required": false
+        },
+        {
+          "name": "Idempotency-Key",
+          "flag": "--idempotency-key",
+          "in": "header",
+          "type": "string",
+          "required": false
         }
       ],
       "example_command": "typeship deliveries update dlv_4q8m2v7k1p9d5h6c --repository '{\"provider\":\"github\",\"identifier\":\"parcel-example/parcel-client\",\"module_path\":\"github.com/parcel-example/parcel-client\",\"publish_on_merge\":true}'",
@@ -9792,6 +10308,13 @@
             "maxLength": 1024,
             "type": "string",
             "description": "ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes."
+          },
+          "Idempotency-Key": {
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$",
+            "type": "string",
+            "description": "Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write."
           },
           "repository": {
             "properties": {
@@ -10066,6 +10589,7 @@
       "summary": "Delete a Delivery",
       "description": "Removes a Delivery from its Target. Removing a repository Delivery retires the Target's open Draft pull request; removing a hosted MCP Delivery stops serving its URL. Recreating the type later allocates a new ID and, for hosted MCP, a new URL.\n\nA `409 target_busy` means the Target is publishing; wait for it to finish. A `502 follow_up_failed` means the Delivery was removed, but retiring an obsolete review or regenerating the Target failed.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "destructive",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -10551,6 +11075,13 @@
           "in": "query",
           "type": "string",
           "required": false
+        },
+        {
+          "name": "type",
+          "flag": "--type",
+          "in": "query",
+          "type": "string",
+          "required": false
         }
       ],
       "example_command": "typeship generations list",
@@ -10606,6 +11137,17 @@
               "failed"
             ],
             "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Delivery and Draft status are separate.",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "cli",
+              "mcp",
+              "typescript_sdk",
+              "python_sdk",
+              "go_sdk"
+            ],
+            "description": "Package type selected by a Target. Several Targets may use the same type. The CLI is a self-contained command-line package and requires no SDK Target.",
             "type": "string"
           }
         }
@@ -11145,6 +11687,13 @@
           "required": false
         },
         {
+          "name": "project_id",
+          "flag": "--project-id",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
           "name": "target_id",
           "flag": "--target-id",
           "in": "query",
@@ -11188,6 +11737,14 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "type": "string",
             "description": "Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests."
+          },
+          "project_id": {
+            "description": "Unique identifier for a project. Accepts an ID or an exact name (resolved via projects_list). IDs come from projects_list.",
+            "examples": [
+              "example-name",
+              "prj_4f8k2m7x9q1v6b3n"
+            ],
+            "type": "string"
           },
           "target_id": {
             "description": "Stable identifier for one configured generated product. Accepts an ID or an exact name (resolved via targets_list). IDs come from targets_list.",
@@ -11847,6 +12404,13 @@
           "in": "header",
           "type": "string",
           "required": false
+        },
+        {
+          "name": "Idempotency-Key",
+          "flag": "--idempotency-key",
+          "in": "header",
+          "type": "string",
+          "required": false
         }
       ],
       "example_command": "typeship drafts update drf_3q7m1v8k2p5d9h4c --version-next 1.1.0",
@@ -11878,6 +12442,13 @@
             "maxLength": 1024,
             "type": "string",
             "description": "ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes."
+          },
+          "Idempotency-Key": {
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$",
+            "type": "string",
+            "description": "Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write."
           },
           "version_next": {
             "description": "Exact SemVer, or null to return to automatic selection.",
@@ -12184,12 +12755,13 @@
           "required": true
         }
       ],
-      "example_command": "typeship drafts resolve drf_3q7m1v8k2p5d9h4c --expected-head-sha 0123456789abcdef0123456789abcdef01234567 --resolutions '[{\"path\":\"src/index.ts\",\"keep\":\"content\",\"mode\":\"100644\",\"content\":\"export { ParcelClient } from \\\"./client.js\\\";\\nexport type { Shipment, Label } from \\\"./types.js\\\";\\nexport { createParcelClient } from \\\"./helper.js\\\";\\n\"}]'",
+      "example_command": "typeship drafts resolve drf_3q7m1v8k2p5d9h4c --expected-head-sha 0123456789abcdef0123456789abcdef01234567 --resolutions '[{\"path\":\"src/index.ts\",\"keep\":\"content\",\"mode\":\"100644\",\"content\":\"export { ParcelClient } from \\\"./client.js\\\";\\nexport type { Shipment, Label } from \\\"./types.js\\\";\\nexport { createParcelClient } from \\\"./helper.js\\\";\\n\"}]' --force",
       "method": "POST",
       "path": "/drafts/{draft_id}/resolve",
       "summary": "Resolve Draft conflicts",
       "description": "Resolves conflicts on the Draft's head_sha: keep yours or generated, or supply final content as text or, with encoding base64, as binary bytes. Choosing generated for a customized path replaces it with the generated file, or deletes a Draft-only file.\n\nConflict decisions are saved together and can be replaced until applied. Choosing generated for customized paths commits those changes together on the Draft branch. Returns the Draft. When every conflict has a decision, `conflict_decided_count` equals `conflict_count` and Typeship continues the Draft and runs checks. Paths that already match the Draft change nothing.",
-      "safety": "write",
+      "safety": "destructive",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -12631,12 +13203,13 @@
           "required": true
         }
       ],
-      "example_command": "typeship drafts recover drf_3q7m1v8k2p5d9h4c --expected-default-sha 89abcdef0123456789abcdef0123456789abcdef --expected-head-sha 0123456789abcdef0123456789abcdef01234567",
+      "example_command": "typeship drafts recover drf_3q7m1v8k2p5d9h4c --expected-default-sha 89abcdef0123456789abcdef0123456789abcdef --expected-head-sha 0123456789abcdef0123456789abcdef01234567 --force",
       "method": "POST",
       "path": "/drafts/{draft_id}/recover",
       "summary": "Recover a Draft's history",
       "description": "When the Draft has status `action_required` and reason `history_rewritten`, review affected files with `listDraftFiles` and `filter=history`, then approve with the revisions in the Draft's `history_recovery`, which `getDraft` returns with `include=history_recovery`. Approval saves the recovery without changing Git and returns the Draft; the next generation rebuilds it from the rewritten default branch. The previous Draft branch stays available, and overlapping code comes back as conflicts to resolve. A rewritten Draft branch alone needs no approval.",
       "safety": "write",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -13264,6 +13837,20 @@
           "required": false
         },
         {
+          "name": "project_id",
+          "flag": "--project-id",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "release_channel",
+          "flag": "--release-channel",
+          "in": "query",
+          "type": "string",
+          "required": false
+        },
+        {
           "name": "target_id",
           "flag": "--target-id",
           "in": "query",
@@ -13299,6 +13886,22 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "type": "string",
             "description": "Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests."
+          },
+          "project_id": {
+            "description": "Unique identifier for a project. Accepts an ID or an exact name (resolved via projects_list). IDs come from projects_list.",
+            "examples": [
+              "example-name",
+              "prj_4f8k2m7x9q1v6b3n"
+            ],
+            "type": "string"
+          },
+          "release_channel": {
+            "enum": [
+              "stable",
+              "prerelease"
+            ],
+            "type": "string",
+            "description": "Only Releases on this channel."
           },
           "target_id": {
             "description": "Stable identifier for one configured generated product. Accepts an ID or an exact name (resolved via targets_list). IDs come from targets_list.",
@@ -14098,12 +14701,13 @@
           "required": false
         }
       ],
-      "example_command": "typeship releases retry rel_7m2q8v4k1p9d5h6c",
+      "example_command": "typeship releases retry rel_7m2q8v4k1p9d5h6c --force",
       "method": "POST",
       "path": "/releases/{release_id}/retry",
       "summary": "Retry publishing a Release",
       "description": "Queues every failed or queued Publication of the release and starts its repository publishing workflow again. Publishing uses that release's version and accepted commit, even if a newer Draft or release exists. Completed Publications are not repeated.\n\nReturns `202` with the Release. Get the Release until each Publication reaches `completed` or `failed`.\n\nA `409 publication_not_retryable` means no Publication is queued or failed. A `502 repository_unavailable` means the repository publishing workflow could not be dispatched, and nothing was changed.",
       "safety": "write",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {
@@ -16140,6 +16744,7 @@
       "summary": "Revoke an API key",
       "description": "Revokes a key immediately. The key stays listed with `status: revoked`. Repeating the request returns the same result.\n\nWith OAuth, members can revoke their own keys; organization admins can revoke any key. Organization API keys can revoke any key in their organization.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "destructive",
+      "confirmation_required": true,
       "auth": "required",
       "security": [
         {

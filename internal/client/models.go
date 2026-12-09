@@ -39,7 +39,7 @@ func (v *CreateProjectRequest) UnmarshalJSON(data []byte) error {
 // SpecFields is an API model.
 type SpecFields struct {
 	Source  SpecSourceInput `json:"source"`
-	Patches []SpecPatch     `json:"patches,omitempty"`
+	Patches []SpecPatch     `json:"patches,omitzero"`
 	// GraphQL-only endpoint, auth, environment, title, and scalar settings.
 	Graphql          *Nullable[GraphqlSettings] `json:"graphql,omitempty"`
 	DiagnosticPolicy *DiagnosticPolicy          `json:"diagnostic_policy,omitempty"`
@@ -163,7 +163,7 @@ type URLSpecSourceSettingsInput struct {
 	// URL of an OpenAPI document, GraphQL SDL file, or GraphQL endpoint.
 	URL string `json:"url"`
 	// Request headers for a protected URL. Values are never returned or recorded in revision history. When updating the same URL, omit headers to preserve the stored values or pass null to remove them. Changing the URL without headers clears the old values so a credential is never forwarded to a different source.
-	Headers map[string]string `json:"headers,omitempty"`
+	Headers map[string]string `json:"headers,omitzero"`
 }
 
 // RepositorySpecSourceInput is an API model.
@@ -238,7 +238,7 @@ type GraphqlSettings struct {
 	// The URL every request is POSTed to; the generated client's default baseUrl. Defaults to the URL the schema was fetched from. Without either, baseUrl is a required client option.
 	Endpoint *string `json:"endpoint,omitempty"`
 	// Named endpoints (sandbox, production). Each becomes a client environment; the first is the default unless endpoint is set.
-	Environments []GraphqlSettingsEnvironmentsItem `json:"environments,omitempty"`
+	Environments []GraphqlSettingsEnvironmentsItem `json:"environments,omitzero"`
 	// How requests authenticate. bearer sends Authorization: Bearer; basic is for key-pair APIs (public key as username, private key as password); basic_api_key sends one API key as the Basic-auth username with an empty password; api_key sends a header named by api_key_header; api_key_or_bearer sends a key in api_key_header (Authorization for a raw key) and also accepts an OAuth access token as Authorization: Bearer; none generates no auth option.
 	Auth *Auth `json:"auth,omitempty"`
 	// Header carrying the key when auth is api_key or api_key_or_bearer. Required for those modes; Typeship does not invent a vendor-specific header name.
@@ -246,9 +246,9 @@ type GraphqlSettings struct {
 	// The API's name; drives the package and client names ("Acme" gives acme and AcmeClient). Defaults to a name derived from the endpoint's host.
 	Title *string `json:"title,omitempty"`
 	// JSON representation of each custom scalar, keyed by GraphQL scalar name. Unmapped scalars generate as the language's untyped JSON value and produce a warning. Unmatched keys warn.
-	Scalars map[string]Scalars `json:"scalars,omitempty"`
+	Scalars map[string]Scalars `json:"scalars,omitzero"`
 	// Object types that report a failure when an operation's union or interface result resolves to them (errors returned as data). Replaces the default, which is every member whose name ends in Error when the result can also be something else. An empty array treats no result as a failure. Names that are not object types in the schema produce a generation warning.
-	ErrorTypes []string `json:"error_types,omitempty"`
+	ErrorTypes []string `json:"error_types,omitzero"`
 	// Page size a paginated connection call sends as first when the caller passes neither first nor last. Relay servers such as GitHub reject a connection query without one. Ignored for a connection whose first argument has a schema default.
 	PageSize *int64 `json:"page_size,omitempty"`
 }
@@ -318,7 +318,7 @@ type InitialTargetFields struct {
 	Checks         *TargetChecks   `json:"checks,omitempty"`
 	// Target-specific overrides merged over Project.config. GraphQL settings are rejected here and belong to the Spec.
 	Config     *Nullable[TargetConfig] `json:"config,omitempty"`
-	Deliveries []DeliveryInput         `json:"deliveries,omitempty"`
+	Deliveries []DeliveryInput         `json:"deliveries,omitzero"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -368,9 +368,9 @@ const (
 
 // TargetChecks is an API model. Required checks run against the code in the Draft. Generated checks and customer commands share one reproducible workflow; repository_required names existing repository checks. Supplying checks replaces all settings. Omitted generated restores build, package, and public_entrypoint; omitted repository_required and customer restore empty lists. An empty object restores these defaults. An empty array clears the corresponding list.
 type TargetChecks struct {
-	Generated          []Generated                `json:"generated,omitempty"`
-	RepositoryRequired []string                   `json:"repository_required,omitempty"`
-	Customer           []TargetChecksCustomerItem `json:"customer,omitempty"`
+	Generated          []Generated                `json:"generated,omitzero"`
+	RepositoryRequired []string                   `json:"repository_required,omitzero"`
+	Customer           []TargetChecksCustomerItem `json:"customer,omitzero"`
 }
 
 // Generated is one of "build", "package", "public_entrypoint".
@@ -391,14 +391,14 @@ type TargetChecksCustomerItem struct {
 // TargetConfig is an API model. Target-specific generation and delivery overrides. Authentication may only select a Project-owned OAuth application. OAuth server metadata, applications, and identity policy remain Project-owned. Self-hosted MCP access may be overridden for a Target-specific deployment.
 type TargetConfig struct {
 	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
-	Globals []string `json:"globals,omitempty"`
+	Globals []string `json:"globals,omitzero"`
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
-	Include []string `json:"include,omitempty"`
+	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string     `json:"exclude,omitempty"`
+	Exclude []string     `json:"exclude,omitzero"`
 	Retries *RetryTuning `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]TargetConfigPaginationValue `json:"pagination,omitempty"`
+	Pagination map[string]TargetConfigPaginationValue `json:"pagination,omitzero"`
 	Naming     *NamingConfig                          `json:"naming,omitempty"`
 	Auth       *TargetAuthenticationConfig            `json:"auth,omitempty"`
 	CLI        *TargetCLIBehavior                     `json:"cli,omitempty"`
@@ -436,7 +436,7 @@ func (v *TargetConfig) UnmarshalJSON(data []byte) error {
 type RetryTuning struct {
 	MaxRetries *int64 `json:"max_retries,omitempty"`
 	// Replaces the default retryable set (408, 429, 500, 502, 503, 504).
-	Statuses       []int64 `json:"statuses,omitempty"`
+	Statuses       []int64 `json:"statuses,omitzero"`
 	InitialDelayMs *int64  `json:"initial_delay_ms,omitempty"`
 	MaxDelayMs     *int64  `json:"max_delay_ms,omitempty"`
 	// Also retry non-idempotent methods (POST/PATCH).
@@ -445,7 +445,7 @@ type RetryTuning struct {
 	IdempotencyHeader *string `json:"idempotency_header,omitempty"`
 	// Shorthand for max_retries 0.
 	Disabled   *bool                  `json:"disabled,omitempty"`
-	Operations map[string]RetryTuning `json:"operations,omitempty"`
+	Operations map[string]RetryTuning `json:"operations,omitzero"`
 }
 
 // TargetConfigPaginationValue is one of PaginationRule, bool.
@@ -553,11 +553,11 @@ const (
 // NamingConfig is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
 type NamingConfig struct {
 	// The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
-	Operations map[string]string `json:"operations,omitempty"`
+	Operations map[string]string `json:"operations,omitzero"`
 	// New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
-	Resources map[string]string `json:"resources,omitempty"`
+	Resources map[string]string `json:"resources,omitzero"`
 	// Model names keyed by the schema's name in components.schemas: `{"customer": "Customer"}`. A chosen name is used exactly as written in every language.
-	Models map[string]string `json:"models,omitempty"`
+	Models map[string]string `json:"models,omitzero"`
 	// The client class name, such as `ParcelClient`. Used exactly as written in TypeScript and Python; Go clients are always named Client.
 	Client *Nullable[string] `json:"client,omitempty"`
 }
@@ -691,9 +691,9 @@ type MCPBehavior struct {
 	// Guidance appended to the MCP server's instructions, which agents read once when they connect (server/discover): what to call first, conventions the spec does not state, what not to do. Carried by the package's server and the hosted endpoint alike.
 	Instructions *Nullable[string] `json:"instructions,omitempty"`
 	// Hand-written MCP tool descriptions keyed by operationId or "METHOD /path". Each replaces the text typeship derives for that operation (summary, first sentence, method and path, deprecation and auth notes). For flows the spec cannot describe, such as a multi-step upload. Keys that match no operation are reported as generation warnings.
-	ToolDescriptions map[string]string `json:"tool_descriptions,omitempty"`
+	ToolDescriptions map[string]string `json:"tool_descriptions,omitzero"`
 	// Exact name-or-ID resolver overrides keyed first by the target operationId or "METHOD /path", then by its wire argument name. A resolver names one read collection operation plus 1-4 item fields to match case-insensitively; false opts that argument out of strict inference.
-	ReferenceResolvers map[string]map[string]MCPBehaviorReferenceResolversValueValue `json:"reference_resolvers,omitempty"`
+	ReferenceResolvers map[string]map[string]MCPBehaviorReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -726,7 +726,7 @@ type MCPBehaviorAccess struct {
 	// Public signing-key endpoint. Omit to discover it from the issuer.
 	JwksURL *string `json:"jwks_url,omitempty"`
 	// Minimum scopes required to connect to the self-hosted MCP server.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 }
 
 // ToolMode is one of "auto", "operations", "meta".
@@ -1015,14 +1015,14 @@ type HostedMCPDeliveryInput struct {
 // ProjectConfig is an API model. Shared generated-client and tooling behavior for a stored Project. Every Target inherits these defaults. Target.config is merged over them for one Target; top-level values replace defaults while cli, mcp, auth, readme, and package merge by field. GraphQL-only source settings live on the Project's Spec and are rejected in both stored config scopes.
 type ProjectConfig struct {
 	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
-	Globals []string `json:"globals,omitempty"`
+	Globals []string `json:"globals,omitzero"`
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
-	Include []string `json:"include,omitempty"`
+	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string     `json:"exclude,omitempty"`
+	Exclude []string     `json:"exclude,omitzero"`
 	Retries *RetryTuning `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]ProjectConfigPaginationValue `json:"pagination,omitempty"`
+	Pagination map[string]ProjectConfigPaginationValue `json:"pagination,omitzero"`
 	Naming     *NamingConfig                           `json:"naming,omitempty"`
 	Auth       *AuthenticationConfig                   `json:"auth,omitempty"`
 	CLI        *CLIBehavior                            `json:"cli,omitempty"`
@@ -1542,14 +1542,14 @@ type SpecID string
 // ProjectConfigResponse is an API model. Shared generated-client and tooling behavior for a stored Project. Every Target inherits these defaults. Target.config is merged over them for one Target; top-level values replace defaults while cli, mcp, auth, readme, and package merge by field. GraphQL-only source settings live on the Project's Spec and are rejected in both stored config scopes.
 type ProjectConfigResponse struct {
 	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
-	Globals []string `json:"globals,omitempty"`
+	Globals []string `json:"globals,omitzero"`
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
-	Include []string `json:"include,omitempty"`
+	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string             `json:"exclude,omitempty"`
+	Exclude []string             `json:"exclude,omitzero"`
 	Retries *RetryTuningResponse `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]ProjectConfigResponsePaginationValue `json:"pagination,omitempty"`
+	Pagination map[string]ProjectConfigResponsePaginationValue `json:"pagination,omitzero"`
 	Naming     *NamingConfigResponse                           `json:"naming,omitempty"`
 	Auth       *AuthenticationConfigResponse                   `json:"auth,omitempty"`
 	CLI        *CLIBehaviorResponse                            `json:"cli,omitempty"`
@@ -1566,7 +1566,7 @@ type ProjectConfigResponse struct {
 type RetryTuningResponse struct {
 	MaxRetries *int64 `json:"max_retries,omitempty"`
 	// Replaces the default retryable set (408, 429, 500, 502, 503, 504).
-	Statuses       []int64 `json:"statuses,omitempty"`
+	Statuses       []int64 `json:"statuses,omitzero"`
 	InitialDelayMs *int64  `json:"initial_delay_ms,omitempty"`
 	MaxDelayMs     *int64  `json:"max_delay_ms,omitempty"`
 	// Also retry non-idempotent methods (POST/PATCH).
@@ -1575,7 +1575,7 @@ type RetryTuningResponse struct {
 	IdempotencyHeader *string `json:"idempotency_header,omitempty"`
 	// Shorthand for max_retries 0.
 	Disabled   *bool                          `json:"disabled,omitempty"`
-	Operations map[string]RetryTuningResponse `json:"operations,omitempty"`
+	Operations map[string]RetryTuningResponse `json:"operations,omitzero"`
 }
 
 // ProjectConfigResponsePaginationValue is one of PaginationRuleResponse, bool.
@@ -1656,11 +1656,11 @@ type PaginationRuleResponse struct {
 // NamingConfigResponse is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
 type NamingConfigResponse struct {
 	// The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
-	Operations map[string]string `json:"operations,omitempty"`
+	Operations map[string]string `json:"operations,omitzero"`
 	// New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
-	Resources map[string]string `json:"resources,omitempty"`
+	Resources map[string]string `json:"resources,omitzero"`
 	// Model names keyed by the schema's name in components.schemas: `{"customer": "Customer"}`. A chosen name is used exactly as written in every language.
-	Models map[string]string `json:"models,omitempty"`
+	Models map[string]string `json:"models,omitzero"`
 	// The client class name, such as `ParcelClient`. Used exactly as written in TypeScript and Python; Go clients are always named Client.
 	Client *string `json:"client,omitempty"`
 }
@@ -1669,18 +1669,18 @@ type NamingConfigResponse struct {
 type AuthenticationConfigResponse struct {
 	OauthServer *OAuthServerResponse `json:"oauth_server,omitempty"`
 	// OAuth applications keyed by a stable name.
-	OauthApplications map[string]OAuthApplicationResponse `json:"oauth_applications,omitempty"`
+	OauthApplications map[string]OAuthApplicationResponse `json:"oauth_applications,omitzero"`
 	// Default OAuth application used by generated products.
 	OauthApplication     *string                       `json:"oauth_application,omitempty"`
 	IdentityVerification *IdentityVerificationResponse `json:"identity_verification,omitempty"`
 	// Base URL of a custom browser-approval backend implementing the start, status, and revoke contract. Used only when OAuth is not configured.
 	ApprovalURL *string `json:"approval_url,omitempty"`
 	// Authentication selections keyed by generated API environment name.
-	Environments map[string]AuthenticationEnvironmentResponse `json:"environments,omitempty"`
+	Environments map[string]AuthenticationEnvironmentResponse `json:"environments,omitzero"`
 	// Environment variables the generated CLI, MCP server, and SDK environment fallbacks read, keyed by security scheme name. A string names the token or key variable; a Basic scheme takes { username, password }. Wins over the scheme's x-typeship-env extension. Without either, names derive from the package and scheme.
-	CredentialVariables map[string]AuthenticationConfigResponseCredentialVariablesValue `json:"credential_variables,omitempty"`
+	CredentialVariables map[string]AuthenticationConfigResponseCredentialVariablesValue `json:"credential_variables,omitzero"`
 	// Whether a parameter carries the operation's credential, keyed by operationId, "METHOD /path", or "*" for every operation, then by the parameter's wire name. true leaves the parameter out of generated signatures, CLI flags, and MCP tool input, because the configured credential already reaches the API; false keeps it. Wins over the parameter's x-typeship-credential extension and the generator's inference.
-	CredentialParameters map[string]map[string]bool `json:"credential_parameters,omitempty"`
+	CredentialParameters map[string]map[string]bool `json:"credential_parameters,omitzero"`
 }
 
 // OAuthServerResponse is an API model. Authorization-server metadata used by generated OAuth flows. Secrets and runtime credentials are never accepted here.
@@ -1696,7 +1696,7 @@ type OAuthServerResponse struct {
 	// Device-authorization endpoint override.
 	DeviceAuthorizationURL *string `json:"device_authorization_url,omitempty"`
 	// Default scopes requested during login.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 	// Default audience included in authorization and token requests.
 	Audience *string `json:"audience,omitempty"`
 	// Protected API resource included in authorization and token requests.
@@ -1732,7 +1732,7 @@ type IdentityVerificationResponse struct {
 // AuthenticationEnvironmentResponse is an API model. OAuth application and request-value overrides for one named API environment.
 type AuthenticationEnvironmentResponse struct {
 	OauthApplication *string  `json:"oauth_application,omitempty"`
-	Scopes           []string `json:"scopes,omitempty"`
+	Scopes           []string `json:"scopes,omitzero"`
 	Audience         *string  `json:"audience,omitempty"`
 	Resource         *string  `json:"resource,omitempty"`
 }
@@ -1829,9 +1829,9 @@ type MCPBehaviorResponse struct {
 	// Guidance appended to the MCP server's instructions, which agents read once when they connect (server/discover): what to call first, conventions the spec does not state, what not to do. Carried by the package's server and the hosted endpoint alike.
 	Instructions *string `json:"instructions,omitempty"`
 	// Hand-written MCP tool descriptions keyed by operationId or "METHOD /path". Each replaces the text typeship derives for that operation (summary, first sentence, method and path, deprecation and auth notes). For flows the spec cannot describe, such as a multi-step upload. Keys that match no operation are reported as generation warnings.
-	ToolDescriptions map[string]string `json:"tool_descriptions,omitempty"`
+	ToolDescriptions map[string]string `json:"tool_descriptions,omitzero"`
 	// Exact name-or-ID resolver overrides keyed first by the target operationId or "METHOD /path", then by its wire argument name. A resolver names one read collection operation plus 1-4 item fields to match case-insensitively; false opts that argument out of strict inference.
-	ReferenceResolvers map[string]map[string]MCPBehaviorResponseReferenceResolversValueValue `json:"reference_resolvers,omitempty"`
+	ReferenceResolvers map[string]map[string]MCPBehaviorResponseReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
 }
 
 // MCPBehaviorResponseAccess is an API model. Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
@@ -1843,7 +1843,7 @@ type MCPBehaviorResponseAccess struct {
 	// Public signing-key endpoint. Omit to discover it from the issuer.
 	JwksURL *string `json:"jwks_url,omitempty"`
 	// Minimum scopes required to connect to the self-hosted MCP server.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 }
 
 // MCPBehaviorResponseReferenceResolversValueValue is one of bool, ReferenceResolverResponse.
@@ -2224,6 +2224,15 @@ const (
 	DomainErrorInHeader DomainErrorIn = "header"
 )
 
+// SpecList is an API model.
+type SpecList struct {
+	Object     ListObject `json:"object"`
+	Data       []Spec     `json:"data"`
+	HasMore    bool       `json:"has_more"`
+	NextCursor *string    `json:"next_cursor"`
+	RequestID  RequestID  `json:"request_id"`
+}
+
 // Spec is an API model.
 type Spec struct {
 	ID               SpecID                   `json:"id"`
@@ -2237,7 +2246,7 @@ type Spec struct {
 	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
 	CreatedAt        DateTime                 `json:"created_at"`
 	UpdatedAt        DateTime                 `json:"updated_at"`
-	RequestID        RequestID                `json:"request_id"`
+	RequestID        *RequestID               `json:"request_id,omitempty"`
 }
 
 // SpecSource is one of URLSpecSource, RepositorySpecSource — The single source of truth for where a Project's Spec lives.
@@ -2365,7 +2374,7 @@ type GraphqlSettingsResponse struct {
 	// The URL every request is POSTed to; the generated client's default baseUrl. Defaults to the URL the schema was fetched from. Without either, baseUrl is a required client option.
 	Endpoint *string `json:"endpoint,omitempty"`
 	// Named endpoints (sandbox, production). Each becomes a client environment; the first is the default unless endpoint is set.
-	Environments []GraphqlSettingsResponseEnvironmentsItem `json:"environments,omitempty"`
+	Environments []GraphqlSettingsResponseEnvironmentsItem `json:"environments,omitzero"`
 	// How requests authenticate. bearer sends Authorization: Bearer; basic is for key-pair APIs (public key as username, private key as password); basic_api_key sends one API key as the Basic-auth username with an empty password; api_key sends a header named by api_key_header; api_key_or_bearer sends a key in api_key_header (Authorization for a raw key) and also accepts an OAuth access token as Authorization: Bearer; none generates no auth option.
 	Auth *Auth `json:"auth,omitempty"`
 	// Header carrying the key when auth is api_key or api_key_or_bearer. Required for those modes; Typeship does not invent a vendor-specific header name.
@@ -2373,9 +2382,9 @@ type GraphqlSettingsResponse struct {
 	// The API's name; drives the package and client names ("Acme" gives acme and AcmeClient). Defaults to a name derived from the endpoint's host.
 	Title *string `json:"title,omitempty"`
 	// JSON representation of each custom scalar, keyed by GraphQL scalar name. Unmapped scalars generate as the language's untyped JSON value and produce a warning. Unmatched keys warn.
-	Scalars map[string]Scalars `json:"scalars,omitempty"`
+	Scalars map[string]Scalars `json:"scalars,omitzero"`
 	// Object types that report a failure when an operation's union or interface result resolves to them (errors returned as data). Replaces the default, which is every member whose name ends in Error when the result can also be something else. An empty array treats no result as a failure. Names that are not object types in the schema produce a generation warning.
-	ErrorTypes []string `json:"error_types,omitempty"`
+	ErrorTypes []string `json:"error_types,omitzero"`
 	// Page size a paginated connection call sends as first when the caller passes neither first nor last. Relay servers such as GitHub reject a connection query without one. Ignored for a connection whose first argument has a schema default.
 	PageSize *int64 `json:"page_size,omitempty"`
 }
@@ -2404,11 +2413,27 @@ type DiagnosticSuppressionResponse struct {
 	Reason string `json:"reason"`
 }
 
+// SpecResponse is an API model.
+type SpecResponse struct {
+	ID               SpecID                   `json:"id"`
+	Object           string                   `json:"object"`
+	ProjectID        ProjectID                `json:"project_id"`
+	Source           SpecSource               `json:"source"`
+	Format           *Format                  `json:"format"`
+	Patches          []SpecPatchResponse      `json:"patches"`
+	Graphql          *GraphqlSettingsResponse `json:"graphql"`
+	DiagnosticPolicy DiagnosticPolicyResponse `json:"diagnostic_policy"`
+	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
+	CreatedAt        DateTime                 `json:"created_at"`
+	UpdatedAt        DateTime                 `json:"updated_at"`
+	RequestID        RequestID                `json:"request_id"`
+}
+
 // SpecUpdateRequest is an API model. Omitted fields remain unchanged. Supplied objects and arrays replace the whole field. URL source headers are preserved when the URL is unchanged and headers are omitted; null or empty headers clear them.
 type SpecUpdateRequest struct {
 	Source *SpecSourceInput `json:"source,omitempty"`
 	// Replace all patches in order. An empty array removes every patch; null is invalid.
-	Patches []SpecPatch `json:"patches,omitempty"`
+	Patches []SpecPatch `json:"patches,omitzero"`
 	// Replace all GraphQL settings. Null or an empty object clears them.
 	Graphql *Nullable[GraphqlSettings] `json:"graphql,omitempty"`
 	// Replace the complete policy and suppression list. Null and an empty object are invalid.
@@ -2431,6 +2456,24 @@ func (v *SpecUpdateRequest) UnmarshalJSON(data []byte) error {
 	}
 	*v = SpecUpdateRequest(decoded)
 	return nil
+}
+
+// SpecWriteResponse is an API model. The saved Spec and the Generations this write queued.
+type SpecWriteResponse struct {
+	ID               SpecID                   `json:"id"`
+	Object           string                   `json:"object"`
+	ProjectID        ProjectID                `json:"project_id"`
+	Source           SpecSource               `json:"source"`
+	Format           *Format                  `json:"format"`
+	Patches          []SpecPatchResponse      `json:"patches"`
+	Graphql          *GraphqlSettingsResponse `json:"graphql"`
+	DiagnosticPolicy DiagnosticPolicyResponse `json:"diagnostic_policy"`
+	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
+	CreatedAt        DateTime                 `json:"created_at"`
+	UpdatedAt        DateTime                 `json:"updated_at"`
+	RequestID        RequestID                `json:"request_id"`
+	// The Generations that will apply this write, one per affected active Target. A Target with a queued or running Generation reuses it. Empty when the write queued nothing. Get each with getGeneration.
+	GenerationIDs []GenerationID `json:"generation_ids"`
 }
 
 // SpecRevisionList is an API model.
@@ -2461,9 +2504,9 @@ type SpecRevision struct {
 	// Present on retrieve; list responses omit it.
 	DiagnosticSummary *DiagnosticSummary `json:"diagnostic_summary,omitempty"`
 	// Present only with include=diagnostics. Ordered by severity, then rule identifier.
-	Diagnostics []Diagnostic `json:"diagnostics,omitempty"`
+	Diagnostics []Diagnostic `json:"diagnostics,omitzero"`
 	// Present only with include=diagnostics. Coded misses or conflicts from applying the Spec's patches to this revision.
-	PatchDiagnostics []DiagnosticWarning `json:"patch_diagnostics,omitempty"`
+	PatchDiagnostics []DiagnosticWarning `json:"patch_diagnostics,omitzero"`
 	CreatedAt        DateTime            `json:"created_at"`
 	RequestID        *RequestID          `json:"request_id,omitempty"`
 }
@@ -2683,7 +2726,7 @@ type DiagnosticFix struct {
 	// spec_patch is an exact OpenAPI edit Typeship can derive; source_edit requires author intent or a lossless GraphQL source edit.
 	Type DiagnosticFixType `json:"type"`
 	// Exact patches when type is spec_patch.
-	Patches []SpecPatchResponse `json:"patches,omitempty"`
+	Patches []SpecPatchResponse `json:"patches,omitzero"`
 	// Source-level guidance when an exact patch would invent intent.
 	Instructions *string `json:"instructions,omitempty"`
 }
@@ -2740,9 +2783,9 @@ type SpecRevisionResponse struct {
 	// Present on retrieve; list responses omit it.
 	DiagnosticSummary *DiagnosticSummary `json:"diagnostic_summary,omitempty"`
 	// Present only with include=diagnostics. Ordered by severity, then rule identifier.
-	Diagnostics []Diagnostic `json:"diagnostics,omitempty"`
+	Diagnostics []Diagnostic `json:"diagnostics,omitzero"`
 	// Present only with include=diagnostics. Coded misses or conflicts from applying the Spec's patches to this revision.
-	PatchDiagnostics []DiagnosticWarning `json:"patch_diagnostics,omitempty"`
+	PatchDiagnostics []DiagnosticWarning `json:"patch_diagnostics,omitzero"`
 	CreatedAt        DateTime            `json:"created_at"`
 	RequestID        RequestID           `json:"request_id"`
 }
@@ -2811,7 +2854,7 @@ type TargetCreateRequest struct {
 	Checks         *TargetChecks   `json:"checks,omitempty"`
 	// Target-specific overrides merged over Project.config. GraphQL settings are rejected here and belong to the Spec.
 	Config     *Nullable[TargetConfig] `json:"config,omitempty"`
-	Deliveries []DeliveryInput         `json:"deliveries,omitempty"`
+	Deliveries []DeliveryInput         `json:"deliveries,omitzero"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -2861,9 +2904,9 @@ type DraftID string
 
 // TargetChecksResponse is an API model. Required checks run against the code in the Draft. Generated checks and customer commands share one reproducible workflow; repository_required names existing repository checks. Supplying checks replaces all settings. Omitted generated restores build, package, and public_entrypoint; omitted repository_required and customer restore empty lists. An empty object restores these defaults. An empty array clears the corresponding list.
 type TargetChecksResponse struct {
-	Generated          []Generated                        `json:"generated,omitempty"`
-	RepositoryRequired []string                           `json:"repository_required,omitempty"`
-	Customer           []TargetChecksResponseCustomerItem `json:"customer,omitempty"`
+	Generated          []Generated                        `json:"generated,omitzero"`
+	RepositoryRequired []string                           `json:"repository_required,omitzero"`
+	Customer           []TargetChecksResponseCustomerItem `json:"customer,omitzero"`
 }
 
 // TargetChecksResponseCustomerItem is an API model.
@@ -2875,14 +2918,14 @@ type TargetChecksResponseCustomerItem struct {
 // TargetConfigResponse is an API model. Target-specific generation and delivery overrides. Authentication may only select a Project-owned OAuth application. OAuth server metadata, applications, and identity policy remain Project-owned. Self-hosted MCP access may be overridden for a Target-specific deployment.
 type TargetConfigResponse struct {
 	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
-	Globals []string `json:"globals,omitempty"`
+	Globals []string `json:"globals,omitzero"`
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
-	Include []string `json:"include,omitempty"`
+	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string             `json:"exclude,omitempty"`
+	Exclude []string             `json:"exclude,omitzero"`
 	Retries *RetryTuningResponse `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]TargetConfigResponsePaginationValue `json:"pagination,omitempty"`
+	Pagination map[string]TargetConfigResponsePaginationValue `json:"pagination,omitzero"`
 	Naming     *NamingConfigResponse                          `json:"naming,omitempty"`
 	Auth       *TargetAuthenticationConfigResponse            `json:"auth,omitempty"`
 	CLI        *TargetCLIBehaviorResponse                     `json:"cli,omitempty"`
@@ -2961,7 +3004,7 @@ type TargetAuthenticationConfigResponse struct {
 	// Project OAuth application to use. Omit to inherit the Project default.
 	OauthApplication *string `json:"oauth_application,omitempty"`
 	// Project OAuth application selections keyed by API environment.
-	Environments map[string]TargetAuthenticationEnvironmentResponse `json:"environments,omitempty"`
+	Environments map[string]TargetAuthenticationEnvironmentResponse `json:"environments,omitzero"`
 }
 
 // TargetAuthenticationEnvironmentResponse is an API model.
@@ -3481,11 +3524,11 @@ type DeliveryResponse struct {
 	ID             DeliveryID                  `json:"id"`
 	Object         string                      `json:"object"`
 	TargetID       TargetID                    `json:"target_id"`
-	Type           DeliveryResponseType        `json:"type"`
+	Type           Type                        `json:"type"`
 	Status         RepositoryDeliveryStatus    `json:"status"`
 	Repository     *RepositoryDeliverySettings `json:"repository,omitempty"`
-	Issues         []RepositoryDeliveryIssue   `json:"issues,omitempty"`
-	RequiredChecks []string                    `json:"required_checks,omitempty"`
+	Issues         []RepositoryDeliveryIssue   `json:"issues,omitzero"`
+	RequiredChecks []string                    `json:"required_checks,omitzero"`
 	LastEvent      *RepositoryDeliveryEvent    `json:"last_event,omitempty"`
 	HostedMCP      *HostedMCPDeliverySettings  `json:"hosted_mcp,omitempty"`
 	CreatedAt      DateTime                    `json:"created_at"`
@@ -3493,12 +3536,12 @@ type DeliveryResponse struct {
 	RequestID      RequestID                   `json:"request_id"`
 }
 
-// DeliveryResponseType is one of "repository", "hosted_mcp".
-type DeliveryResponseType string
+// Type is one of "repository", "hosted_mcp".
+type Type string
 
 const (
-	DeliveryResponseTypeRepository DeliveryResponseType = "repository"
-	DeliveryResponseTypeHostedMCP  DeliveryResponseType = "hosted_mcp"
+	TypeRepository Type = "repository"
+	TypeHostedMCP  Type = "hosted_mcp"
 )
 
 // DeliveryList is an API model.
@@ -4240,7 +4283,7 @@ type URLSpecInput struct {
 	// URL of an OpenAPI document, a GraphQL SDL file, or a GraphQL endpoint (introspected automatically). Fetched server-side.
 	URL string `json:"url"`
 	// Request headers for a protected URL. Sent on the document GET and GraphQL introspection POST, never returned or retained by one-shot generation.
-	Headers map[string]string `json:"headers,omitempty"`
+	Headers map[string]string `json:"headers,omitzero"`
 }
 
 // InlineSpecInput is an API model.
@@ -4257,14 +4300,14 @@ type GenerateRequestTarget struct {
 // Config is an API model. Everything Typeship needs beyond the Spec, in one object: generation customization (globals, retries, pagination, naming, readme) and how the generated tooling behaves (cli, mcp, package, docs_url). Plain configuration. Typeship never requires vendor extensions inside the Spec itself. One-shot generation also accepts GraphQL settings here; stored projects keep those settings on their Spec.
 type Config struct {
 	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
-	Globals []string `json:"globals,omitempty"`
+	Globals []string `json:"globals,omitzero"`
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
-	Include []string `json:"include,omitempty"`
+	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string     `json:"exclude,omitempty"`
+	Exclude []string     `json:"exclude,omitzero"`
 	Retries *RetryTuning `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]ConfigPaginationValue `json:"pagination,omitempty"`
+	Pagination map[string]ConfigPaginationValue `json:"pagination,omitzero"`
 	Naming     *NamingConfig2                   `json:"naming,omitempty"`
 	Graphql    *GraphqlSettings                 `json:"graphql,omitempty"`
 	Auth       *AuthenticationConfig2           `json:"auth,omitempty"`
@@ -4359,11 +4402,11 @@ func (u *ConfigPaginationValue) FromBool(v bool) error {
 // NamingConfig2 is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
 type NamingConfig2 struct {
 	// The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
-	Operations map[string]string `json:"operations,omitempty"`
+	Operations map[string]string `json:"operations,omitzero"`
 	// New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
-	Resources map[string]string `json:"resources,omitempty"`
+	Resources map[string]string `json:"resources,omitzero"`
 	// Model names keyed by the schema's name in components.schemas: `{"customer": "Customer"}`. A chosen name is used exactly as written in every language.
-	Models map[string]string `json:"models,omitempty"`
+	Models map[string]string `json:"models,omitzero"`
 	// The client class name, such as `ParcelClient`. Used exactly as written in TypeScript and Python; Go clients are always named Client.
 	Client *string `json:"client,omitempty"`
 }
@@ -4372,18 +4415,18 @@ type NamingConfig2 struct {
 type AuthenticationConfig2 struct {
 	OauthServer *OAuthServer2 `json:"oauth_server,omitempty"`
 	// OAuth applications keyed by a stable name.
-	OauthApplications map[string]OAuthApplication2 `json:"oauth_applications,omitempty"`
+	OauthApplications map[string]OAuthApplication2 `json:"oauth_applications,omitzero"`
 	// Default OAuth application used by generated products.
 	OauthApplication     *string                `json:"oauth_application,omitempty"`
 	IdentityVerification *IdentityVerification2 `json:"identity_verification,omitempty"`
 	// Base URL of a custom browser-approval backend implementing the start, status, and revoke contract. Used only when OAuth is not configured.
 	ApprovalURL *string `json:"approval_url,omitempty"`
 	// Authentication selections keyed by generated API environment name.
-	Environments map[string]AuthenticationEnvironment2 `json:"environments,omitempty"`
+	Environments map[string]AuthenticationEnvironment2 `json:"environments,omitzero"`
 	// Environment variables the generated CLI, MCP server, and SDK environment fallbacks read, keyed by security scheme name. A string names the token or key variable; a Basic scheme takes { username, password }. Wins over the scheme's x-typeship-env extension. Without either, names derive from the package and scheme.
-	CredentialVariables map[string]AuthenticationConfig2CredentialVariablesValue `json:"credential_variables,omitempty"`
+	CredentialVariables map[string]AuthenticationConfig2CredentialVariablesValue `json:"credential_variables,omitzero"`
 	// Whether a parameter carries the operation's credential, keyed by operationId, "METHOD /path", or "*" for every operation, then by the parameter's wire name. true leaves the parameter out of generated signatures, CLI flags, and MCP tool input, because the configured credential already reaches the API; false keeps it. Wins over the parameter's x-typeship-credential extension and the generator's inference.
-	CredentialParameters map[string]map[string]bool `json:"credential_parameters,omitempty"`
+	CredentialParameters map[string]map[string]bool `json:"credential_parameters,omitzero"`
 }
 
 // OAuthServer2 is an API model. Authorization-server metadata used by generated OAuth flows. Secrets and runtime credentials are never accepted here.
@@ -4399,7 +4442,7 @@ type OAuthServer2 struct {
 	// Device-authorization endpoint override.
 	DeviceAuthorizationURL *string `json:"device_authorization_url,omitempty"`
 	// Default scopes requested during login.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 	// Default audience included in authorization and token requests.
 	Audience *string `json:"audience,omitempty"`
 	// Protected API resource included in authorization and token requests.
@@ -4435,7 +4478,7 @@ type IdentityVerification2 struct {
 // AuthenticationEnvironment2 is an API model. OAuth application and request-value overrides for one named API environment.
 type AuthenticationEnvironment2 struct {
 	OauthApplication *string  `json:"oauth_application,omitempty"`
-	Scopes           []string `json:"scopes,omitempty"`
+	Scopes           []string `json:"scopes,omitzero"`
 	Audience         *string  `json:"audience,omitempty"`
 	Resource         *string  `json:"resource,omitempty"`
 }
@@ -4543,9 +4586,9 @@ type MCPBehavior2 struct {
 	// Guidance appended to the MCP server's instructions, which agents read once when they connect (server/discover): what to call first, conventions the spec does not state, what not to do. Carried by the package's server and the hosted endpoint alike.
 	Instructions *string `json:"instructions,omitempty"`
 	// Hand-written MCP tool descriptions keyed by operationId or "METHOD /path". Each replaces the text typeship derives for that operation (summary, first sentence, method and path, deprecation and auth notes). For flows the spec cannot describe, such as a multi-step upload. Keys that match no operation are reported as generation warnings.
-	ToolDescriptions map[string]string `json:"tool_descriptions,omitempty"`
+	ToolDescriptions map[string]string `json:"tool_descriptions,omitzero"`
 	// Exact name-or-ID resolver overrides keyed first by the target operationId or "METHOD /path", then by its wire argument name. A resolver names one read collection operation plus 1-4 item fields to match case-insensitively; false opts that argument out of strict inference.
-	ReferenceResolvers map[string]map[string]MCPBehavior2ReferenceResolversValueValue `json:"reference_resolvers,omitempty"`
+	ReferenceResolvers map[string]map[string]MCPBehavior2ReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
 }
 
 // MCPBehavior2Access is an API model. Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
@@ -4557,7 +4600,7 @@ type MCPBehavior2Access struct {
 	// Public signing-key endpoint. Omit to discover it from the issuer.
 	JwksURL *string `json:"jwks_url,omitempty"`
 	// Minimum scopes required to connect to the self-hosted MCP server.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 }
 
 // MCPBehavior2ReferenceResolversValueValue is one of bool, ReferenceResolver.

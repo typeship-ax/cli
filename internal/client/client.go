@@ -340,7 +340,9 @@ func credentialOptionsOnly(opts []Option) error {
 
 // RawAuth selects the credentials one raw request carries. The nil
 // value uses the API's default: the root security requirement when the
-// spec declares exactly one alternative, otherwise no credential.
+// spec declares exactly one alternative; without root security, the
+// schemes every operation that takes a credential shares; otherwise no
+// credential.
 type RawAuth struct {
 	// Scheme names one security scheme this API declares, exactly as the
 	// spec named it; Raw sends that scheme's credential and no other.
@@ -387,10 +389,9 @@ var rawAPIMethods = map[string]bool{
 	"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true,
 }
 
-// rawDefaultSecurity is nil: this spec's root security is absent or
-// ambiguous, so a raw request stays unauthenticated unless the
-// caller picks a scheme with RawAuth.
-var rawDefaultSecurity []map[string][]string
+// rawDefaultSecurity is the API's default security requirement; a
+// raw request authenticates with it when the caller does not choose.
+var rawDefaultSecurity = []map[string][]string{{"apiKey": {}}}
 
 // rawSchemeSecurity maps each generated scheme name to the security
 // requirement that selects exactly that scheme's credential.

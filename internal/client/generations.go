@@ -30,6 +30,8 @@ type GenerationsListParams struct {
 	TargetID *TargetID `json:"-"`
 	// Status Only Generations with this status.
 	Status *GenerationStatus `json:"-"`
+	// Type Only Generations of this Target type.
+	Type *TargetType `json:"-"`
 }
 
 // Get a Generation.
@@ -80,6 +82,9 @@ func (s *GenerationsService) List(ctx context.Context, params *GenerationsListPa
 		}
 		if params.Status != nil {
 			query["status"] = *params.Status
+		}
+		if params.Type != nil {
+			query["type"] = *params.Type
 		}
 	}
 	req := request{

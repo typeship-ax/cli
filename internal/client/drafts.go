@@ -23,6 +23,8 @@ type DraftsListParams struct {
 	Limit *int64 `json:"-"`
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
+	// ProjectID Only Drafts of Targets in this Project.
+	ProjectID *ProjectID `json:"-"`
 	// TargetID Only Drafts of this Target.
 	TargetID *TargetID `json:"-"`
 	// Status Only Drafts with this status.
@@ -39,6 +41,8 @@ type DraftsGetParams struct {
 type DraftsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
+	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
+	IdempotencyKey *string `json:"-"`
 }
 
 // List Drafts.
@@ -62,6 +66,9 @@ func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts
 		}
 		if params.Cursor != nil {
 			query["cursor"] = *params.Cursor
+		}
+		if params.ProjectID != nil {
+			query["project_id"] = *params.ProjectID
 		}
 		if params.TargetID != nil {
 			query["target_id"] = *params.TargetID
@@ -134,15 +141,19 @@ func (s *DraftsService) Update(ctx context.Context, draftID string, body DraftUp
 		if params.IfMatch != nil {
 			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
 		}
+		if params.IdempotencyKey != nil {
+			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+		}
 	}
 	req := request{
-		Method:    "PATCH",
-		Path:      fmt.Sprintf("/drafts/%s", url.PathEscape(draftID)),
-		Headers:   headers,
-		Body:      body,
-		Errors:    map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:  []map[string][]string{{"apiKey": {}}},
-		SchemaKey: "drafts.update",
+		Method:            "PATCH",
+		Path:              fmt.Sprintf("/drafts/%s", url.PathEscape(draftID)),
+		Headers:           headers,
+		Body:              body,
+		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
+		Security:          []map[string][]string{{"apiKey": {}}},
+		SchemaKey:         "drafts.update",
+		IdempotencyHeader: "Idempotency-Key",
 	}
 	var out DraftResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {

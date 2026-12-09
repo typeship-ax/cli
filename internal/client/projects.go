@@ -33,6 +33,8 @@ type ProjectsListParams struct {
 type ProjectsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
+	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
+	IdempotencyKey *string `json:"-"`
 }
 
 // ProjectsDeleteParams are the inputs for ProjectsService.Delete.
@@ -159,15 +161,19 @@ func (s *ProjectsService) Update(ctx context.Context, projectID string, body Upd
 		if params.IfMatch != nil {
 			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
 		}
+		if params.IdempotencyKey != nil {
+			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+		}
 	}
 	req := request{
-		Method:    "PATCH",
-		Path:      fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
-		Headers:   headers,
-		Body:      body,
-		Errors:    map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
-		Security:  []map[string][]string{{"apiKey": {}}},
-		SchemaKey: "projects.update",
+		Method:            "PATCH",
+		Path:              fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
+		Headers:           headers,
+		Body:              body,
+		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
+		Security:          []map[string][]string{{"apiKey": {}}},
+		SchemaKey:         "projects.update",
+		IdempotencyHeader: "Idempotency-Key",
 	}
 	var out ProjectResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {

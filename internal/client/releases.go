@@ -21,6 +21,10 @@ type ReleasesListParams struct {
 	Limit *int64 `json:"-"`
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
+	// ProjectID Only Releases of Targets in this Project.
+	ProjectID *ProjectID `json:"-"`
+	// ReleaseChannel Only Releases on this channel.
+	ReleaseChannel *ReleaseChannel `json:"-"`
 	// TargetID Only releases of this Target.
 	TargetID *TargetID `json:"-"`
 }
@@ -50,6 +54,12 @@ func (s *ReleasesService) List(ctx context.Context, params *ReleasesListParams, 
 		}
 		if params.Cursor != nil {
 			query["cursor"] = *params.Cursor
+		}
+		if params.ProjectID != nil {
+			query["project_id"] = *params.ProjectID
+		}
+		if params.ReleaseChannel != nil {
+			query["release_channel"] = *params.ReleaseChannel
 		}
 		if params.TargetID != nil {
 			query["target_id"] = *params.TargetID

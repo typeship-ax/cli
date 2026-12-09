@@ -383,8 +383,8 @@ func TestOperationRouting(t *testing.T) {
 }
 
 // TestOperationHelpMetadata checks that each operation's help names the
-// command, every positional argument and flag, and the confirmation flag of a
-// destructive operation.
+// command, every positional argument and flag, and the confirmation flag of an
+// operation that asks for one.
 func TestOperationHelpMetadata(t *testing.T) {
 	for _, op := range ops {
 		name := op.Resource + " " + op.Command
@@ -400,8 +400,8 @@ func TestOperationHelpMetadata(t *testing.T) {
 				t.Errorf("%s: help does not mention %s", name, want)
 			}
 		}
-		if op.Safety == "destructive" && !strings.Contains(op.Help, "--yes") {
-			t.Errorf("%s: destructive help does not mention --yes", name)
+		if needsConfirmation(op) && !strings.Contains(op.Help, "--yes") {
+			t.Errorf("%s: help of a command that asks for confirmation does not mention --yes", name)
 		}
 	}
 }
@@ -873,8 +873,9 @@ func TestNamedCredentialAlternativesPreflight(t *testing.T) {
 	}
 }
 
-// TestDestructiveConfirmation checks that every destructive operation asks
-// for confirmation instead of sending its request.
+// TestDestructiveConfirmation checks that every operation that asks for
+// confirmation (destructive, or recommended by the spec) does so instead of
+// sending its request.
 func TestDestructiveConfirmation(t *testing.T) {
 	offline(t)
 	for _, flag := range authScalarFlags {
@@ -897,14 +898,14 @@ func TestDestructiveConfirmation(t *testing.T) {
 	}
 	checked := 0
 	for _, op := range ops {
-		if op.Safety != "destructive" {
+		if !needsConfirmation(op) {
 			continue
 		}
 		checked++
 		expectFailure(t, 2, "CONFIRMATION_REQUIRED", commandLine(op, samplePositionals(op)...)...)
 	}
 	if checked == 0 {
-		t.Skip("this CLI has no destructive operations")
+		t.Skip("this CLI has no operations that ask for confirmation")
 	}
 }
 

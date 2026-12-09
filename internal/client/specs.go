@@ -15,6 +15,16 @@ type SpecsService struct {
 	core *core
 }
 
+// SpecsListParams are the inputs for SpecsService.List.
+type SpecsListParams struct {
+	// Limit Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid.
+	Limit *int64 `json:"-"`
+	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
+	Cursor *string `json:"-"`
+	// ProjectID Only the Spec of this Project.
+	ProjectID *ProjectID `json:"-"`
+}
+
 // SpecsUpdateParams are the inputs for SpecsService.Update.
 type SpecsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
@@ -29,10 +39,54 @@ type SpecsRefreshParams struct {
 	IdempotencyKey *string `json:"-"`
 }
 
+// List Specs.
+//
+// Lists the organization's Specs, newest first. Each Project has one Spec.
+//
+// GET /specs
+//
+// Returns an iterator that fetches pages lazily:
+//
+//	it := client.Specs.List(ctx, nil)
+//	for it.Next() {
+//		item := it.Value()
+//	}
+//	if err := it.Err(); err != nil { ... }
+func (s *SpecsService) List(ctx context.Context, params *SpecsListParams, opts ...RequestOption) *Iter[Spec] {
+	query := map[string]any{}
+	if params != nil {
+		if params.Limit != nil {
+			query["limit"] = *params.Limit
+		}
+		if params.Cursor != nil {
+			query["cursor"] = *params.Cursor
+		}
+		if params.ProjectID != nil {
+			query["project_id"] = *params.ProjectID
+		}
+	}
+	req := request{
+		Method:     "GET",
+		Path:       "/specs",
+		Query:      query,
+		Security:   []map[string][]string{{"apiKey": {}}},
+		SchemaKey:  "specs.list",
+		Idempotent: true,
+	}
+	return newIter[Spec](ctx, s.core, req, opts, pageConfig{
+		Style:           "cursor",
+		ItemsField:      "data",
+		CursorParam:     "cursor",
+		NextCursorField: "next_cursor",
+		HasMoreField:    "has_more",
+		LimitParam:      "limit",
+	})
+}
+
 // Get a Spec.
 //
 // GET /specs/{spec_id}
-func (s *SpecsService) Get(ctx context.Context, specID string, opts ...RequestOption) (*Spec, error) {
+func (s *SpecsService) Get(ctx context.Context, specID string, opts ...RequestOption) (*SpecResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/specs/%s", url.PathEscape(specID)),
@@ -40,7 +94,7 @@ func (s *SpecsService) Get(ctx context.Context, specID string, opts ...RequestOp
 		SchemaKey:  "specs.get",
 		Idempotent: true,
 	}
-	var out Spec
+	var out SpecResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
 		return nil, err
 	}
@@ -62,7 +116,7 @@ func (s *SpecsService) Get(ctx context.Context, specID string, opts ...RequestOp
 // PATCH /specs/{spec_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdateRequest, params *SpecsUpdateParams, opts ...RequestOption) (*Spec, error) {
+func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdateRequest, params *SpecsUpdateParams, opts ...RequestOption) (*SpecWriteResponse, error) {
 	headers := map[string]string{}
 	if params != nil {
 		if params.IfMatch != nil {
@@ -82,7 +136,7 @@ func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdat
 		SchemaKey:         "specs.update",
 		IdempotencyHeader: "Idempotency-Key",
 	}
-	var out Spec
+	var out SpecWriteResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
 		return nil, err
 	}
@@ -94,7 +148,7 @@ func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdat
 // Fetches the configured source now and creates a new Spec Revision only when its content changes. Diagnostics then reads that revision. If automatic generation is enabled and the refreshed Spec differs from the one last generated, refresh queues generation for active Targets. An unchanged Spec queues nothing; use `POST /projects/{project_id}/generate` to force generation. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.
 //
 // POST /specs/{spec_id}/refresh
-func (s *SpecsService) Refresh(ctx context.Context, specID string, params *SpecsRefreshParams, opts ...RequestOption) (*Spec, error) {
+func (s *SpecsService) Refresh(ctx context.Context, specID string, params *SpecsRefreshParams, opts ...RequestOption) (*SpecWriteResponse, error) {
 	headers := map[string]string{}
 	if params != nil {
 		if params.IdempotencyKey != nil {
@@ -110,7 +164,7 @@ func (s *SpecsService) Refresh(ctx context.Context, specID string, params *Specs
 		SchemaKey:         "specs.refresh",
 		IdempotencyHeader: "Idempotency-Key",
 	}
-	var out Spec
+	var out SpecWriteResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
 		return nil, err
 	}

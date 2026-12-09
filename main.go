@@ -947,7 +947,7 @@ func failureNextStep(code string, api *sdk.APIError, retry, unknown bool, scopes
 	case "NO_AUTH":
 		return credentialSetupStep("No credential was sent.")
 	case "AUTH_INVALID":
-		return credentialSetupStep("The credential was rejected; it may be expired, revoked, or for another environment.")
+		return credentialSetupStep(credentialRejectedStep)
 	case "PERMISSION_DENIED":
 		return "The credential is valid but lacks access to this operation or resource. Ask an administrator for access, or use a credential that has it; retrying unchanged will fail again."
 	case "PLAN_LIMIT":
@@ -1046,6 +1046,9 @@ func redirectReason(err error, status int) string {
 	return "unfollowable"
 }
 
+// credentialRejectedStep opens the step for a refused credential.
+const credentialRejectedStep = "The credential was rejected; it may be expired, revoked, or for another environment."
+
 // credentialSetupStep names how this CLI accepts a credential.
 func credentialSetupStep(prefix string) string {
 	envs := []string{}
@@ -1080,6 +1083,35 @@ func credentialPresent(args []string) bool {
 		return true
 	}
 	return (stored.OAuth != nil && stored.OAuth.AccessToken != "") || authFlagValue(args, "--username") != "" || authFlagValue(args, "--password") != "" || os.Getenv(authPrefix+"_USERNAME") != "" || os.Getenv(authPrefix+"_PASSWORD") != "" || (stored.Basic.Username != "" && stored.Basic.Password != "")
+}
+
+// responseFailure is the API error for a failed response the CLI read
+// itself instead of through the SDK, such as a relay mint, so it reports as
+// a command's failure does: the API's code, message, retryable flag, steps,
+// docs page, and request ID. idempotent reports that sending the request
+// again cannot apply it twice.
+func responseFailure(response *http.Response, body []byte, idempotent bool) *sdk.APIError {
+	requestID := ""
+	var probe map[string]any
+	if json.Unmarshal(body, &probe) == nil {
+		requestID, _ = probe["request_id"].(string)
+	}
+	for _, name := range []string{"Request-Id", "X-Request-Id"} {
+		if requestID == "" {
+			requestID = response.Header.Get(name)
+		}
+	}
+	failure := &sdk.APIError{Status: response.StatusCode, Body: body, RequestID: requestID, Attempts: 1, Idempotent: idempotent}
+	// Retry-After is seconds or an HTTP date.
+	if value := strings.TrimSpace(response.Header.Get("Retry-After")); value != "" {
+		if seconds, err := strconv.Atoi(value); err == nil && seconds >= 0 {
+			at := time.Now().Add(time.Duration(seconds) * time.Second)
+			failure.RetryAt = &at
+		} else if at, err := http.ParseTime(value); err == nil {
+			failure.RetryAt = &at
+		}
+	}
+	return failure
 }
 
 // errorDetail returns redacted structured API error metadata when available,
@@ -1213,6 +1245,52 @@ func nextFlagValue(value any) string {
 		}
 	}
 	return fmt.Sprint(normalized)
+}
+
+// invocation holds the arguments of this run as typed, global flags included,
+// so a next step can repeat the exact command.
+var invocation []string
+
+// confirmationSteps are the next steps for CONFIRMATION_REQUIRED: this
+// invocation as one shell command with --yes added before any "--", so it
+// runs as written. Credential flags the CLI reads are left out, since failure
+// envelopes redact their values, and a second step names them. When another
+// argument would be redacted too, the command cannot be shown as typed, so
+// the step says to add --yes instead.
+func confirmationSteps() []string {
+	secrets := credentialValues(invocation)
+	parts := []string{bin}
+	omitted := []string{}
+	confirmed := false
+	for i := 0; i < len(invocation); i++ {
+		arg := invocation[i]
+		if arg == "--" && !confirmed {
+			parts = append(parts, "--yes")
+			confirmed = true
+		}
+		if !confirmed && strings.HasPrefix(arg, "--") {
+			name, _, inline := strings.Cut(arg[2:], "=")
+			if containsStr(authFlags, name) && credentialFlag(name) {
+				omitted = append(omitted, "--"+name)
+				if !inline && i+1 < len(invocation) && !strings.HasPrefix(invocation[i+1], "-") {
+					i++
+				}
+				continue
+			}
+		}
+		if redactWith(arg, secrets) != arg {
+			return []string{"If the change is intended, run the same command again with --yes."}
+		}
+		parts = append(parts, shellQuote(arg))
+	}
+	if !confirmed {
+		parts = append(parts, "--yes")
+	}
+	steps := []string{"If the change is intended, run: " + strings.Join(parts, " ")}
+	if len(omitted) > 0 {
+		steps = append(steps, "That command leaves out "+strings.Join(omitted, ", ")+"; add it back, or set the credential in the environment.")
+	}
+	return steps
 }
 
 func shellQuote(value string) string {
@@ -1577,6 +1655,7 @@ func main() {
 // level, per https://clig.dev — primary output on stdout, diagnostics
 // on stderr, 0 on success, 1 on an SDK/API error, 2 on a usage error.
 func run(args []string, stdout, stderr io.Writer) int {
+	invocation = append([]string(nil), args...)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	ctx = withNamedCredentialSourceCache(ctx)
@@ -1717,8 +1796,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return writeFailure(args, stdout, stderr, code, message, nil, []string{fmt.Sprintf("Run '%s %s %s --help' for the flags this command takes.", bin, args[0], args[1])}, 2)
 	}
-	if op.Safety == "destructive" && !dryRun && !hasFlag(args, "--yes") && !hasFlag(args, "--force") && !hasFlag(args, "-y") {
-		return writeFailure(args, stdout, stderr, "CONFIRMATION_REQUIRED", "destructive operation requires --yes confirmation", nil, []string{fmt.Sprintf("rerun with '%s --yes'", strings.Join(args[:2], " "))}, 2)
+	if needsConfirmation(*op) && !dryRun && !hasFlag(args, "--yes") && !hasFlag(args, "--force") && !hasFlag(args, "-y") {
+		message := "destructive operation requires --yes confirmation"
+		if op.Safety != "destructive" {
+			message = "this operation requires --yes confirmation"
+		}
+		return writeFailure(args, stdout, stderr, "CONFIRMATION_REQUIRED", message, nil, confirmationSteps(), 2)
 	}
 	pathParameters := pathParams(*op)
 	missingPathArgument := len(positionals) > len(pathParameters)

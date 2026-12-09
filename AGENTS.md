@@ -26,13 +26,13 @@ petstore Spec is a runnable sample.
 
 ## Using the CLI
 - `typeship <resource> <command>` calls an API operation; `typeship docs search <term> --json` finds operations and guides as structured data; `typeship docs <resource> <command>` returns JSON operation metadata. Read `api.json` for complete input and output schemas.
-- Path parameters are positional; other inputs are flags. JSON goes to stdout and exit codes are 0/1/2. Errors are one JSON envelope on stderr: `{status, issues: [{category, code?, message}], next_steps, retryable, detail}`; branch on `issues[].category` (or `issues[].code`, the API's own error code when it sent one), follow `next_steps`, and retry only when `retryable` is true. Every operation classified as destructive requires `--force` (or `--yes`).
+- Path parameters are positional; other inputs are flags. JSON goes to stdout and exit codes are 0/1/2. Errors are one JSON envelope on stderr: `{status, issues: [{category, code?, message}], next_steps, retryable, detail}`; branch on `issues[].category` (or `issues[].code`, the API's own error code when it sent one), follow `next_steps`, and retry only when `retryable` is true. Every operation classified as destructive, or marked `confirmation_required` in `api.json`, requires `--force` (or `--yes`).
 - `typeship agent-guide --format json` explains the conventions; `typeship help --json` is the command surface as data; `typeship doctor` checks the setup. Read `typeship init --help` before setup: it can store credentials and update agent instructions. Choose the scope the task requires.
 
 ## Safety
 - Read credentials from the environment or a secret store. Never hard-code them, print them, or put them in URLs or command arguments.
-- Check an operation's `safety` in `api.json` before calling it. Confirm with the user before running a `write` or `destructive` operation they did not ask for.
-- Destructive commands stop for confirmation unless `--force` (or `--yes`) is passed. Pass it only when the user asked for that change.
+- Check an operation's `safety` and `confirmation_required` in `api.json` before calling it. Confirm with the user before running a `write` or `destructive` operation they did not ask for.
+- Destructive commands, and commands marked `confirmation_required`, stop for confirmation unless `--force` (or `--yes`) is passed. Pass it only when the user asked for that change.
 - Keep results small: select only the fields you need with `--fields` (CLI).
 
 ## Documentation

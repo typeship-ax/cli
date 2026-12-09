@@ -458,16 +458,16 @@ func TestAPIKeysGet(t *testing.T) {
 	expectFields(t, result, `{"id":"id_123","object":"api_key","name":"example"}`)
 }
 
-// TestErrorStatusReturnsItsType maps HTTP 401 to *UnauthorizedError with the API's code and request id.
+// TestErrorStatusReturnsItsType maps HTTP 400 to *BadRequestError with the API's code and request id.
 func TestErrorStatusReturnsItsType(t *testing.T) {
-	stub := newStub(t, stubReply{status: 401, body: `{"code":"test_error","message":"expected failure","request_id":"req_error_body_test"}`, header: map[string]string{"Request-Id": `req_error_stale`}})
+	stub := newStub(t, stubReply{status: 400, body: `{"code":"test_error","message":"expected failure","request_id":"req_error_body_test"}`, header: map[string]string{"Request-Id": `req_error_stale`}})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	_, err := client.Organization.Get(context.Background())
-	var apiErr *apiclient.UnauthorizedError
+	var apiErr *apiclient.BadRequestError
 	if !errors.As(err, &apiErr) {
-		t.Fatalf("error = %v, want *UnauthorizedError", err)
+		t.Fatalf("error = %v, want *BadRequestError", err)
 	}
-	if apiErr.Status != 401 || apiErr.Code != "test_error" || apiErr.RequestID != "req_error_body_test" || apiErr.Message != "expected failure" {
+	if apiErr.Status != 400 || apiErr.Code != "test_error" || apiErr.RequestID != "req_error_body_test" || apiErr.Message != "expected failure" {
 		t.Fatalf("error = status %d, code %q, request id %q, message %q", apiErr.Status, apiErr.Code, apiErr.RequestID, apiErr.Message)
 	}
 	if got := len(stub.requests); got != 1 {

@@ -264,7 +264,7 @@ type GraphqlSettings struct {
 	Auth *Auth `json:"auth,omitempty"`
 	// Header carrying the key when auth is api_key or api_key_or_bearer. Required for those modes; Typeship does not invent a vendor-specific header name.
 	APIKeyHeader *string `json:"api_key_header,omitempty"`
-	// The API's name; drives the package and client names ("Acme" gives acme and AcmeClient). Defaults to a name derived from the endpoint's host.
+	// The API's name; drives the package and client names ("Acme" gives acme and AcmeClient). Defaults to a name derived from the endpoint's host, else the Project's name.
 	Title *string `json:"title,omitempty"`
 	// JSON representation of each custom scalar, keyed by GraphQL scalar name. Unmapped scalars generate as the language's untyped JSON value and produce a warning. Unmatched keys warn.
 	Scalars map[string]Scalars `json:"scalars,omitzero"`
@@ -2506,7 +2506,7 @@ type GraphqlSettingsResponse struct {
 	Auth *Auth `json:"auth,omitempty"`
 	// Header carrying the key when auth is api_key or api_key_or_bearer. Required for those modes; Typeship does not invent a vendor-specific header name.
 	APIKeyHeader *string `json:"api_key_header,omitempty"`
-	// The API's name; drives the package and client names ("Acme" gives acme and AcmeClient). Defaults to a name derived from the endpoint's host.
+	// The API's name; drives the package and client names ("Acme" gives acme and AcmeClient). Defaults to a name derived from the endpoint's host, else the Project's name.
 	Title *string `json:"title,omitempty"`
 	// JSON representation of each custom scalar, keyed by GraphQL scalar name. Unmapped scalars generate as the language's untyped JSON value and produce a warning. Unmatched keys warn.
 	Scalars map[string]Scalars `json:"scalars,omitzero"`

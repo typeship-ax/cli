@@ -1181,6 +1181,10 @@ func encodeWithFields(req request, fields map[string]any) ([]byte, string, error
 		kind = "json"
 	}
 	generic, _ := jsonShape(body)
+	if generic == nil {
+		// A nil params pointer: no field set.
+		body, generic = map[string]any{}, map[string]any{}
+	}
 	if _, ok := generic.(map[string]any); !ok || (kind != "json" && kind != "form") {
 		return nil, "", fmt.Errorf("WithRequestBodyField needs a JSON or form body that is an object; %s %s sends a %s body", req.Method, req.Path, kind)
 	}
@@ -1209,13 +1213,17 @@ func withQueryValues(endpoint string, values map[string]string) (string, error) 
 // to the body (stream: true), merged over the caller's.
 func encodeBody(body any, kind string, contentType string, encoding map[string]fieldEncoding, extra ...map[string]any) ([]byte, string, error) {
 	if len(extra) > 0 && len(extra[0]) > 0 && kind != "multipart" {
-		if generic, ok := jsonShape(body); ok {
-			if fields, ok := generic.(map[string]any); ok {
-				for name, value := range extra[0] {
-					fields[name] = value
-				}
-				body = fields
+		generic, ok := jsonShape(body)
+		// A nil params pointer (no field set) is an empty body: the stream
+		// fields still go.
+		if ok && generic == nil {
+			generic = map[string]any{}
+		}
+		if fields, ok := generic.(map[string]any); ok {
+			for name, value := range extra[0] {
+				fields[name] = value
 			}
+			body = fields
 		}
 	}
 	if body == nil {

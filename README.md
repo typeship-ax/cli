@@ -2,7 +2,7 @@
 
 CLI for the Typeship API. [Command reference](./api.md)
 
-Resolve an OpenAPI or GraphQL Spec, diagnose it, and keep every selected CLI, MCP, and SDK Target current.
+Resolve an OpenAPI or GraphQL Spec and keep every selected CLI, MCP, and SDK Target current.
 
 ## Installation
 

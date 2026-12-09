@@ -90,11 +90,9 @@ func (s *DeliveriesService) Create(ctx context.Context, body DeliveryCreateReque
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Deliveries.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Deliveries.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *DeliveriesService) List(ctx context.Context, params *DeliveriesListParams, opts ...RequestOption) *Iter[Delivery] {
 	query := map[string]any{}
 	if params != nil {

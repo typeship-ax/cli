@@ -53,11 +53,9 @@ type DraftsUpdateParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Drafts.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Drafts.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts ...RequestOption) *Iter[Draft] {
 	query := map[string]any{}
 	if params != nil {

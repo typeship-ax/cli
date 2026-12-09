@@ -31,11 +31,9 @@ type GenerationsFilesListParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Generations.Files.List(ctx, id, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Generations.Files.List(ctx, id, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *GenerationsFilesService) List(ctx context.Context, generationID string, params *GenerationsFilesListParams, opts ...RequestOption) *Iter[File] {
 	query := map[string]any{}
 	if params != nil {

@@ -48,6 +48,8 @@ type requestConfig struct {
 	timeout    time.Duration
 	maxRetries *int
 	headers    map[string]string
+	query      map[string]string
+	bodyFields map[string]any
 	response   *APIResponse
 }
 
@@ -112,6 +114,31 @@ func WithRequestHeader(name, value string) RequestOption {
 			c.headers = map[string]string{}
 		}
 		c.headers[name] = value
+	}
+}
+
+// WithRequestQuery sets a query parameter on one call, replacing the call's
+// own value for that name: for a parameter the API added after this SDK
+// was generated.
+func WithRequestQuery(name, value string) RequestOption {
+	return func(c *requestConfig) {
+		if c.query == nil {
+			c.query = map[string]string{}
+		}
+		c.query[name] = value
+	}
+}
+
+// WithRequestBodyField sets a field of one call's JSON or form body,
+// replacing the call's own value for that name: for a field the API added
+// after this SDK was generated. Request validation does not see it. A call
+// without a body gets one; a body that is not an object returns an error.
+func WithRequestBodyField(name string, value any) RequestOption {
+	return func(c *requestConfig) {
+		if c.bodyFields == nil {
+			c.bodyFields = map[string]any{}
+		}
+		c.bodyFields[name] = value
 	}
 }
 
@@ -302,6 +329,21 @@ func NullableValue[T any](v T) *Nullable[T] { return &Nullable[T]{value: v} }
 // NullableNull returns a nullable field that marshals as JSON null.
 func NullableNull[T any]() *Nullable[T] { return &Nullable[T]{null: true} }
 
+// Get returns the value and true, or the zero value and false when the
+// field is null or omitted. Decoding leaves a null field nil, as
+// encoding/json does with every pointer, so a response reads both the same:
+//
+//	if name, ok := project.Description.Get(); ok {
+//		fmt.Println(name)
+//	}
+func (n *Nullable[T]) Get() (T, bool) {
+	if n == nil || n.null {
+		var zero T
+		return zero, false
+	}
+	return n.value, true
+}
+
 // MarshalJSON preserves the explicit-null state on the wire.
 func (n Nullable[T]) MarshalJSON() ([]byte, error) {
 	if n.null {
@@ -449,8 +491,11 @@ type request struct {
 	DeepObjectQuery []string
 	Headers         map[string]string
 	Body            any
-	BodyKind        string
-	ContentType     string
+	// OptionalBody marks a body the operation may omit: one with no field
+	// set is not sent, as the TypeScript and Python SDKs leave it out.
+	OptionalBody bool
+	BodyKind     string
+	ContentType  string
 	// BodyEncoding is the media type's per-field encoding: a multipart
 	// part's Content-Type, or how a form array is written (delimited or
 	// deepObject).
@@ -508,6 +553,9 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 	if err != nil {
 		return err
 	}
+	if req.OptionalBody && (len(payload) == 0 || string(payload) == "{}") {
+		payload, contentType, req.Body = nil, "", nil
+	}
 
 	var opSchema struct {
 		Req json.RawMessage
@@ -533,6 +581,11 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		}
 	}
 
+	if len(cfg.bodyFields) > 0 {
+		if payload, contentType, err = encodeWithFields(req, cfg.bodyFields); err != nil {
+			return err
+		}
+	}
 	// One key per logical call, reused across retries — the point of
 	// idempotency keys.
 	idempotencyKey := ""
@@ -585,6 +638,9 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			}
 		} else {
 			endpoint, err = c.buildURL(ctx, req.Path, req.Query, req.DeepObjectQuery, req.Credentials.Query)
+		}
+		if err == nil {
+			endpoint, err = withQueryValues(endpoint, cfg.query)
 		}
 		if err != nil {
 			return err
@@ -1107,6 +1163,46 @@ func delimited(value any, separator string) any {
 		parts = append(parts, fmt.Sprint(item))
 	}
 	return strings.Join(parts, separator)
+}
+
+// encodeWithFields encodes a request's body with extra fields set
+// (WithRequestBodyField, a stream twin's flag), making an object body when
+// the call has none. Only a JSON or form body that is an object takes them.
+func encodeWithFields(req request, fields map[string]any) ([]byte, string, error) {
+	if method := strings.ToUpper(req.Method); method == http.MethodGet || method == http.MethodHead {
+		return nil, "", fmt.Errorf("WithRequestBodyField cannot be sent with a %s request, which has no body", method)
+	}
+	body := req.Body
+	if body == nil {
+		body = map[string]any{}
+	}
+	kind := req.BodyKind
+	if kind == "" {
+		kind = "json"
+	}
+	generic, _ := jsonShape(body)
+	if _, ok := generic.(map[string]any); !ok || (kind != "json" && kind != "form") {
+		return nil, "", fmt.Errorf("WithRequestBodyField needs a JSON or form body that is an object; %s %s sends a %s body", req.Method, req.Path, kind)
+	}
+	return encodeBody(body, kind, req.ContentType, req.BodyEncoding, fields)
+}
+
+// withQueryValues sets per-call query values (WithRequestQuery) on a built
+// URL, replacing any value it already has for those names.
+func withQueryValues(endpoint string, values map[string]string) (string, error) {
+	if len(values) == 0 {
+		return endpoint, nil
+	}
+	parsed, err := url.Parse(endpoint)
+	if err != nil {
+		return "", err
+	}
+	query := parsed.Query()
+	for name, value := range values {
+		query.Set(name, value)
+	}
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), nil
 }
 
 // encodeBody writes a request body. extra holds fields a streaming twin adds

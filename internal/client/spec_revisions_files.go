@@ -31,11 +31,9 @@ type SpecRevisionsFilesListParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.SpecRevisions.Files.List(ctx, id, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.SpecRevisions.Files.List(ctx, id, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *SpecRevisionsFilesService) List(ctx context.Context, specRevisionID string, params *SpecRevisionsFilesListParams, opts ...RequestOption) *Iter[SpecRevisionFile] {
 	query := map[string]any{}
 	if params != nil {

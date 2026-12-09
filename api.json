@@ -1487,63 +1487,6 @@
                     "type": "null"
                   }
                 ]
-              },
-              "diagnostic_policy": {
-                "description": "Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed rule or location exceptions.",
-                "properties": {
-                  "fail_on": {
-                    "enum": [
-                      "never",
-                      "error",
-                      "warning"
-                    ],
-                    "description": "Severity threshold that fails the API change review check.",
-                    "default": "error",
-                    "type": "string"
-                  },
-                  "only_new": {
-                    "description": "Enforce only occurrences introduced by the proposed source change.",
-                    "default": true,
-                    "type": "boolean"
-                  },
-                  "suppressions": {
-                    "default": [],
-                    "maxItems": 100,
-                    "items": {
-                      "properties": {
-                        "rule_id": {
-                          "maxLength": 160,
-                          "type": "string"
-                        },
-                        "path": {
-                          "description": "Exact schema coordinate. Omit only to suppress every occurrence of the rule.",
-                          "maxLength": 4096,
-                          "type": "string"
-                        },
-                        "reason": {
-                          "description": "The reviewed product decision behind this exception.",
-                          "minLength": 1,
-                          "maxLength": 500,
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "rule_id",
-                        "reason"
-                      ],
-                      "additionalProperties": false,
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "fail_on",
-                  "only_new",
-                  "suppressions"
-                ],
-                "additionalProperties": false,
-                "type": "object"
               }
             },
             "required": [
@@ -4036,35 +3979,6 @@
                     }
                   ]
                 },
-                "diagnostic_policy": {
-                  "description": "Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed rule or location exceptions.",
-                  "properties": {
-                    "fail_on": {
-                      "enum": [
-                        "never",
-                        "error",
-                        "warning"
-                      ],
-                      "description": "Severity threshold that fails the API change review check.",
-                      "default": "error",
-                      "type": "string"
-                    },
-                    "only_new": {
-                      "description": "Enforce only occurrences introduced by the proposed source change.",
-                      "default": true,
-                      "type": "boolean"
-                    },
-                    "suppressions": {
-                      "default": [],
-                      "maxItems": 100,
-                      "items": {
-                        "type": "object"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "type": "object"
-                },
                 "revision_latest_id": {
                   "anyOf": [
                     {
@@ -4267,7 +4181,7 @@
           },
           "patches": {
             "items": {
-              "description": "A fix applied to the resolved Spec before generation.",
+              "description": "A fix applied to the resolved Spec before generation. Paths are JSON\nPointers into the document. A patch whose target no longer exists is\nskipped and reported as a warning on the generation, never silently.",
               "examples": [
                 {
                   "op": "remove",
@@ -4285,7 +4199,7 @@
                   "type": "string"
                 },
                 "path": {
-                  "description": "JSON-Pointer-style path.",
+                  "description": "JSON-Pointer-style path. Pattern segments enable bulk fixes:\n* (any child), ** (any depth), [key=value] (filter), e.g.\n/paths/**/parameters/[name=account_id]/schema/type. Renaming a\nschema under /components/schemas also rewrites its $refs.",
                   "type": "string"
                 },
                 "value": {
@@ -4312,15 +4226,15 @@
           "graphql": {
             "anyOf": [
               {
-                "description": "What a GraphQL schema cannot say about itself.",
+                "description": "What a GraphQL schema cannot say about itself. Ignored for OpenAPI specs.",
                 "properties": {
                   "endpoint": {
                     "format": "uri",
-                    "description": "The URL every request is POSTed to; the generated client's default baseUrl.",
+                    "description": "The URL every request is POSTed to; the generated client's default baseUrl. Defaults to the URL the schema was fetched from. Without either, baseUrl is a required client option.",
                     "type": "string"
                   },
                   "environments": {
-                    "description": "Named endpoints (sandbox, production).",
+                    "description": "Named endpoints (sandbox, production). Each becomes a client environment; the first is the default unless endpoint is set.",
                     "maxItems": 10,
                     "items": {
                       "type": "object"
@@ -4336,21 +4250,21 @@
                       "api_key_or_bearer",
                       "none"
                     ],
-                    "description": "How requests authenticate.",
+                    "description": "How requests authenticate. bearer sends Authorization: Bearer; basic is for key-pair APIs (public key as username, private key as password); basic_api_key sends one API key as the Basic-auth username with an empty password; api_key sends a header named by api_key_header; api_key_or_bearer sends a key in api_key_header (Authorization for a raw key) and also accepts an OAuth access token as Authorization: Bearer; none generates no auth option.",
                     "default": "bearer",
                     "type": "string"
                   },
                   "api_key_header": {
-                    "description": "Header carrying the key when auth is api_key or api_key_or_bearer.",
+                    "description": "Header carrying the key when auth is api_key or api_key_or_bearer. Required for those modes; Typeship does not invent a vendor-specific header name.",
                     "type": "string"
                   },
                   "title": {
-                    "description": "The API's name; drives the package and client names (\"Acme\" gives acme and AcmeClient).",
+                    "description": "The API's name; drives the package and client names (\"Acme\" gives acme and AcmeClient). Defaults to a name derived from the endpoint's host.",
                     "maxLength": 80,
                     "type": "string"
                   },
                   "scalars": {
-                    "description": "JSON representation of each custom scalar, keyed by GraphQL scalar name.",
+                    "description": "JSON representation of each custom scalar, keyed by GraphQL scalar name. Unmapped scalars generate as the language's untyped JSON value and produce a warning. Unmatched keys warn.",
                     "additionalProperties": {
                       "enum": [
                         "string",
@@ -4364,7 +4278,7 @@
                     "type": "object"
                   },
                   "error_types": {
-                    "description": "Object types that report a failure when an operation's union or interface result resolves to them (…",
+                    "description": "Object types that report a failure when an operation's union or interface result resolves to them (errors returned as data). Replaces the default, which is every member whose name ends in Error when the result can also be something else. An empty array treats no result as a failure. Names that are not object types in the schema produce a generation warning.",
                     "maxItems": 100,
                     "uniqueItems": true,
                     "items": {
@@ -4374,7 +4288,7 @@
                     "type": "array"
                   },
                   "page_size": {
-                    "description": "Page size a paginated connection call sends as first when the caller passes neither first nor last.",
+                    "description": "Page size a paginated connection call sends as first when the caller passes neither first nor last. Relay servers such as GitHub reject a connection query without one. Ignored for a connection whose first argument has a schema default.",
                     "default": 100,
                     "minimum": 1,
                     "maximum": 1000,
@@ -4387,52 +4301,6 @@
                 "type": "null"
               }
             ]
-          },
-          "diagnostic_policy": {
-            "description": "Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed ru…",
-            "properties": {
-              "fail_on": {
-                "enum": [
-                  "never",
-                  "error",
-                  "warning"
-                ],
-                "description": "Severity threshold that fails the API change review check.",
-                "default": "error",
-                "type": "string"
-              },
-              "only_new": {
-                "description": "Enforce only occurrences introduced by the proposed source change.",
-                "default": true,
-                "type": "boolean"
-              },
-              "suppressions": {
-                "default": [],
-                "maxItems": 100,
-                "items": {
-                  "properties": {
-                    "rule_id": {
-                      "maxLength": 160,
-                      "type": "string"
-                    },
-                    "path": {
-                      "description": "Exact schema coordinate.",
-                      "maxLength": 4096,
-                      "type": "string"
-                    },
-                    "reason": {
-                      "description": "The reviewed product decision behind this exception.",
-                      "minLength": 1,
-                      "maxLength": 500,
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                },
-                "type": "array"
-              }
-            },
-            "type": "object"
           },
           "revision_latest_id": {
             "anyOf": [
@@ -4507,13 +4375,6 @@
           "flag": "--graphql",
           "in": "body",
           "type": "json",
-          "required": false
-        },
-        {
-          "name": "diagnostic_policy",
-          "flag": "--diagnostic-policy",
-          "in": "body",
-          "type": "object",
           "required": false
         },
         {
@@ -4811,63 +4672,6 @@
                 "type": "null"
               }
             ]
-          },
-          "diagnostic_policy": {
-            "description": "Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed rule or location exceptions.",
-            "properties": {
-              "fail_on": {
-                "enum": [
-                  "never",
-                  "error",
-                  "warning"
-                ],
-                "description": "Severity threshold that fails the API change review check.",
-                "default": "error",
-                "type": "string"
-              },
-              "only_new": {
-                "description": "Enforce only occurrences introduced by the proposed source change.",
-                "default": true,
-                "type": "boolean"
-              },
-              "suppressions": {
-                "default": [],
-                "maxItems": 100,
-                "items": {
-                  "properties": {
-                    "rule_id": {
-                      "maxLength": 160,
-                      "type": "string"
-                    },
-                    "path": {
-                      "description": "Exact schema coordinate. Omit only to suppress every occurrence of the rule.",
-                      "maxLength": 4096,
-                      "type": "string"
-                    },
-                    "reason": {
-                      "description": "The reviewed product decision behind this exception.",
-                      "minLength": 1,
-                      "maxLength": 500,
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "rule_id",
-                    "reason"
-                  ],
-                  "additionalProperties": false,
-                  "type": "object"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "fail_on",
-              "only_new",
-              "suppressions"
-            ],
-            "additionalProperties": false,
-            "type": "object"
           }
         },
         "required": [
@@ -5097,52 +4901,6 @@
               }
             ]
           },
-          "diagnostic_policy": {
-            "description": "Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed ru…",
-            "properties": {
-              "fail_on": {
-                "enum": [
-                  "never",
-                  "error",
-                  "warning"
-                ],
-                "description": "Severity threshold that fails the API change review check.",
-                "default": "error",
-                "type": "string"
-              },
-              "only_new": {
-                "description": "Enforce only occurrences introduced by the proposed source change.",
-                "default": true,
-                "type": "boolean"
-              },
-              "suppressions": {
-                "default": [],
-                "maxItems": 100,
-                "items": {
-                  "properties": {
-                    "rule_id": {
-                      "maxLength": 160,
-                      "type": "string"
-                    },
-                    "path": {
-                      "description": "Exact schema coordinate.",
-                      "maxLength": 4096,
-                      "type": "string"
-                    },
-                    "reason": {
-                      "description": "The reviewed product decision behind this exception.",
-                      "minLength": 1,
-                      "maxLength": 500,
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                },
-                "type": "array"
-              }
-            },
-            "type": "object"
-          },
           "revision_latest_id": {
             "anyOf": [
               {
@@ -5227,7 +4985,7 @@
       "method": "POST",
       "path": "/specs/{spec_id}/refresh",
       "summary": "Refresh a Spec",
-      "description": "Fetches the configured source now and creates a new Spec Revision only when its content changes. Diagnostics then reads that revision. If automatic generation is enabled and the refreshed Spec differs from the one last generated, refresh queues generation for active Targets. An unchanged Spec queues nothing; use `POST /projects/{project_id}/generate` to force generation. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.",
+      "description": "Fetches the configured source now and creates a new Spec Revision only when its content changes. If automatic generation is enabled and the refreshed Spec differs from the one last generated, refresh queues generation for active Targets. An unchanged Spec queues nothing; use `POST /projects/{project_id}/generate` to force generation. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.",
       "safety": "write",
       "auth": "required",
       "security": [
@@ -5482,52 +5240,6 @@
               }
             ]
           },
-          "diagnostic_policy": {
-            "description": "Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed ru…",
-            "properties": {
-              "fail_on": {
-                "enum": [
-                  "never",
-                  "error",
-                  "warning"
-                ],
-                "description": "Severity threshold that fails the API change review check.",
-                "default": "error",
-                "type": "string"
-              },
-              "only_new": {
-                "description": "Enforce only occurrences introduced by the proposed source change.",
-                "default": true,
-                "type": "boolean"
-              },
-              "suppressions": {
-                "default": [],
-                "maxItems": 100,
-                "items": {
-                  "properties": {
-                    "rule_id": {
-                      "maxLength": 160,
-                      "type": "string"
-                    },
-                    "path": {
-                      "description": "Exact schema coordinate.",
-                      "maxLength": 4096,
-                      "type": "string"
-                    },
-                    "reason": {
-                      "description": "The reviewed product decision behind this exception.",
-                      "minLength": 1,
-                      "maxLength": 500,
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                },
-                "type": "array"
-              }
-            },
-            "type": "object"
-          },
           "revision_latest_id": {
             "anyOf": [
               {
@@ -5741,155 +5453,6 @@
                     }
                   ]
                 },
-                "diagnostic_summary": {
-                  "description": "Counts of grouped Diagnostics, one per rule. Retrieve the revision with include=diagnostics for each Diagnostic.",
-                  "properties": {
-                    "status": {
-                      "enum": [
-                        "passed",
-                        "failed"
-                      ],
-                      "description": "passed: no Diagnostic fails the Spec's Diagnostic policy. failed: at least one does; retrieve with include=diagnostics and fix those marked blocking.",
-                      "type": "string"
-                    },
-                    "error_count": {
-                      "description": "Diagnostics reporting invalid behavior.",
-                      "minimum": 0,
-                      "type": "integer"
-                    },
-                    "warning_count": {
-                      "description": "Diagnostics reporting material risk.",
-                      "minimum": 0,
-                      "type": "integer"
-                    },
-                    "suggestion_count": {
-                      "description": "Diagnostics suggesting an improvement.",
-                      "minimum": 0,
-                      "type": "integer"
-                    },
-                    "blocking_count": {
-                      "description": "Diagnostics that fail the Spec's Diagnostic policy.",
-                      "minimum": 0,
-                      "type": "integer"
-                    },
-                    "baseline_spec_revision_id": {
-                      "description": "The previous revision of this Spec that introduced Diagnostics are compared with, or null for the first revision.",
-                      "anyOf": [
-                        {
-                          "description": "Unique identifier for an immutable resolved Spec Revision.",
-                          "examples": [
-                            "srev_6m1q8v4k2p9d7h3c"
-                          ],
-                          "pattern": "^srev_[a-z0-9]{16}$",
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "type": "object"
-                },
-                "diagnostics": {
-                  "description": "Present only with include=diagnostics. Ordered by severity, then rule identifier.",
-                  "items": {
-                    "description": "Every occurrence of one Diagnostic rule in a Spec Revision, grouped into one decision. Diagnostics are evaluated when read, using the Spec's current patches and Diagnostic policy.",
-                    "properties": {
-                      "id": {
-                        "description": "Stable rule identifier, unique within a Spec Revision. Suppressions name it as rule_id.",
-                        "type": "string"
-                      },
-                      "object": {
-                        "const": "diagnostic",
-                        "type": "string"
-                      },
-                      "blocking": {
-                        "description": "Whether any location fails the Spec's Diagnostic policy. Each location's blocking field names which ones. Suppressed locations and, when only_new is set, locations present in the baseline never block.",
-                        "type": "boolean"
-                      },
-                      "introduced": {
-                        "description": "Whether any location is new since baseline_spec_revision_id in the Diagnostic summary. Each location's introduced field names which ones. Always true when there is no baseline.",
-                        "type": "boolean"
-                      },
-                      "severity": {
-                        "enum": [
-                          "error",
-                          "warning",
-                          "suggestion"
-                        ],
-                        "description": "Whether the rule reports invalid behavior, material risk, or an improvement.",
-                        "type": "string"
-                      },
-                      "category": {
-                        "enum": [
-                          "correctness",
-                          "sdk_ergonomics",
-                          "agent_usability",
-                          "safety"
-                        ],
-                        "description": "Product dimension affected by the diagnostic.",
-                        "type": "string"
-                      },
-                      "title": {
-                        "description": "Concise statement of the root cause.",
-                        "type": "string"
-                      },
-                      "message": {
-                        "description": "One explanation of the finding and why it matters.",
-                        "type": "string"
-                      },
-                      "surfaces": {
-                        "description": "Public surfaces affected by the root cause.",
-                        "uniqueItems": true,
-                        "type": "array"
-                      },
-                      "owner_decision_required": {
-                        "description": "Whether remediation requires intent that the Spec cannot prove.",
-                        "type": "boolean"
-                      },
-                      "locations": {
-                        "description": "The affected coordinates, kept under one grouped Diagnostic. With a filter, only the matching locations.",
-                        "minItems": 1,
-                        "type": "array"
-                      },
-                      "fix": {
-                        "description": "A reviewable remediation that does not invent API behavior.",
-                        "type": "object"
-                      },
-                      "authoring_brief": {
-                        "description": "Grounded instructions an agent can use to edit the source. The brief preserves existing behavior and requires owner input when the contract cannot prove the missing product decision.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "type": "array"
-                },
-                "patch_diagnostics": {
-                  "description": "Present only with include=diagnostics. Coded misses or conflicts from applying the Spec's patches to this revision.",
-                  "items": {
-                    "properties": {
-                      "code": {
-                        "enum": [
-                          "unsupported_format",
-                          "invalid_document",
-                          "invalid_patch",
-                          "no_match",
-                          "append_target_type",
-                          "rename_target_type",
-                          "rename_conflict"
-                        ],
-                        "type": "string"
-                      },
-                      "message": {
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "type": "array"
-                },
                 "created_at": {
                   "format": "date-time",
                   "type": "string"
@@ -5942,27 +5505,13 @@
           "in": "path",
           "type": "string",
           "required": true
-        },
-        {
-          "name": "include",
-          "flag": "--include",
-          "in": "query",
-          "type": "string",
-          "required": false
-        },
-        {
-          "name": "filter",
-          "flag": "--filter",
-          "in": "query",
-          "type": "string",
-          "required": false
         }
       ],
       "example_command": "typeship spec-revisions get srev_6m1q8v4k2p9d7h3c",
       "method": "GET",
       "path": "/spec-revisions/{spec_revision_id}",
       "summary": "Get a Spec Revision",
-      "description": "Returns metadata for a saved Spec Revision with a Diagnostics summary. Pass `include=diagnostics` to add every Diagnostic, evaluated with the Spec's current patches and Diagnostic policy. Add `filter=blocking` to receive only the locations that fail the policy, which is what to fix when `diagnostic_summary.status` is `failed`. List its source files and resolved document with listSpecRevisionFiles.",
+      "description": "Returns metadata for a saved Spec Revision. List its source files and resolved document with listSpecRevisionFiles.",
       "safety": "read",
       "auth": "required",
       "security": [
@@ -5981,21 +5530,6 @@
             ],
             "pattern": "^srev_[a-z0-9]{16}$",
             "type": "string"
-          },
-          "include": {
-            "enum": [
-              "diagnostics"
-            ],
-            "type": "string",
-            "description": "Add related data to the response. `diagnostics` adds the `diagnostics` and `patch_diagnostics` arrays."
-          },
-          "filter": {
-            "enum": [
-              "blocking",
-              "introduced"
-            ],
-            "type": "string",
-            "description": "Narrow the included Diagnostics to matching locations. Requires include=diagnostics. blocking: locations that fail the Diagnostic policy. introduced: locations new since the baseline. A Diagnostic with no matching location is omitted. diagnostic_summary always describes the complete revision."
           }
         },
         "required": [
@@ -6091,190 +5625,6 @@
                 "type": "null"
               }
             ]
-          },
-          "diagnostic_summary": {
-            "description": "Counts of grouped Diagnostics, one per rule.",
-            "properties": {
-              "status": {
-                "enum": [
-                  "passed",
-                  "failed"
-                ],
-                "description": "passed: no Diagnostic fails the Spec's Diagnostic policy.",
-                "type": "string"
-              },
-              "error_count": {
-                "description": "Diagnostics reporting invalid behavior.",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "warning_count": {
-                "description": "Diagnostics reporting material risk.",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "suggestion_count": {
-                "description": "Diagnostics suggesting an improvement.",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "blocking_count": {
-                "description": "Diagnostics that fail the Spec's Diagnostic policy.",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "baseline_spec_revision_id": {
-                "description": "The previous revision of this Spec that introduced Diagnostics are compared with, or null for the f…",
-                "anyOf": [
-                  {
-                    "description": "Unique identifier for an immutable resolved Spec Revision.",
-                    "examples": [
-                      "srev_6m1q8v4k2p9d7h3c"
-                    ],
-                    "pattern": "^srev_[a-z0-9]{16}$",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "type": "object"
-          },
-          "diagnostics": {
-            "description": "Present only with include=diagnostics.",
-            "items": {
-              "description": "Every occurrence of one Diagnostic rule in a Spec Revision, grouped into one decision.",
-              "properties": {
-                "id": {
-                  "description": "Stable rule identifier, unique within a Spec Revision.",
-                  "type": "string"
-                },
-                "object": {
-                  "const": "diagnostic",
-                  "type": "string"
-                },
-                "blocking": {
-                  "description": "Whether any location fails the Spec's Diagnostic policy.",
-                  "type": "boolean"
-                },
-                "introduced": {
-                  "description": "Whether any location is new since baseline_spec_revision_id in the Diagnostic summary.",
-                  "type": "boolean"
-                },
-                "severity": {
-                  "enum": [
-                    "error",
-                    "warning",
-                    "suggestion"
-                  ],
-                  "description": "Whether the rule reports invalid behavior, material risk, or an improvement.",
-                  "type": "string"
-                },
-                "category": {
-                  "enum": [
-                    "correctness",
-                    "sdk_ergonomics",
-                    "agent_usability",
-                    "safety"
-                  ],
-                  "description": "Product dimension affected by the diagnostic.",
-                  "type": "string"
-                },
-                "title": {
-                  "description": "Concise statement of the root cause.",
-                  "type": "string"
-                },
-                "message": {
-                  "description": "One explanation of the finding and why it matters.",
-                  "type": "string"
-                },
-                "surfaces": {
-                  "description": "Public surfaces affected by the root cause.",
-                  "uniqueItems": true,
-                  "items": {
-                    "enum": [
-                      "api",
-                      "sdk",
-                      "cli",
-                      "mcp"
-                    ],
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                "owner_decision_required": {
-                  "description": "Whether remediation requires intent that the Spec cannot prove.",
-                  "type": "boolean"
-                },
-                "locations": {
-                  "description": "The affected coordinates, kept under one grouped Diagnostic.",
-                  "minItems": 1,
-                  "items": {
-                    "description": "One exact place where a Diagnostic rule found evidence, with its own state under the Spec's Diagnos…",
-                    "type": "object"
-                  },
-                  "type": "array"
-                },
-                "fix": {
-                  "description": "A reviewable remediation that does not invent API behavior.",
-                  "properties": {
-                    "title": {
-                      "description": "Concise action for the API author.",
-                      "type": "string"
-                    },
-                    "type": {
-                      "enum": [
-                        "spec_patch",
-                        "source_edit"
-                      ],
-                      "description": "spec_patch is an exact OpenAPI edit Typeship can derive; source_edit requires author intent or a lo…",
-                      "type": "string"
-                    },
-                    "patches": {
-                      "description": "Exact patches when type is spec_patch.",
-                      "type": "array"
-                    },
-                    "instructions": {
-                      "description": "Source-level guidance when an exact patch would invent intent.",
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                },
-                "authoring_brief": {
-                  "description": "Grounded instructions an agent can use to edit the source.",
-                  "type": "string"
-                }
-              },
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "patch_diagnostics": {
-            "description": "Present only with include=diagnostics.",
-            "items": {
-              "properties": {
-                "code": {
-                  "enum": [
-                    "unsupported_format",
-                    "invalid_document",
-                    "invalid_patch",
-                    "no_match",
-                    "append_target_type",
-                    "rename_target_type",
-                    "rename_conflict"
-                  ],
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                }
-              },
-              "type": "object"
-            },
-            "type": "array"
           },
           "created_at": {
             "format": "date-time",

@@ -41,8 +41,7 @@ type SpecFields struct {
 	Source  SpecSourceInput `json:"source"`
 	Patches []SpecPatch     `json:"patches,omitzero"`
 	// GraphQL-only endpoint, auth, environment, title, and scalar settings.
-	Graphql          *Nullable[GraphqlSettings] `json:"graphql,omitempty"`
-	DiagnosticPolicy *DiagnosticPolicy          `json:"diagnostic_policy,omitempty"`
+	Graphql *Nullable[GraphqlSettings] `json:"graphql,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -65,8 +64,7 @@ func (v *SpecFields) UnmarshalJSON(data []byte) error {
 
 // SpecSourceInput is one of URLSpecSourceInput, RepositorySpecSourceInput.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type SpecSourceInput struct {
 	union json.RawMessage
 	err   error
@@ -150,6 +148,29 @@ func (u *SpecSourceInput) FromRepositorySpecSourceInput(v RepositorySpecSourceIn
 	u.union = encoded
 	u.err = nil
 	return nil
+}
+
+// AsAny decodes the value as the variant its "type" field names, for a
+// type switch. An unset value or null is nil; a variant this package
+// does not know, or JSON that is not an object, comes back as its raw
+// JSON (a json.RawMessage).
+func (u SpecSourceInput) AsAny() (any, error) {
+	if len(u.union) == 0 || string(u.union) == "null" {
+		return nil, nil
+	}
+	var probe struct {
+		Kind string `json:"type"`
+	}
+	if json.Unmarshal(u.union, &probe) != nil {
+		return u.union, nil
+	}
+	switch probe.Kind {
+	case "url":
+		return u.AsURLSpecSourceInput()
+	case "repository":
+		return u.AsRepositorySpecSourceInput()
+	}
+	return u.union, nil
 }
 
 // URLSpecSourceInput is an API model.
@@ -281,33 +302,6 @@ const (
 	ScalarsBoolean Scalars = "boolean"
 	ScalarsJSON    Scalars = "json"
 )
-
-// DiagnosticPolicy is an API model. Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed rule or location exceptions.
-type DiagnosticPolicy struct {
-	// Severity threshold that fails the API change review check.
-	FailOn FailOn `json:"fail_on"`
-	// Enforce only occurrences introduced by the proposed source change.
-	OnlyNew      bool                    `json:"only_new"`
-	Suppressions []DiagnosticSuppression `json:"suppressions"`
-}
-
-// FailOn is one of "never", "error", "warning".
-type FailOn string
-
-const (
-	FailOnNever   FailOn = "never"
-	FailOnError   FailOn = "error"
-	FailOnWarning FailOn = "warning"
-)
-
-// DiagnosticSuppression is an API model.
-type DiagnosticSuppression struct {
-	RuleID string `json:"rule_id"`
-	// Exact schema coordinate. Omit only to suppress every occurrence of the rule.
-	Path *string `json:"path,omitempty"`
-	// The reviewed product decision behind this exception.
-	Reason string `json:"reason"`
-}
 
 // InitialTargetFields is an API model.
 type InitialTargetFields struct {
@@ -450,8 +444,7 @@ type RetryTuning struct {
 
 // TargetConfigPaginationValue is one of PaginationRule, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type TargetConfigPaginationValue struct {
 	union json.RawMessage
 	err   error
@@ -524,6 +517,25 @@ func (u *TargetConfigPaginationValue) FromBool(v bool) error {
 	u.union = encoded
 	u.err = nil
 	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: an object is PaginationRule, a boolean is Bool. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u TargetConfigPaginationValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '{':
+		return u.AsPaginationRule()
+	case 't', 'f':
+		return u.AsBool()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
 }
 
 // PaginationRule is an API model.
@@ -901,8 +913,7 @@ func (v *PackageBehavior) UnmarshalJSON(data []byte) error {
 
 // DeliveryInput is one of RepositoryDeliveryInput, HostedMCPDeliveryInput.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type DeliveryInput struct {
 	union json.RawMessage
 	err   error
@@ -988,6 +999,29 @@ func (u *DeliveryInput) FromHostedMCPDeliveryInput(v HostedMCPDeliveryInput) err
 	return nil
 }
 
+// AsAny decodes the value as the variant its "type" field names, for a
+// type switch. An unset value or null is nil; a variant this package
+// does not know, or JSON that is not an object, comes back as its raw
+// JSON (a json.RawMessage).
+func (u DeliveryInput) AsAny() (any, error) {
+	if len(u.union) == 0 || string(u.union) == "null" {
+		return nil, nil
+	}
+	var probe struct {
+		Kind string `json:"type"`
+	}
+	if json.Unmarshal(u.union, &probe) != nil {
+		return u.union, nil
+	}
+	switch probe.Kind {
+	case "repository":
+		return u.AsRepositoryDeliveryInput()
+	case "hosted_mcp":
+		return u.AsHostedMCPDeliveryInput()
+	}
+	return u.union, nil
+}
+
 // RepositoryDeliveryInput is an API model.
 type RepositoryDeliveryInput struct {
 	Type       string                          `json:"type"`
@@ -1058,8 +1092,7 @@ func (v *ProjectConfig) UnmarshalJSON(data []byte) error {
 
 // ProjectConfigPaginationValue is one of PaginationRule, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type ProjectConfigPaginationValue struct {
 	union json.RawMessage
 	err   error
@@ -1132,6 +1165,25 @@ func (u *ProjectConfigPaginationValue) FromBool(v bool) error {
 	u.union = encoded
 	u.err = nil
 	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: an object is PaginationRule, a boolean is Bool. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u ProjectConfigPaginationValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '{':
+		return u.AsPaginationRule()
+	case 't', 'f':
+		return u.AsBool()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
 }
 
 // AuthenticationConfig is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.
@@ -1391,8 +1443,7 @@ func (v *AuthenticationEnvironment) UnmarshalJSON(data []byte) error {
 
 // AuthenticationConfigCredentialVariablesValue is one of string, BasicCredentialVariables.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type AuthenticationConfigCredentialVariablesValue struct {
 	union json.RawMessage
 	err   error
@@ -1465,6 +1516,25 @@ func (u *AuthenticationConfigCredentialVariablesValue) FromBasicCredentialVariab
 	u.union = encoded
 	u.err = nil
 	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: a string is String, an object is BasicCredentialVariables. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u AuthenticationConfigCredentialVariablesValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '"':
+		return u.AsString()
+	case '{':
+		return u.AsBasicCredentialVariables()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
 }
 
 // BasicCredentialVariables is an API model. Environment variable names for a Basic security scheme's username and password.
@@ -1580,8 +1650,7 @@ type RetryTuningResponse struct {
 
 // ProjectConfigResponsePaginationValue is one of PaginationRuleResponse, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type ProjectConfigResponsePaginationValue struct {
 	union json.RawMessage
 }
@@ -1637,6 +1706,25 @@ func (u *ProjectConfigResponsePaginationValue) FromBool(v bool) error {
 	}
 	u.union = encoded
 	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: an object is PaginationRuleResponse, a boolean is Bool. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u ProjectConfigResponsePaginationValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '{':
+		return u.AsPaginationRuleResponse()
+	case 't', 'f':
+		return u.AsBool()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
 }
 
 // PaginationRuleResponse is an API model.
@@ -1739,8 +1827,7 @@ type AuthenticationEnvironmentResponse struct {
 
 // AuthenticationConfigResponseCredentialVariablesValue is one of string, BasicCredentialVariablesResponse.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type AuthenticationConfigResponseCredentialVariablesValue struct {
 	union json.RawMessage
 }
@@ -1796,6 +1883,25 @@ func (u *AuthenticationConfigResponseCredentialVariablesValue) FromBasicCredenti
 	}
 	u.union = encoded
 	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: a string is String, an object is BasicCredentialVariablesResponse. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u AuthenticationConfigResponseCredentialVariablesValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '"':
+		return u.AsString()
+	case '{':
+		return u.AsBasicCredentialVariablesResponse()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
 }
 
 // BasicCredentialVariablesResponse is an API model. Environment variable names for a Basic security scheme's username and password.
@@ -2242,7 +2348,6 @@ type Spec struct {
 	Format           *Format                  `json:"format"`
 	Patches          []SpecPatchResponse      `json:"patches"`
 	Graphql          *GraphqlSettingsResponse `json:"graphql"`
-	DiagnosticPolicy DiagnosticPolicyResponse `json:"diagnostic_policy"`
 	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
 	CreatedAt        DateTime                 `json:"created_at"`
 	UpdatedAt        DateTime                 `json:"updated_at"`
@@ -2251,8 +2356,7 @@ type Spec struct {
 
 // SpecSource is one of URLSpecSource, RepositorySpecSource — The single source of truth for where a Project's Spec lives.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type SpecSource struct {
 	union json.RawMessage
 }
@@ -2319,6 +2423,29 @@ func (u *SpecSource) FromRepositorySpecSource(v RepositorySpecSource) error {
 	}
 	u.union = encoded
 	return nil
+}
+
+// AsAny decodes the value as the variant its "type" field names, for a
+// type switch. An unset value or null is nil; a variant this package
+// does not know, or JSON that is not an object, comes back as its raw
+// JSON (a json.RawMessage).
+func (u SpecSource) AsAny() (any, error) {
+	if len(u.union) == 0 || string(u.union) == "null" {
+		return nil, nil
+	}
+	var probe struct {
+		Kind string `json:"type"`
+	}
+	if json.Unmarshal(u.union, &probe) != nil {
+		return u.union, nil
+	}
+	switch probe.Kind {
+	case "url":
+		return u.AsURLSpecSource()
+	case "repository":
+		return u.AsRepositorySpecSource()
+	}
+	return u.union, nil
 }
 
 // URLSpecSource is an API model.
@@ -2395,24 +2522,6 @@ type GraphqlSettingsResponseEnvironmentsItem struct {
 	URL  string `json:"url"`
 }
 
-// DiagnosticPolicyResponse is an API model. Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed rule or location exceptions.
-type DiagnosticPolicyResponse struct {
-	// Severity threshold that fails the API change review check.
-	FailOn FailOn `json:"fail_on"`
-	// Enforce only occurrences introduced by the proposed source change.
-	OnlyNew      bool                            `json:"only_new"`
-	Suppressions []DiagnosticSuppressionResponse `json:"suppressions"`
-}
-
-// DiagnosticSuppressionResponse is an API model.
-type DiagnosticSuppressionResponse struct {
-	RuleID string `json:"rule_id"`
-	// Exact schema coordinate. Omit only to suppress every occurrence of the rule.
-	Path *string `json:"path,omitempty"`
-	// The reviewed product decision behind this exception.
-	Reason string `json:"reason"`
-}
-
 // SpecResponse is an API model.
 type SpecResponse struct {
 	ID               SpecID                   `json:"id"`
@@ -2422,7 +2531,6 @@ type SpecResponse struct {
 	Format           *Format                  `json:"format"`
 	Patches          []SpecPatchResponse      `json:"patches"`
 	Graphql          *GraphqlSettingsResponse `json:"graphql"`
-	DiagnosticPolicy DiagnosticPolicyResponse `json:"diagnostic_policy"`
 	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
 	CreatedAt        DateTime                 `json:"created_at"`
 	UpdatedAt        DateTime                 `json:"updated_at"`
@@ -2436,8 +2544,6 @@ type SpecUpdateRequest struct {
 	Patches []SpecPatch `json:"patches,omitzero"`
 	// Replace all GraphQL settings. Null or an empty object clears them.
 	Graphql *Nullable[GraphqlSettings] `json:"graphql,omitempty"`
-	// Replace the complete policy and suppression list. Null and an empty object are invalid.
-	DiagnosticPolicy *DiagnosticPolicy `json:"diagnostic_policy,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -2467,7 +2573,6 @@ type SpecWriteResponse struct {
 	Format           *Format                  `json:"format"`
 	Patches          []SpecPatchResponse      `json:"patches"`
 	Graphql          *GraphqlSettingsResponse `json:"graphql"`
-	DiagnosticPolicy DiagnosticPolicyResponse `json:"diagnostic_policy"`
 	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
 	CreatedAt        DateTime                 `json:"created_at"`
 	UpdatedAt        DateTime                 `json:"updated_at"`
@@ -2500,21 +2605,14 @@ type SpecRevision struct {
 	// Total bytes across all source files.
 	SizeBytes int64 `json:"size_bytes"`
 	// Origin recorded when this immutable revision was created.
-	Source *SpecRevisionSource `json:"source"`
-	// Present on retrieve; list responses omit it.
-	DiagnosticSummary *DiagnosticSummary `json:"diagnostic_summary,omitempty"`
-	// Present only with include=diagnostics. Ordered by severity, then rule identifier.
-	Diagnostics []Diagnostic `json:"diagnostics,omitzero"`
-	// Present only with include=diagnostics. Coded misses or conflicts from applying the Spec's patches to this revision.
-	PatchDiagnostics []DiagnosticWarning `json:"patch_diagnostics,omitzero"`
-	CreatedAt        DateTime            `json:"created_at"`
-	RequestID        *RequestID          `json:"request_id,omitempty"`
+	Source    *SpecRevisionSource `json:"source"`
+	CreatedAt DateTime            `json:"created_at"`
+	RequestID *RequestID          `json:"request_id,omitempty"`
 }
 
 // SpecRevisionSource is one of URLSpecRevisionSource, RepositorySpecRevisionSource.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type SpecRevisionSource struct {
 	union json.RawMessage
 }
@@ -2583,6 +2681,29 @@ func (u *SpecRevisionSource) FromRepositorySpecRevisionSource(v RepositorySpecRe
 	return nil
 }
 
+// AsAny decodes the value as the variant its "type" field names, for a
+// type switch. An unset value or null is nil; a variant this package
+// does not know, or JSON that is not an object, comes back as its raw
+// JSON (a json.RawMessage).
+func (u SpecRevisionSource) AsAny() (any, error) {
+	if len(u.union) == 0 || string(u.union) == "null" {
+		return nil, nil
+	}
+	var probe struct {
+		Kind string `json:"type"`
+	}
+	if json.Unmarshal(u.union, &probe) != nil {
+		return u.union, nil
+	}
+	switch probe.Kind {
+	case "url":
+		return u.AsURLSpecRevisionSource()
+	case "repository":
+		return u.AsRepositorySpecRevisionSource()
+	}
+	return u.union, nil
+}
+
 // URLSpecRevisionSource is an API model.
 type URLSpecRevisionSource struct {
 	Type string                   `json:"type"`
@@ -2615,157 +2736,6 @@ type RepositorySpecRevisionSourceRepository struct {
 // GitSha is a generated API type.
 type GitSha string
 
-// DiagnosticSummary is an API model. Counts of grouped Diagnostics, one per rule. Retrieve the revision with include=diagnostics for each Diagnostic.
-type DiagnosticSummary struct {
-	// passed: no Diagnostic fails the Spec's Diagnostic policy. failed: at least one does; retrieve with include=diagnostics and fix those marked blocking.
-	Status DiagnosticSummaryStatus `json:"status"`
-	// Diagnostics reporting invalid behavior.
-	ErrorCount int64 `json:"error_count"`
-	// Diagnostics reporting material risk.
-	WarningCount int64 `json:"warning_count"`
-	// Diagnostics suggesting an improvement.
-	SuggestionCount int64 `json:"suggestion_count"`
-	// Diagnostics that fail the Spec's Diagnostic policy.
-	BlockingCount int64 `json:"blocking_count"`
-	// The previous revision of this Spec that introduced Diagnostics are compared with, or null for the first revision.
-	BaselineSpecRevisionID *SpecRevisionID `json:"baseline_spec_revision_id"`
-}
-
-// DiagnosticSummaryStatus is one of "passed", "failed". passed: no Diagnostic fails the Spec's Diagnostic policy. failed: at least one does; retrieve with include=diagnostics and fix those marked blocking.
-type DiagnosticSummaryStatus string
-
-const (
-	DiagnosticSummaryStatusPassed DiagnosticSummaryStatus = "passed"
-	DiagnosticSummaryStatusFailed DiagnosticSummaryStatus = "failed"
-)
-
-// Diagnostic is an API model. Every occurrence of one Diagnostic rule in a Spec Revision, grouped into one decision. Diagnostics are evaluated when read, using the Spec's current patches and Diagnostic policy.
-type Diagnostic struct {
-	// Stable rule identifier, unique within a Spec Revision. Suppressions name it as rule_id.
-	ID     string `json:"id"`
-	Object string `json:"object"`
-	// Whether any location fails the Spec's Diagnostic policy. Each location's blocking field names which ones. Suppressed locations and, when only_new is set, locations present in the baseline never block.
-	Blocking bool `json:"blocking"`
-	// Whether any location is new since baseline_spec_revision_id in the Diagnostic summary. Each location's introduced field names which ones. Always true when there is no baseline.
-	Introduced bool `json:"introduced"`
-	// Whether the rule reports invalid behavior, material risk, or an improvement.
-	Severity DiagnosticSeverity `json:"severity"`
-	// Product dimension affected by the diagnostic.
-	Category DiagnosticCategory `json:"category"`
-	// Concise statement of the root cause.
-	Title string `json:"title"`
-	// One explanation of the finding and why it matters.
-	Message string `json:"message"`
-	// Public surfaces affected by the root cause.
-	Surfaces []DiagnosticSurface `json:"surfaces"`
-	// Whether remediation requires intent that the Spec cannot prove.
-	OwnerDecisionRequired bool `json:"owner_decision_required"`
-	// The affected coordinates, kept under one grouped Diagnostic. With a filter, only the matching locations.
-	Locations []DiagnosticLocation `json:"locations"`
-	Fix       *DiagnosticFix       `json:"fix,omitempty"`
-	// Grounded instructions an agent can use to edit the source. The brief preserves existing behavior and requires owner input when the contract cannot prove the missing product decision.
-	AuthoringBrief string `json:"authoring_brief"`
-}
-
-// DiagnosticSeverity is one of "error", "warning", "suggestion". Whether the rule reports invalid behavior, material risk, or an improvement.
-type DiagnosticSeverity string
-
-const (
-	DiagnosticSeverityError      DiagnosticSeverity = "error"
-	DiagnosticSeverityWarning    DiagnosticSeverity = "warning"
-	DiagnosticSeveritySuggestion DiagnosticSeverity = "suggestion"
-)
-
-// DiagnosticCategory is one of "correctness", "sdk_ergonomics", "agent_usability", "safety". Product dimension affected by the diagnostic.
-type DiagnosticCategory string
-
-const (
-	DiagnosticCategoryCorrectness    DiagnosticCategory = "correctness"
-	DiagnosticCategorySDKErgonomics  DiagnosticCategory = "sdk_ergonomics"
-	DiagnosticCategoryAgentUsability DiagnosticCategory = "agent_usability"
-	DiagnosticCategorySafety         DiagnosticCategory = "safety"
-)
-
-// DiagnosticSurface is one of "api", "sdk", "cli", "mcp".
-type DiagnosticSurface string
-
-const (
-	DiagnosticSurfaceAPI DiagnosticSurface = "api"
-	DiagnosticSurfaceSDK DiagnosticSurface = "sdk"
-	DiagnosticSurfaceCLI DiagnosticSurface = "cli"
-	DiagnosticSurfaceMCP DiagnosticSurface = "mcp"
-)
-
-// DiagnosticLocation is an API model. One exact place where a Diagnostic rule found evidence, with its own state under the Spec's Diagnostic policy.
-type DiagnosticLocation struct {
-	// Whether this location fails the Spec's Diagnostic policy. Fix these locations to pass the policy.
-	Blocking bool `json:"blocking"`
-	// Whether this location is new since baseline_spec_revision_id in the Diagnostic summary. Always true when there is no baseline.
-	Introduced bool `json:"introduced"`
-	// Whether a reviewed exception in the Spec's Diagnostic policy covers this location, by its path or for the whole rule. Suppressed locations never block.
-	Suppressed bool `json:"suppressed"`
-	// Source file path from the Spec Revision when the finding maps to a captured file.
-	FilePath *string `json:"file_path,omitempty"`
-	// The captured source file, present with file_path. Read it with getFile.
-	FileID *FileID `json:"file_id,omitempty"`
-	// JSON Pointer for OpenAPI, or schema coordinate for GraphQL.
-	Path string `json:"path"`
-	// Human-readable operation coordinate when the location belongs to an operation.
-	Operation *string `json:"operation,omitempty"`
-	// Occurrence-specific evidence. This is not a remediation instruction.
-	Evidence *string `json:"evidence,omitempty"`
-}
-
-// FileID is a generated API type.
-type FileID string
-
-// DiagnosticFix is an API model. A reviewable remediation that does not invent API behavior.
-type DiagnosticFix struct {
-	// Concise action for the API author.
-	Title string `json:"title"`
-	// spec_patch is an exact OpenAPI edit Typeship can derive; source_edit requires author intent or a lossless GraphQL source edit.
-	Type DiagnosticFixType `json:"type"`
-	// Exact patches when type is spec_patch.
-	Patches []SpecPatchResponse `json:"patches,omitzero"`
-	// Source-level guidance when an exact patch would invent intent.
-	Instructions *string `json:"instructions,omitempty"`
-}
-
-// DiagnosticFixType is one of "spec_patch", "source_edit". spec_patch is an exact OpenAPI edit Typeship can derive; source_edit requires author intent or a lossless GraphQL source edit.
-type DiagnosticFixType string
-
-const (
-	DiagnosticFixTypeSpecPatch  DiagnosticFixType = "spec_patch"
-	DiagnosticFixTypeSourceEdit DiagnosticFixType = "source_edit"
-)
-
-// DiagnosticWarning is an API model.
-type DiagnosticWarning struct {
-	Code    DiagnosticWarningCode `json:"code"`
-	Message string                `json:"message"`
-}
-
-// DiagnosticWarningCode is one of "unsupported_format", "invalid_document", "invalid_patch", "no_match", "append_target_type", "rename_target_type", "rename_conflict".
-type DiagnosticWarningCode string
-
-const (
-	DiagnosticWarningCodeUnsupportedFormat DiagnosticWarningCode = "unsupported_format"
-	DiagnosticWarningCodeInvalidDocument   DiagnosticWarningCode = "invalid_document"
-	DiagnosticWarningCodeInvalidPatch      DiagnosticWarningCode = "invalid_patch"
-	DiagnosticWarningCodeNoMatch           DiagnosticWarningCode = "no_match"
-	DiagnosticWarningCodeAppendTargetType  DiagnosticWarningCode = "append_target_type"
-	DiagnosticWarningCodeRenameTargetType  DiagnosticWarningCode = "rename_target_type"
-	DiagnosticWarningCodeRenameConflict    DiagnosticWarningCode = "rename_conflict"
-)
-
-// SpecRevisionsGetParamsFilter is one of "blocking", "introduced".
-type SpecRevisionsGetParamsFilter string
-
-const (
-	SpecRevisionsGetParamsFilterBlocking   SpecRevisionsGetParamsFilter = "blocking"
-	SpecRevisionsGetParamsFilterIntroduced SpecRevisionsGetParamsFilter = "introduced"
-)
-
 // SpecRevisionResponse is an API model.
 type SpecRevisionResponse struct {
 	ID        SpecRevisionID `json:"id"`
@@ -2779,15 +2749,9 @@ type SpecRevisionResponse struct {
 	// Total bytes across all source files.
 	SizeBytes int64 `json:"size_bytes"`
 	// Origin recorded when this immutable revision was created.
-	Source *SpecRevisionSource `json:"source"`
-	// Present on retrieve; list responses omit it.
-	DiagnosticSummary *DiagnosticSummary `json:"diagnostic_summary,omitempty"`
-	// Present only with include=diagnostics. Ordered by severity, then rule identifier.
-	Diagnostics []Diagnostic `json:"diagnostics,omitzero"`
-	// Present only with include=diagnostics. Coded misses or conflicts from applying the Spec's patches to this revision.
-	PatchDiagnostics []DiagnosticWarning `json:"patch_diagnostics,omitzero"`
-	CreatedAt        DateTime            `json:"created_at"`
-	RequestID        RequestID           `json:"request_id"`
+	Source    *SpecRevisionSource `json:"source"`
+	CreatedAt DateTime            `json:"created_at"`
+	RequestID RequestID           `json:"request_id"`
 }
 
 // SpecRevisionFileList is an API model.
@@ -2817,6 +2781,9 @@ type SpecRevisionFile struct {
 	// entrypoint and reference: captured source files. resolved: the single normalized document Typeship generated from.
 	Role SpecRevisionFileRole `json:"role"`
 }
+
+// FileID is a generated API type.
+type FileID string
 
 // Encoding is one of "utf8", "base64".
 type Encoding string
@@ -2940,8 +2907,7 @@ type TargetConfigResponse struct {
 
 // TargetConfigResponsePaginationValue is one of PaginationRuleResponse, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type TargetConfigResponsePaginationValue struct {
 	union json.RawMessage
 }
@@ -2999,6 +2965,25 @@ func (u *TargetConfigResponsePaginationValue) FromBool(v bool) error {
 	return nil
 }
 
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: an object is PaginationRuleResponse, a boolean is Bool. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u TargetConfigResponsePaginationValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '{':
+		return u.AsPaginationRuleResponse()
+	case 't', 'f':
+		return u.AsBool()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
+}
+
 // TargetAuthenticationConfigResponse is an API model. Selects a Project OAuth application for one Target. OAuth server metadata, applications, and identity policy remain Project-owned.
 type TargetAuthenticationConfigResponse struct {
 	// Project OAuth application to use. Omit to inherit the Project default.
@@ -3032,8 +3017,7 @@ type TargetCLIBehaviorResponse struct {
 
 // Delivery is one of RepositoryDelivery, HostedMCPDelivery.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type Delivery struct {
 	union json.RawMessage
 }
@@ -3100,6 +3084,29 @@ func (u *Delivery) FromHostedMCPDelivery(v HostedMCPDelivery) error {
 	}
 	u.union = encoded
 	return nil
+}
+
+// AsAny decodes the value as the variant its "type" field names, for a
+// type switch. An unset value or null is nil; a variant this package
+// does not know, or JSON that is not an object, comes back as its raw
+// JSON (a json.RawMessage).
+func (u Delivery) AsAny() (any, error) {
+	if len(u.union) == 0 || string(u.union) == "null" {
+		return nil, nil
+	}
+	var probe struct {
+		Kind string `json:"type"`
+	}
+	if json.Unmarshal(u.union, &probe) != nil {
+		return u.union, nil
+	}
+	switch probe.Kind {
+	case "repository":
+		return u.AsRepositoryDelivery()
+	case "hosted_mcp":
+		return u.AsHostedMCPDelivery()
+	}
+	return u.union, nil
 }
 
 // RepositoryDelivery is an API model.
@@ -3419,8 +3426,7 @@ const (
 
 // DeliveryCreateRequest is one of RepositoryDeliveryCreateRequest, HostedMCPDeliveryCreateRequest.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type DeliveryCreateRequest struct {
 	union json.RawMessage
 	err   error
@@ -3504,6 +3510,29 @@ func (u *DeliveryCreateRequest) FromHostedMCPDeliveryCreateRequest(v HostedMCPDe
 	u.union = encoded
 	u.err = nil
 	return nil
+}
+
+// AsAny decodes the value as the variant its "type" field names, for a
+// type switch. An unset value or null is nil; a variant this package
+// does not know, or JSON that is not an object, comes back as its raw
+// JSON (a json.RawMessage).
+func (u DeliveryCreateRequest) AsAny() (any, error) {
+	if len(u.union) == 0 || string(u.union) == "null" {
+		return nil, nil
+	}
+	var probe struct {
+		Kind string `json:"type"`
+	}
+	if json.Unmarshal(u.union, &probe) != nil {
+		return u.union, nil
+	}
+	switch probe.Kind {
+	case "repository":
+		return u.AsRepositoryDeliveryCreateRequest()
+	case "hosted_mcp":
+		return u.AsHostedMCPDeliveryCreateRequest()
+	}
+	return u.union, nil
 }
 
 // RepositoryDeliveryCreateRequest is an API model.
@@ -4323,8 +4352,7 @@ type Config struct {
 
 // ConfigPaginationValue is one of PaginationRule, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type ConfigPaginationValue struct {
 	union json.RawMessage
 	err   error
@@ -4397,6 +4425,25 @@ func (u *ConfigPaginationValue) FromBool(v bool) error {
 	u.union = encoded
 	u.err = nil
 	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: an object is PaginationRule, a boolean is Bool. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u ConfigPaginationValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '{':
+		return u.AsPaginationRule()
+	case 't', 'f':
+		return u.AsBool()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
 }
 
 // NamingConfig2 is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
@@ -4485,8 +4532,7 @@ type AuthenticationEnvironment2 struct {
 
 // AuthenticationConfig2CredentialVariablesValue is one of string, BasicCredentialVariables.
 // Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
+// request: type-switch on AsAny(), or call the As* accessor you expect.
 type AuthenticationConfig2CredentialVariablesValue struct {
 	union json.RawMessage
 	err   error
@@ -4559,6 +4605,25 @@ func (u *AuthenticationConfig2CredentialVariablesValue) FromBasicCredentialVaria
 	u.union = encoded
 	u.err = nil
 	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: a string is String, an object is BasicCredentialVariables. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u AuthenticationConfig2CredentialVariablesValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '"':
+		return u.AsString()
+	case '{':
+		return u.AsBasicCredentialVariables()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
 }
 
 // CLIBehavior2 is an API model. How the generated CLI behaves. Part of Config.
@@ -4820,6 +4885,17 @@ type APIKeyResponse struct {
 	// When the key last changed, such as its revocation.
 	UpdatedAt DateTime  `json:"updated_at"`
 	RequestID RequestID `json:"request_id"`
+}
+
+// jsonKind returns the first byte of a JSON value, which names its kind,
+// or 0 for an empty value.
+func jsonKind(raw json.RawMessage) byte {
+	for _, c := range raw {
+		if c != ' ' && c != '\t' && c != '\n' && c != '\r' {
+			return c
+		}
+	}
+	return 0
 }
 
 // unionValue has the fields of every union with constructors, so a

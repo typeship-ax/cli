@@ -133,7 +133,7 @@ jobs:
           GENERATION_ID: "${{ matrix.generation_id }}"
           DEFINITION_REVISION_ID: "${{ matrix.spec_revision_id }}"
           SOURCE_DIGEST: "${{ matrix.source_digest }}"
-          REPORT_URL: "https://typeship.dev/api/publications/report"
+          REPORT_URL: "https://typeship.dev/api/v1/internal/publications/report"
         run: |
           token=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=typeship-publication" | node -pe 'JSON.parse(fs.readFileSync(0)).value')
           payload=$(node -e 'process.stdout.write(JSON.stringify({target_id:process.env.TARGET_ID,version:process.env.VERSION,destination:process.env.DESTINATION,state:"publishing",accepted_commit:process.env.ACCEPTED_COMMIT,generation_id:process.env.GENERATION_ID,spec_revision_id:process.env.DEFINITION_REVISION_ID,source_digest:process.env.SOURCE_DIGEST,run_url:"https://github.com/"+process.env.GITHUB_REPOSITORY+"/actions/runs/"+process.env.GITHUB_RUN_ID}))')
@@ -340,7 +340,7 @@ jobs:
           GENERATION_ID: "${{ matrix.generation_id }}"
           DEFINITION_REVISION_ID: "${{ matrix.spec_revision_id }}"
           SOURCE_DIGEST: "${{ matrix.source_digest }}"
-          REPORT_URL: "https://typeship.dev/api/publications/report"
+          REPORT_URL: "https://typeship.dev/api/v1/internal/publications/report"
           JOB_STATUS: "${{ job.status }}"
         run: |
           token=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=typeship-publication" | node -pe 'JSON.parse(fs.readFileSync(0)).value')

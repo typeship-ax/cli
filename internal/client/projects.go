@@ -89,11 +89,9 @@ func (s *ProjectsService) Create(ctx context.Context, body CreateProjectRequest,
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Projects.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Projects.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *ProjectsService) List(ctx context.Context, params *ProjectsListParams, opts ...RequestOption) *Iter[Project] {
 	query := map[string]any{}
 	if params != nil {

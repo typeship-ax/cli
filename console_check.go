@@ -233,7 +233,7 @@ func readConsoleCheck(path string, configuration map[string]any, trustedOrigin s
 		return nil, time.Time{}, errConsoleCheck
 	}
 	endpoint, err := url.Parse(check.Endpoint)
-	if err != nil || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || endpoint.Path != "/api/authentication/browser" {
+	if err != nil || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || endpoint.Path != "/api/v1/authentication/browser" {
 		return nil, time.Time{}, errConsoleCheck
 	}
 	local := endpoint.Scheme == "http" && (endpoint.Hostname() == "127.0.0.1" || endpoint.Hostname() == "::1")

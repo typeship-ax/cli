@@ -39,11 +39,9 @@ type APIKeysRevokeParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.APIKeys.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.APIKeys.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *APIKeysService) List(ctx context.Context, params *APIKeysListParams, opts ...RequestOption) *Iter[APIKey] {
 	query := map[string]any{}
 	if params != nil {

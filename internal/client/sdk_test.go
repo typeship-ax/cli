@@ -290,7 +290,7 @@ func TestProjectsCreate(t *testing.T) {
 
 // TestSpecsGet calls GET /specs/{spec_id}.
 func TestSpecsGet(t *testing.T) {
-	stub := newStub(t, stubReply{status: 200, body: `{"id":"spec_2p8m4q7k1v9d6h3c","object":"spec","project_id":"prj_4f8k2m7x9q1v6b3n","source":{"type":"url","url":{"url":"https://example.com","headers_configured":true}},"format":"openapi","patches":[{"op":"remove","path":"/components/schemas/Legacy"}],"graphql":{"endpoint":"https://example.com","environments":[{"name":"example","url":"https://example.com"}],"auth":"bearer","api_key_header":"example","title":"Hello, world","scalars":{},"error_types":["example"],"page_size":100},"diagnostic_policy":{"fail_on":"never","only_new":true,"suppressions":[]},"revision_latest_id":"srev_6m1q8v4k2p9d7h3c","created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
+	stub := newStub(t, stubReply{status: 200, body: `{"id":"spec_2p8m4q7k1v9d6h3c","object":"spec","project_id":"prj_4f8k2m7x9q1v6b3n","source":{"type":"url","url":{"url":"https://example.com","headers_configured":true}},"format":"openapi","patches":[{"op":"remove","path":"/components/schemas/Legacy"}],"graphql":{"endpoint":"https://example.com","environments":[{"name":"example","url":"https://example.com"}],"auth":"bearer","api_key_header":"example","title":"Hello, world","scalars":{},"error_types":["example"],"page_size":100},"revision_latest_id":"srev_6m1q8v4k2p9d7h3c","created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	result, err := client.Specs.Get(context.Background(), `spec_2p8m4q7k1v9d6h3c`)
 	if err != nil {
@@ -304,10 +304,9 @@ func TestSpecsGet(t *testing.T) {
 
 // TestSpecRevisionsGet calls GET /spec-revisions/{spec_revision_id}.
 func TestSpecRevisionsGet(t *testing.T) {
-	stub := newStub(t, stubReply{status: 200, body: `{"id":"srev_6m1q8v4k2p9d7h3c","object":"spec_revision","project_id":"prj_4f8k2m7x9q1v6b3n","spec_id":"spec_2p8m4q7k1v9d6h3c","format":"openapi","file_count":1,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","size_bytes":1,"source":{"type":"url","url":{"url":"https://example.com"}},"diagnostic_summary":{"status":"passed","error_count":1,"warning_count":1,"suggestion_count":1,"blocking_count":1,"baseline_spec_revision_id":"srev_6m1q8v4k2p9d7h3c"},"diagnostics":[{"id":"id_123","object":"diagnostic","blocking":true,"introduced":true,"severity":"error","category":"correctness","title":"Hello, world","message":"Hello, world!","surfaces":["api"],"owner_decision_required":true,"locations":[{"blocking":true,"introduced":true,"suppressed":true,"file_path":"path/to/file.txt","file_id":"file_4k8m2v7q1p9d5h6c","path":"path/to/file.txt","operation":"example","evidence":"example"}],"fix":{"title":"Hello, world","type":"spec_patch","patches":[{"op":"remove","path":"/components/schemas/Legacy"}],"instructions":"Hello, world!"},"authoring_brief":"example"}],"patch_diagnostics":[{"code":"unsupported_format","message":"Hello, world!"}],"created_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
+	stub := newStub(t, stubReply{status: 200, body: `{"id":"srev_6m1q8v4k2p9d7h3c","object":"spec_revision","project_id":"prj_4f8k2m7x9q1v6b3n","spec_id":"spec_2p8m4q7k1v9d6h3c","format":"openapi","file_count":1,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","size_bytes":1,"source":{"type":"url","url":{"url":"https://example.com"}},"created_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
-	params := apiclient.SpecRevisionsGetParams{}
-	result, err := client.SpecRevisions.Get(context.Background(), `srev_6m1q8v4k2p9d7h3c`, &params)
+	result, err := client.SpecRevisions.Get(context.Background(), `srev_6m1q8v4k2p9d7h3c`)
 	if err != nil {
 		t.Fatal(err)
 	}

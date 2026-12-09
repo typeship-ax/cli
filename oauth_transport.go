@@ -16,6 +16,9 @@ type oauthResponse struct {
 	status     int
 	body       map[string]json.RawMessage
 	retryAfter string
+	// requestID is the API's Request-Id header, when it sent one, so a
+	// failure can name the request a person reports.
+	requestID string
 }
 
 // oauthRequest performs one bounded OAuth HTTP request: the endpoint
@@ -68,7 +71,7 @@ func oauthBoundedRequest(ctx context.Context, method, endpoint, contentType stri
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK && !(device && resp.StatusCode == http.StatusBadRequest) {
-		return oauthResponse{status: resp.StatusCode, retryAfter: resp.Header.Get("Retry-After")}, nil
+		return oauthResponse{status: resp.StatusCode, retryAfter: resp.Header.Get("Retry-After"), requestID: resp.Header.Get("Request-Id")}, nil
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
 	if err != nil {

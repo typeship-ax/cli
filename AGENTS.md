@@ -2,8 +2,8 @@
 
 Instructions for coding agents that call the Typeship API through this CLI (API version 1.0.0, package version 0.28.0).
 
-Resolve an OpenAPI or GraphQL Spec, diagnose it, and keep every
-selected CLI, MCP, and SDK Target current.
+Resolve an OpenAPI or GraphQL Spec and keep every selected CLI, MCP,
+and SDK Target current.
 
 Every operation but one requires a bearer credential: an organization
 API key from the console, or an OAuth access token carrying the operation's

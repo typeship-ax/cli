@@ -247,7 +247,6 @@ See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writ
 | `--source` | body | `json` | no | — |
 | `--patches` | body | `array` | no | Replace all patches in order. An empty array removes every patch; null is invalid. |
 | `--graphql` | body | `json` | no | Replace all GraphQL settings. Null or an empty object clears them. |
-| `--diagnostic-policy` | body | `object` | no | Source pull-request enforcement threshold, new-versus-complete baseline, and explicitly reviewed rule or location exceptions. |
 | `--if-match` | header | `string` | no | ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes. |
 | `--idempotency-key` | header | `string` | no | Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write. |
 
@@ -269,7 +268,7 @@ Refresh a Spec
 
 Safety: **write** · Authentication: **required**
 
-Fetches the configured source now and creates a new Spec Revision only when its content changes. Diagnostics then reads that revision. If automatic generation is enabled and the refreshed Spec differs from the one last generated, refresh queues generation for active Targets. An unchanged Spec queues nothing; use `POST /projects/{project_id}/generate` to force generation. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.
+Fetches the configured source now and creates a new Spec Revision only when its content changes. If automatic generation is enabled and the refreshed Spec differs from the one last generated, refresh queues generation for active Targets. An unchanged Spec queues nothing; use `POST /projects/{project_id}/generate` to force generation. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -319,13 +318,11 @@ Get a Spec Revision
 
 Safety: **read** · Authentication: **required**
 
-Returns metadata for a saved Spec Revision with a Diagnostics summary. Pass `include=diagnostics` to add every Diagnostic, evaluated with the Spec's current patches and Diagnostic policy. Add `filter=blocking` to receive only the locations that fail the policy, which is what to fix when `diagnostic_summary.status` is `failed`. List its source files and resolved document with listSpecRevisionFiles.
+Returns metadata for a saved Spec Revision. List its source files and resolved document with listSpecRevisionFiles.
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `<spec_revision_id>` | path | `string` | yes | — |
-| `--include` | query | `string` | no | Add related data to the response. `diagnostics` adds the `diagnostics` and `patch_diagnostics` arrays. |
-| `--filter` | query | `string` | no | Narrow the included Diagnostics to matching locations. Requires include=diagnostics. blocking: locations that fail the Diagnostic policy. introduced: locations new since the baseline. A Diagnostic with no matching location is omitted. diagnostic_summary always describes the complete revision. |
 
 ```sh
 typeship spec-revisions get srev_6m1q8v4k2p9d7h3c

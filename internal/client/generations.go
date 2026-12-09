@@ -60,11 +60,9 @@ func (s *GenerationsService) Get(ctx context.Context, generationID string, opts 
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Generations.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Generations.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *GenerationsService) List(ctx context.Context, params *GenerationsListParams, opts ...RequestOption) *Iter[Generation] {
 	query := map[string]any{}
 	if params != nil {

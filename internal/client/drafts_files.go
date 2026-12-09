@@ -35,11 +35,9 @@ type DraftsFilesListParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Drafts.Files.List(ctx, id, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Drafts.Files.List(ctx, id, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *DraftsFilesService) List(ctx context.Context, draftID string, params *DraftsFilesListParams, opts ...RequestOption) *Iter[DraftFile] {
 	query := map[string]any{}
 	if params != nil {

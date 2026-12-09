@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"strings"
 )
 
@@ -64,7 +65,8 @@ func (it *Iter[T]) paginationError(meta *APIResponse, message string, err error)
 	return &PaginationError{Code: "pagination_error", Status: meta.StatusCode, RequestID: meta.RequestID, Message: message, Err: err}
 }
 
-// Iter walks every page of a list endpoint, fetching lazily:
+// Iter walks every page of a list endpoint, fetching lazily. Range over
+// All, or step with Next and Value and check Err at the end:
 //
 //	it := client.Accounts.List(ctx, nil)
 //	for it.Next() {
@@ -158,6 +160,32 @@ func (it *Iter[T]) Value() T { return it.current }
 
 // Err returns the first error encountered, if any.
 func (it *Iter[T]) Err() error { return it.err }
+
+// All ranges over every item on every page, fetching pages as needed:
+//
+//	for item, err := range client.Things.List(ctx, nil).All() {
+//		if err != nil {
+//			return err
+//		}
+//		fmt.Println(item)
+//	}
+//
+// A failed fetch is yielded once, with the zero item, and ends the range.
+// Like Next, it consumes the iterator: a second range, or one after Next,
+// continues from where the last left off.
+func (it *Iter[T]) All() iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
+		for it.Next() {
+			if !yield(it.current, nil) {
+				return
+			}
+		}
+		if it.err != nil {
+			var zero T
+			yield(zero, it.err)
+		}
+	}
+}
 
 // FirstPageItems returns the normalized item array from the first page.
 func (it *Iter[T]) FirstPageItems() json.RawMessage {

@@ -47,11 +47,9 @@ type SpecsRefreshParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Specs.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Specs.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *SpecsService) List(ctx context.Context, params *SpecsListParams, opts ...RequestOption) *Iter[Spec] {
 	query := map[string]any{}
 	if params != nil {
@@ -145,7 +143,7 @@ func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdat
 
 // Refresh a Spec.
 //
-// Fetches the configured source now and creates a new Spec Revision only when its content changes. Diagnostics then reads that revision. If automatic generation is enabled and the refreshed Spec differs from the one last generated, refresh queues generation for active Targets. An unchanged Spec queues nothing; use `POST /projects/{project_id}/generate` to force generation. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.
+// Fetches the configured source now and creates a new Spec Revision only when its content changes. If automatic generation is enabled and the refreshed Spec differs from the one last generated, refresh queues generation for active Targets. An unchanged Spec queues nothing; use `POST /projects/{project_id}/generate` to force generation. A `502 follow_up_failed` means the new Spec Revision was recorded but generation could not be queued.
 //
 // POST /specs/{spec_id}/refresh
 func (s *SpecsService) Refresh(ctx context.Context, specID string, params *SpecsRefreshParams, opts ...RequestOption) (*SpecWriteResponse, error) {

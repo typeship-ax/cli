@@ -41,11 +41,9 @@ type ReleasesRetryParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Releases.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Releases.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *ReleasesService) List(ctx context.Context, params *ReleasesListParams, opts ...RequestOption) *Iter[Release] {
 	query := map[string]any{}
 	if params != nil {

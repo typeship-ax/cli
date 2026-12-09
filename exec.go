@@ -576,13 +576,6 @@ func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, 
 			body.Graphql = sdk.NullableValue(fv)
 		}
 	}
-	if v, ok := values["diagnostic-policy"]; ok {
-		var fv sdk.DiagnosticPolicy
-		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
-			return nil, usageErrorf("--diagnostic-policy: invalid JSON: %w", err)
-		}
-		body.DiagnosticPolicy = &fv
-	}
 	params := &sdk.SpecsUpdateParams{}
 	if v, ok := values["if-match"]; ok {
 		fv := v.scalar
@@ -648,22 +641,7 @@ func run_SpecRevisions_List(c *sdk.Client, ctx context.Context, positionals []st
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_SpecRevisions_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	params := &sdk.SpecRevisionsGetParams{}
-	if v, ok := values["include"]; ok {
-		if !containsStr([]string{"diagnostics"}, v.scalar) {
-			return nil, usageErrorf("--include: expected one of diagnostics, got %q", v.scalar)
-		}
-		fv := v.scalar
-		params.Include = &fv
-	}
-	if v, ok := values["filter"]; ok {
-		if !containsStr([]string{"blocking", "introduced"}, v.scalar) {
-			return nil, usageErrorf("--filter: expected one of blocking, introduced, got %q", v.scalar)
-		}
-		fv := sdk.SpecRevisionsGetParamsFilter(v.scalar)
-		params.Filter = &fv
-	}
-	out, err := c.SpecRevisions.Get(ctx, positionals[0], params)
+	out, err := c.SpecRevisions.Get(ctx, positionals[0])
 	if err != nil {
 		return nil, err
 	}

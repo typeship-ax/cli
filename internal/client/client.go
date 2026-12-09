@@ -452,6 +452,14 @@ func (c *Client) Raw(ctx context.Context, req RawRequest, opts ...RequestOption)
 			return nil, fmt.Errorf("raw: request options may not carry %s; credentials come from the configured authentication, or set RawAuth{None: true} to supply your own", name)
 		}
 	}
+	for name := range probe.query {
+		if !manual && containsRawName(rawCredentialQuery, strings.ToLower(name)) {
+			return nil, fmt.Errorf("raw: request options may not carry the %s query parameter; credentials come from the configured authentication, or set RawAuth{None: true} to supply your own", name)
+		}
+	}
+	if len(probe.bodyFields) > 0 {
+		return nil, errors.New("raw: WithRequestBodyField does not apply; a raw request sends RawRequest.Body as given")
+	}
 	query, err := validateRawQuery(req.Query, manual)
 	if err != nil {
 		return nil, err

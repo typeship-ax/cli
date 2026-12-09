@@ -55,7 +55,7 @@ func (e *PreconditionFailedError) Unwrap() error {
 // Deprecated: use ServerError, returned for every 5xx response.
 type BadGatewayError = ServerError
 
-// APIResponseError is returned for "default" responses.
+// APIResponseError is returned for an error status the API does not document separately.
 type APIResponseError struct {
 	APIError
 }

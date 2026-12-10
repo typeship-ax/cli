@@ -153,6 +153,18 @@ type RetryPolicy struct {
 
 var defaultRetryStatuses = []int{408, 429, 500, 502, 503, 504}
 
+// jsonLinesMedia reports a JSON-lines media type: NDJSON, JSON Lines, or a
+// JSON text sequence.
+func jsonLinesMedia(mediaType string) bool {
+	base, _, _ := strings.Cut(strings.ToLower(mediaType), ";")
+	switch strings.TrimSpace(base) {
+	case "application/ndjson", "application/x-ndjson", "application/jsonl", "application/x-jsonl",
+		"application/jsonlines", "application/x-jsonlines", "application/json-seq", "application/x-json-seq":
+		return true
+	}
+	return false
+}
+
 // authValue is one credential's wire value: a static string, or a callback
 // resolved with the request context before every send. invalidate, when
 // set, drops a cached token so the next resolve fetches a fresh one.
@@ -503,8 +515,9 @@ type request struct {
 	Errors       map[string]func(int, []byte, string) error
 	// URL, when set, is an absolute next-page URL sent instead of Path and Query.
 	URL string
-	// StreamBody, on a streaming twin, holds the body fields that ask for
-	// the stream (stream: true).
+	// StreamBody holds body fields the call always sends: on a streaming
+	// twin the ones that ask for the stream (stream: true), and on the JSON
+	// method of a JSON-lines twin the flag that declines it (stream: false).
 	StreamBody map[string]any
 	// FailureFlag names the success envelope's flag (ok, success): false
 	// there is a failure reported inside a 2xx response.
@@ -549,7 +562,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		timeout = c.timeout
 	}
 
-	payload, contentType, err := encodeBody(req.Body, req.BodyKind, req.ContentType, req.BodyEncoding)
+	payload, contentType, err := encodeBody(req.Body, req.BodyKind, req.ContentType, req.BodyEncoding, req.StreamBody)
 	if err != nil {
 		return err
 	}
@@ -670,14 +683,14 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			var tooManyRedirects *TooManyRedirectsError
 			if attempt < attempts && retryAllowed && ctx.Err() == nil && !errors.As(err, &tooManyRedirects) && permanentTransportReason(err) == "" {
 				if automaticKey {
-					original = &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
+					original = &TransportError{Code: "transport_failed", Method: req.Method, URL: redactURL(endpoint), Err: err}
 				}
 				if sleepErr := sleepCtx(ctx, backoff(attempt, policy)); sleepErr != nil {
 					return sleepErr
 				}
 				continue
 			}
-			transportErr := &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
+			transportErr := &TransportError{Code: "transport_failed", Method: req.Method, URL: redactURL(endpoint), Err: err}
 			annotateFailure(transportErr, sent, idempotent, callKey, nil)
 			if c.onError != nil {
 				c.onError(transportErr, req.Method, req.Path)
@@ -708,7 +721,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				}
 				continue
 			}
-			return annotateFailure(&TransportError{Code: "transport_error", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: redactURL(endpoint), Err: readErr}, sent, idempotent, callKey, nil)
+			return annotateFailure(&TransportError{Code: "transport_failed", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: redactURL(endpoint), Err: readErr}, sent, idempotent, callKey, nil)
 		}
 
 		// A conditional request matched: nothing changed. Returned as an
@@ -736,10 +749,13 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 					return err
 				}
 			}
-			if strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
+			if answered := strings.ToLower(resp.Header.Get("Content-Type")); strings.HasPrefix(answered, "text/event-stream") {
 				// stream: true on the JSON method: its events cannot be decoded as
 				// the JSON the method is typed to return.
-				return &APIError{Code: "unexpected_stream", Status: resp.StatusCode, RequestID: requestID, Message: "the API answered with a server-sent event stream; call the operation's Stream method instead"}
+				return &APIError{Code: "stream_unexpected", Status: resp.StatusCode, RequestID: requestID, Message: "the API answered with a server-sent event stream; call the operation's Stream method instead"}
+			} else if req.StreamBody != nil && jsonLinesMedia(answered) {
+				// Likewise JSON lines, on a method that declines the stream.
+				return &APIError{Code: "stream_unexpected", Status: resp.StatusCode, RequestID: requestID, Message: "the API answered with a JSON-lines stream; call the operation's Stream method instead"}
 			}
 			if out == nil || len(body) == 0 || resp.StatusCode == http.StatusNoContent {
 				return nil
@@ -802,7 +818,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		return apiErr
 	}
 
-	return annotateFailure(&TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: lastErr}, sent, idempotent, callKey, nil)
+	return annotateFailure(&TransportError{Code: "transport_failed", Method: req.Method, URL: redactURL(endpoint), Err: lastErr}, sent, idempotent, callKey, nil)
 }
 
 // annotateFailure records on a failed call how many times it was sent,

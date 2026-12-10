@@ -25,13 +25,13 @@ type PackagesCreateParams struct {
 
 // PackagesGetParams are the inputs for PackagesService.Get.
 type PackagesGetParams struct {
-	// PackageToken The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
+	// PackageToken The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
 	PackageToken *string `json:"-"`
 }
 
 // PackagesDownloadParams are the inputs for PackagesService.Download.
 type PackagesDownloadParams struct {
-	// PackageToken The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
+	// PackageToken The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
 	PackageToken *string `json:"-"`
 }
 
@@ -39,7 +39,7 @@ type PackagesDownloadParams struct {
 //
 // Generates one package from a Spec without creating a Project and keeps it for 24 hours. Works without an API key.
 //
-// The response includes `access_token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.
+// The response includes `token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.
 //
 // Download the complete ZIP with downloadPackage, verify it against `archive.sha256`, and extract it into an empty directory. Create the Package again only to change its inputs, not to read its files again.
 //
@@ -78,7 +78,7 @@ func (s *PackagesService) Create(ctx context.Context, body CreatePackageRequest,
 
 // Get a Package.
 //
-// Returns one Package until it expires. Send the Package's access token in `Package-Token`, or an API key from the organization that created it.
+// Returns one Package until it expires. Send the Package's token in `Package-Token`, or an API key from the organization that created it.
 //
 // GET /packages/{package_id}
 func (s *PackagesService) Get(ctx context.Context, packageID string, params *PackagesGetParams, opts ...RequestOption) (*PackageResponse, error) {

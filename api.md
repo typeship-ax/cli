@@ -211,9 +211,14 @@ Get a Spec
 
 Safety: **read** · Authentication: **required**
 
+For a repository source, the response checks the repository with GitHub and reports `source.repository.status`, `issues`, and `last_event`, so an `action_required` source says what to fix.
+
+Request what Typeship read about authentication from the latest revision with `include=authentication`.
+
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `<spec_id>` | path | `string` | yes | — |
+| `--include` | query | `array` | no | Add related data to the response, comma-separated. authentication adds authentication, what Typeship read about authentication from the latest revision. |
 
 ```sh
 typeship specs get spec_2p8m4q7k1v9d6h3c
@@ -236,6 +241,7 @@ Omitted fields remain unchanged; supplied objects and arrays replace the whole f
 With Project auto_generate enabled, saving changed patches queues a Generation for each active Target. A queued or running Target reuses that Generation. An unchanged patch list does not queue generation.
 The response is the saved Spec, not a generation result. List Generations with project_id to observe automatic runs. With auto_generate disabled, call projects generate after saving patches.
 Patch-only changes keep the existing source revision. A `502 follow_up_failed` means the patches were saved but generation could not be queued. This failure is not retryable: the same Idempotency-Key replays the failure for 24 hours, and re-saving unchanged patches does not queue generation. Retrieve the Spec and call projects generate with a new Idempotency-Key.
+A GraphQL settings change also retires obsolete Draft pull requests; a `502 follow_up_failed` after one means the Spec was saved but a pull request could not be closed. Retrieve the Spec and retry the same update to finish.
 If the Spec or its Project configuration changes during validation, returns 409 resource_changed without saving the rejected update. Retrieve the current Spec and Project, reconcile your changes,
 and submit a new request with a new Idempotency-Key if using one.
 
@@ -424,9 +430,12 @@ Get a Target
 
 Safety: **read** · Authentication: **required**
 
+Request what an authentication check of this Target reads with `include=authentication`.
+
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `<target_id>` | path | `string` | yes | Accepts an ID or an exact name (resolved via targets_list). IDs come from targets_list. |
+| `--include` | query | `array` | no | Add related data to the response, comma-separated. authentication adds authentication, what an authentication check of the Target reads. |
 
 ```sh
 typeship targets get tgt_5m8q2v7k1p9d4h6c
@@ -482,8 +491,11 @@ Delete a Target
 
 Safety: **destructive** · Needs confirmation: `--force` · Authentication: **required**
 
-Deletes a Target with no Generation history, release history, or active Draft. A `409 resource_has_dependencies` means one of those resources still depends on it. Retrieve the Target, disable it instead, or resolve the dependency before retrying.
+Permanently deletes the Target with its Deliveries, Generations, Releases, and Draft. Typeship closes the Target's open Draft pull request and stops serving its hosted MCP URL. Packages already published to a registry and code already in the repository are not changed. To pause a Target and keep it, update its status to `disabled` instead.
 
+With OAuth or a Console session, only organization admins can delete Targets; members get `403 role_insufficient`. Organization API keys can delete any Target in their organization.
+
+A `409 target_busy` means a Generation of the Target is queued or running, or another operation, such as a publication, is updating it; nothing was deleted, so retry after it finishes. If the Draft's repository was deleted or the GitHub App can no longer reach it, there is no pull request left to close, so the Draft is deleted with the Target. A `502 repository_unavailable` means GitHub failed while the repository still exists, or Typeship could not confirm it is gone, so nothing was deleted; retry. Repeating a completed deletion returns `404`.
 See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
 
 | Argument or flag | In | Type | Required | Description |
@@ -702,6 +714,7 @@ Safety: **read** · Authentication: **required**
 | `--target-id` | query | `string` | no | Only Generations of this Target. Accepts an ID or an exact name (resolved via targets_list). IDs come from targets_list. |
 | `--status` | query | `string` | no | Only Generations with this status. |
 | `--type` | query | `string` | no | Only Generations of this Target type. |
+| `--trigger` | query | `string` | no | Only Generations started this way. |
 
 ```sh
 typeship generations list
@@ -736,6 +749,165 @@ typeship generations-files list gen_7h2p5d9c3m8w1k6q
 Output: JSON for the first page with `items` and `hasMore`; when another page exists, `nextPage` contains continuation arguments and `nextCommand` contains a command when CLI flags can express it. `request_id` appears when available. A repeated cursor returns `PAGINATION_ERROR`; for `--all`, `detail.partial_output` reports whether stdout already contains items. Use `--all` to stream every item from every page as NDJSON; `--fields` projects each item.
 
 Read the full command contract with `typeship docs generations-files list --json`.
+
+## authenticationChecks
+
+### `typeship authentication-checks list [flags]`
+
+List authentication checks
+
+`GET /authentication-checks`
+
+Safety: **read** · Authentication: **required**
+
+Lists each Target's latest check of each type for each environment, newest first.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--limit` | query | `number` | no | Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid. Default: 20. |
+| `--cursor` | query | `string` | no | Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests. |
+| `--project-id` | query | `string` | no | Only checks of Targets in this Project. Accepts an ID or an exact name (resolved via projects_list). IDs come from projects_list. |
+| `--target-id` | query | `string` | no | Only checks of this Target. Accepts an ID or an exact name (resolved via targets_list). IDs come from targets_list. |
+| `--status` | query | `string` | no | Only checks with this status. |
+| `--type` | query | `string` | no | Only checks of this type. |
+
+```sh
+typeship authentication-checks list
+```
+
+Output: JSON for the first page with `items` and `hasMore`; when another page exists, `nextPage` contains continuation arguments and `nextCommand` contains a command when CLI flags can express it. `request_id` appears when available. A repeated cursor returns `PAGINATION_ERROR`; for `--all`, `detail.partial_output` reports whether stdout already contains items. Use `--all` to stream every item from every page as NDJSON; `--fields` projects each item.
+
+Read the full command contract with `typeship docs authentication-checks list --json`.
+
+### `typeship authentication-checks create [flags]`
+
+Check a Target's authentication
+
+`POST /authentication-checks`
+
+Safety: **write** · Authentication: **required**
+
+Checks the Target's saved authentication settings against its API and returns `201` with the check, which replaces the Target's previous check of the same type for that environment. Read what a check reads with getTarget and `include=authentication`.
+
+A `credentials` check runs now: it is `passed` or `failed`, with `failure` naming why. Typeship sends the credentials once and never stores them.
+
+A `browser` check is `running` and returns, once, `browser.login_check` and `browser.command`. Save the file and run the command with the installed generated CLI within 10 minutes, then get the check until it is `passed` or `failed`.
+
+A `409 resource_changed` means the Target's settings changed during the check, so get the Target and check again, or that a newer check of the same type finished first. Each organization can run 10 checks a minute. Repeating the request runs another check.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--target-id` | body | `string` | yes | Stable identifier for one configured generated product. Accepts an ID or an exact name (resolved via targets_list). IDs come from targets_list. |
+| `--environment` | body | `string` | no | A declared API environment. Omit for the default API. |
+| `--type` | body | `string` | yes | — |
+| `--expectations` | body | `array` | yes | The identity to confirm, each type once. |
+| `--body-credentials` | body | `object` | no | Required for credentials checks and refused for browser checks. Keyed by the security scheme names in the Target's authentication; a basic scheme takes username and password. Typeship never stores them. |
+
+Use `--data '<json>'`, `--data @body.json`, or `--data -` to supply the request body. Field flags override matching body fields.
+
+```sh
+typeship authentication-checks create --target-id tgt_5m8q2v7k1p9d4h6c --type credentials --expectations '[{"type":"account","pointer":"/account/id","expected":"acct_parcel"}]' --body-credentials '{"bearerAuth":"sk_test_parcel"}'
+```
+
+Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
+
+Read the full command contract with `typeship docs authentication-checks create --json`.
+
+### `typeship authentication-checks get <authentication_check_id> [flags]`
+
+Get an authentication check
+
+`GET /authentication-checks/{authentication_check_id}`
+
+Safety: **read** · Authentication: **required**
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `<authentication_check_id>` | path | `string` | yes | — |
+
+```sh
+typeship authentication-checks get achk_3v8q1m6k2p9d4h7c
+```
+
+Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
+
+Read the full command contract with `typeship docs authentication-checks get --json`.
+
+## hostedOrigins
+
+### `typeship hosted-origins list [flags]`
+
+List hosted origins
+
+`GET /hosted-origins`
+
+Safety: **read** · Authentication: **required**
+
+Lists the origins each Project's hosted MCP endpoints name, newest first. An endpoint's origins follow from its accepted Generation, so they appear once the endpoint is generated and change when its API or OAuth issuer changes.
+
+Verify each `action_required` origin with verifyHostedOrigin after publishing its DNS record or file.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--limit` | query | `number` | no | Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid. Default: 20. |
+| `--cursor` | query | `string` | no | Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests. |
+| `--project-id` | query | `string` | no | Only origins of this Project's hosted MCP endpoints. Accepts an ID or an exact name (resolved via projects_list). IDs come from projects_list. |
+| `--status` | query | `string` | no | Only origins with this status. |
+| `--type` | query | `string` | no | Only origins of this type. |
+
+```sh
+typeship hosted-origins list
+```
+
+Output: JSON for the first page with `items` and `hasMore`; when another page exists, `nextPage` contains continuation arguments and `nextCommand` contains a command when CLI flags can express it. `request_id` appears when available. A repeated cursor returns `PAGINATION_ERROR`; for `--all`, `detail.partial_output` reports whether stdout already contains items. Use `--all` to stream every item from every page as NDJSON; `--fields` projects each item.
+
+Read the full command contract with `typeship docs hosted-origins list --json`.
+
+### `typeship hosted-origins get <hosted_origin_id> [flags]`
+
+Get a hosted origin
+
+`GET /hosted-origins/{hosted_origin_id}`
+
+Safety: **read** · Authentication: **required**
+
+Returns the origin, its status, and the DNS record or file that verifies it. An origin no hosted endpoint names any longer returns `404`.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `<hosted_origin_id>` | path | `string` | yes | — |
+
+```sh
+typeship hosted-origins get hor_6k2m9q4v1p8d3h7c
+```
+
+Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
+
+Read the full command contract with `typeship docs hosted-origins get --json`.
+
+### `typeship hosted-origins verify <hosted_origin_id> [flags]`
+
+Verify a hosted origin
+
+`POST /hosted-origins/{hosted_origin_id}/verify`
+
+Safety: **write** · Authentication: **required**
+
+Looks up the origin's DNS TXT record and its well-known file now, and returns the origin. It is `active` when either proof is present, and `action_required` when both lookups answered without it. DNS changes can take a few minutes to appear.
+
+A `502 origin_unreachable` means the proof was not found and at least one of the DNS lookup and the file fetch could not complete, so nothing changed; an `active` origin stays active. Each organization can verify 10 origins a minute.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `<hosted_origin_id>` | path | `string` | yes | — |
+
+```sh
+typeship hosted-origins verify hor_6k2m9q4v1p8d3h7c
+```
+
+Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
+
+Read the full command contract with `typeship docs hosted-origins verify --json`.
 
 ## drafts
 
@@ -989,13 +1161,13 @@ Safety: **read** · Authentication: **optional**
 
 Returns one bounded chunk of an immutable file: at most 24 KiB, as UTF-8 text or, for binary bytes, base64. When next_cursor is not null, repeat the request with cursor and concatenate the chunks in order. A file ID always returns the same bytes.
 
-A Package's files can also be read with its access token in `Package-Token`, until the Package expires.
+A Package's files can also be read with its token in `Package-Token`, until the Package expires.
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `<file_id>` | path | `string` | yes | — |
 | `--cursor` | query | `string` | no | next_cursor from the preceding chunk of this file. |
-| `--package-token` | header | `string` | no | The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
+| `--package-token` | header | `string` | no | The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
 
 ```sh
 typeship files get file_4k8m2v7q1p9d5h6c
@@ -1017,7 +1189,7 @@ Safety: **write** · Authentication: **optional**
 
 Generates one package from a Spec without creating a Project and keeps it for 24 hours. Works without an API key.
 
-The response includes `access_token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.
+The response includes `token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.
 
 Download the complete ZIP with downloadPackage, verify it against `archive.sha256`, and extract it into an empty directory. Create the Package again only to change its inputs, not to read its files again.
 
@@ -1053,12 +1225,12 @@ Get a Package
 
 Safety: **read** · Authentication: **optional**
 
-Returns one Package until it expires. Send the Package's access token in `Package-Token`, or an API key from the organization that created it.
+Returns one Package until it expires. Send the Package's token in `Package-Token`, or an API key from the organization that created it.
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `<package_id>` | path | `string` | yes | — |
-| `--package-token` | header | `string` | no | The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
+| `--package-token` | header | `string` | no | The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
 
 ```sh
 typeship packages get pkg_8m3q7v1k5p2d9h4c
@@ -1081,7 +1253,7 @@ Returns the Package's files as one ZIP with package-relative paths. Save the byt
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `<package_id>` | path | `string` | yes | — |
-| `--package-token` | header | `string` | no | The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
+| `--package-token` | header | `string` | no | The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
 
 ```sh
 typeship packages download pkg_8m3q7v1k5p2d9h4c
@@ -1108,7 +1280,7 @@ Lists the Package's files, ordered by path, without content. Read a file with ge
 | `<package_id>` | path | `string` | yes | — |
 | `--limit` | query | `number` | no | Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid. Default: 20. |
 | `--cursor` | query | `string` | no | Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests. |
-| `--package-token` | header | `string` | no | The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
+| `--package-token` | header | `string` | no | The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
 
 ```sh
 typeship packages-files list pkg_8m3q7v1k5p2d9h4c
@@ -1138,6 +1310,33 @@ Output: the response payload as JSON on stdout. A successful response without a 
 
 Read the full command contract with `typeship docs organization get --json`.
 
+## repositories
+
+### `typeship repositories list [flags]`
+
+List repositories
+
+`GET /repositories`
+
+Safety: **read** · Authentication: **required**
+
+Lists the GitHub repositories the organization's GitHub App installations can reach, sorted by name. Pass a repository's `provider` and `identifier` unchanged as a repository Spec source or a repository Delivery. To reach another repository, change the App's repository access at `github.install_url` from `getOrganization`.
+
+GitHub owns repositories, so they have no Typeship ID and no get operation.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--limit` | query | `number` | no | Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid. Default: 20. |
+| `--cursor` | query | `string` | no | Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests. |
+
+```sh
+typeship repositories list
+```
+
+Output: JSON for the first page with `items` and `hasMore`; when another page exists, `nextPage` contains continuation arguments and `nextCommand` contains a command when CLI flags can express it. `request_id` appears when available. A repeated cursor returns `PAGINATION_ERROR`; for `--all`, `detail.partial_output` reports whether stdout already contains items. Use `--all` to stream every item from every page as NDJSON; `--fields` projects each item.
+
+Read the full command contract with `typeship docs repositories list --json`.
+
 ## apiKeys
 
 ### `typeship api-keys list [flags]`
@@ -1148,7 +1347,7 @@ List API keys
 
 Safety: **read** · Authentication: **required**
 
-Lists key metadata and the last four characters of each key. Full keys are not returned. Create keys in the Console.
+Lists key metadata and the last four characters of each key. Full keys are not returned; `createApiKey` returns a key's secret once.
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -1163,6 +1362,34 @@ typeship api-keys list
 Output: JSON for the first page with `items` and `hasMore`; when another page exists, `nextPage` contains continuation arguments and `nextCommand` contains a command when CLI flags can express it. `request_id` appears when available. A repeated cursor returns `PAGINATION_ERROR`; for `--all`, `detail.partial_output` reports whether stdout already contains items. Use `--all` to stream every item from every page as NDJSON; `--fields` projects each item.
 
 Read the full command contract with `typeship docs api-keys list --json`.
+
+### `typeship api-keys create [flags]`
+
+Create an API key
+
+`POST /api-keys`
+
+Safety: **write** · Needs confirmation: `--force` · Authentication: **required**
+
+Creates an organization API key and returns its secret once, in `secret`. Typeship keeps only the last four characters, so store the secret before you discard the response.
+
+Only a signed-in organization admin can create keys, through the Console or an OAuth grant that belongs to an admin and holds every Typeship scope. A member gets `403 role_insufficient`, even with every scope. A key has every capability and keeps working after a grant is revoked, so a narrower grant gets `403 insufficient_scope`. An organization API key cannot create another key, so a leaked key cannot mint more; it gets `403 credential_unsupported`.
+
+It takes no `Idempotency-Key`, because a replay would have to keep the secret. Repeating it creates another key; revoke a key you don't need with `revokeApiKey`.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--name` | body | `string` | yes | Where the key will be used. Leading and trailing spaces are removed. |
+
+Use `--data '<json>'`, `--data @body.json`, or `--data -` to supply the request body. Field flags override matching body fields.
+
+```sh
+typeship api-keys create --name 'Parcel deployment' --force
+```
+
+Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
+
+Read the full command contract with `typeship docs api-keys create --json`.
 
 ### `typeship api-keys get <api_key_id> [flags]`
 
@@ -1196,7 +1423,7 @@ Safety: **destructive** · Needs confirmation: `--force` · Authentication: **re
 
 Revokes a key immediately. The key stays listed with `status: revoked`. Repeating the request returns the same result.
 
-With OAuth, members can revoke their own keys; organization admins can revoke any key. Organization API keys can revoke any key in their organization.
+Only organization admins can revoke keys through the Console or OAuth; members get `403 role_insufficient`, including for keys they created. Organization API keys, which only admins can create, can revoke any key in their organization.
 See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
 
 | Argument or flag | In | Type | Required | Description |

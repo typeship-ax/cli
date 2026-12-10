@@ -35,6 +35,12 @@ type TargetsListParams struct {
 	ProjectID *ProjectID `json:"-"`
 }
 
+// TargetsGetParams are the inputs for TargetsService.Get.
+type TargetsGetParams struct {
+	// Include Add related data to the response, comma-separated. authentication adds authentication, what an authentication check of the Target reads.
+	Include []string `json:"-"`
+}
+
 // TargetsUpdateParams are the inputs for TargetsService.Update.
 type TargetsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
@@ -132,11 +138,20 @@ func (s *TargetsService) List(ctx context.Context, params *TargetsListParams, op
 
 // Get a Target.
 //
+// Request what an authentication check of this Target reads with `include=authentication`.
+//
 // GET /targets/{target_id}
-func (s *TargetsService) Get(ctx context.Context, targetID string, opts ...RequestOption) (*TargetResponse, error) {
+func (s *TargetsService) Get(ctx context.Context, targetID string, params *TargetsGetParams, opts ...RequestOption) (*TargetResponse, error) {
+	query := map[string]any{}
+	if params != nil {
+		if params.Include != nil {
+			query["include"] = delimited(params.Include, ",")
+		}
+	}
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
+		Query:      query,
 		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "targets.get",
 		Idempotent: true,
@@ -191,8 +206,11 @@ func (s *TargetsService) Update(ctx context.Context, targetID string, body Targe
 
 // Delete a Target.
 //
-// Deletes a Target with no Generation history, release history, or active Draft. A `409 resource_has_dependencies` means one of those resources still depends on it. Retrieve the Target, disable it instead, or resolve the dependency before retrying.
+// Permanently deletes the Target with its Deliveries, Generations, Releases, and Draft. Typeship closes the Target's open Draft pull request and stops serving its hosted MCP URL. Packages already published to a registry and code already in the repository are not changed. To pause a Target and keep it, update its status to `disabled` instead.
 //
+// With OAuth or a Console session, only organization admins can delete Targets; members get `403 role_insufficient`. Organization API keys can delete any Target in their organization.
+//
+// A `409 target_busy` means a Generation of the Target is queued or running, or another operation, such as a publication, is updating it; nothing was deleted, so retry after it finishes. If the Draft's repository was deleted or the GitHub App can no longer reach it, there is no pull request left to close, so the Draft is deleted with the Target. A `502 repository_unavailable` means GitHub failed while the repository still exists, or Typeship could not confirm it is gone, so nothing was deleted; retry. Repeating a completed deletion returns `404`.
 // See [conditional writes] for ETag and If-Match.
 //
 // DELETE /targets/{target_id}

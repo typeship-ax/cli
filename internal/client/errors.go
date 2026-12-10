@@ -65,7 +65,7 @@ func apiError(status int, body []byte, requestID string, header http.Header, err
 	if limit != nil {
 		base.RateLimit = limit
 		if base.Code == fmt.Sprintf("http_%d", status) {
-			base.Code = "rate_limited"
+			base.Code = "rate_limit_exceeded"
 		}
 		// A rate limit is its own error whatever the status: a 403 that means
 		// "wait" must not read as "your credential lacks access".

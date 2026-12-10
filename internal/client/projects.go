@@ -218,7 +218,7 @@ func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *
 // If the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.
 //
 // POST /projects/{project_id}/generate
-func (s *ProjectsService) Generate(ctx context.Context, projectID string, body GenerateProjectRequest, params *ProjectsGenerateParams, opts ...RequestOption) (*GenerationBatch, error) {
+func (s *ProjectsService) Generate(ctx context.Context, projectID string, body GenerateProjectRequest, params *ProjectsGenerateParams, opts ...RequestOption) (*GenerationList, error) {
 	headers := map[string]string{}
 	if params != nil {
 		if params.IdempotencyKey != nil {
@@ -235,7 +235,7 @@ func (s *ProjectsService) Generate(ctx context.Context, projectID string, body G
 		SchemaKey:         "projects.generate",
 		IdempotencyHeader: "Idempotency-Key",
 	}
-	var out GenerationBatch
+	var out GenerationList
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
 		return nil, err
 	}

@@ -261,7 +261,7 @@ func runDoctorCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		mcpFix = "Run '" + bin + " mcp install --all'."
 	}
 	checks = append(checks, doctorCheck("mcp_clients", len(detected) == 0 || len(configured) > 0, mcpDetail, mcpFix))
-	generated, total := 45, 45
+	generated, total := 53, 53
 	capabilityDetail := fmt.Sprintf("generated: %d; total: %d", generated, total)
 	checks = append(checks, doctorCheck("capabilities", generated == total, capabilityDetail, ""))
 	next := []string{}
@@ -1388,8 +1388,8 @@ func operationalResourceNames() []string {
 	return resources
 }
 
-const generatedOperationCount = 45
-const totalOperationCount = 45
+const generatedOperationCount = 53
+const totalOperationCount = 53
 
 func operationResource(entry map[string]any) string {
 	value, _ := entry["resource"].(string)

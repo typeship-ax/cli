@@ -286,7 +286,7 @@ func (c *core) validateBody(direction, method, path string, payload []byte, sche
 	if len(violations) == 0 {
 		return nil
 	}
-	err := &ValidationError{Code: "validation_error", Direction: direction, Violations: violations}
+	err := &ValidationError{Code: "body_invalid", Direction: direction, Violations: violations}
 	if c.validate == ValidateWarn {
 		c.emitDebug(DebugEvent{Method: method, Path: path, Err: err})
 		return nil

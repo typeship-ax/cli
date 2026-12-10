@@ -32,6 +32,8 @@ type GenerationsListParams struct {
 	Status *GenerationStatus `json:"-"`
 	// Type Only Generations of this Target type.
 	Type *TargetType `json:"-"`
+	// Trigger Only Generations started this way.
+	Trigger *GenerationTrigger `json:"-"`
 }
 
 // Get a Generation.
@@ -83,6 +85,9 @@ func (s *GenerationsService) List(ctx context.Context, params *GenerationsListPa
 		}
 		if params.Type != nil {
 			query["type"] = *params.Type
+		}
+		if params.Trigger != nil {
+			query["trigger"] = *params.Trigger
 		}
 	}
 	req := request{

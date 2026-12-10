@@ -43,7 +43,7 @@ type pageConfig struct {
 }
 
 // PaginationError is a list response the pagination rules cannot read, or
-// a next page the client refuses to fetch. Code is "pagination_error".
+// a next page the client refuses to fetch. Code is "pagination_failed".
 type PaginationError struct {
 	Code      string
 	Status    int
@@ -62,7 +62,7 @@ func (e *PaginationError) Error() string {
 func (e *PaginationError) Unwrap() error { return e.Err }
 
 func (it *Iter[T]) paginationError(meta *APIResponse, message string, err error) error {
-	return &PaginationError{Code: "pagination_error", Status: meta.StatusCode, RequestID: meta.RequestID, Message: message, Err: err}
+	return &PaginationError{Code: "pagination_failed", Status: meta.StatusCode, RequestID: meta.RequestID, Message: message, Err: err}
 }
 
 // Iter walks every page of a list endpoint, fetching lazily. Range over

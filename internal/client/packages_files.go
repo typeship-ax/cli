@@ -21,7 +21,7 @@ type PackagesFilesListParams struct {
 	Limit *int64 `json:"-"`
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
-	// PackageToken The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
+	// PackageToken The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
 	PackageToken *string `json:"-"`
 }
 

@@ -25,6 +25,12 @@ type SpecsListParams struct {
 	ProjectID *ProjectID `json:"-"`
 }
 
+// SpecsGetParams are the inputs for SpecsService.Get.
+type SpecsGetParams struct {
+	// Include Add related data to the response, comma-separated. authentication adds authentication, what Typeship read about authentication from the latest revision.
+	Include []string `json:"-"`
+}
+
 // SpecsUpdateParams are the inputs for SpecsService.Update.
 type SpecsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
@@ -83,11 +89,22 @@ func (s *SpecsService) List(ctx context.Context, params *SpecsListParams, opts .
 
 // Get a Spec.
 //
+// For a repository source, the response checks the repository with GitHub and reports `source.repository.status`, `issues`, and `last_event`, so an `action_required` source says what to fix.
+//
+// Request what Typeship read about authentication from the latest revision with `include=authentication`.
+//
 // GET /specs/{spec_id}
-func (s *SpecsService) Get(ctx context.Context, specID string, opts ...RequestOption) (*SpecResponse, error) {
+func (s *SpecsService) Get(ctx context.Context, specID string, params *SpecsGetParams, opts ...RequestOption) (*SpecResponse, error) {
+	query := map[string]any{}
+	if params != nil {
+		if params.Include != nil {
+			query["include"] = delimited(params.Include, ",")
+		}
+	}
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/specs/%s", url.PathEscape(specID)),
+		Query:      query,
 		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "specs.get",
 		Idempotent: true,
@@ -106,6 +123,7 @@ func (s *SpecsService) Get(ctx context.Context, specID string, opts ...RequestOp
 // With Project auto_generate enabled, saving changed patches queues a Generation for each active Target. A queued or running Target reuses that Generation. An unchanged patch list does not queue generation.
 // The response is the saved Spec, not a generation result. List Generations with project_id to observe automatic runs. With auto_generate disabled, call projects generate after saving patches.
 // Patch-only changes keep the existing source revision. A `502 follow_up_failed` means the patches were saved but generation could not be queued. This failure is not retryable: the same Idempotency-Key replays the failure for 24 hours, and re-saving unchanged patches does not queue generation. Retrieve the Spec and call projects generate with a new Idempotency-Key.
+// A GraphQL settings change also retires obsolete Draft pull requests; a `502 follow_up_failed` after one means the Spec was saved but a pull request could not be closed. Retrieve the Spec and retry the same update to finish.
 // If the Spec or its Project configuration changes during validation, returns 409 resource_changed without saving the rejected update. Retrieve the current Spec and Project, reconcile your changes,
 // and submit a new request with a new Idempotency-Key if using one.
 //

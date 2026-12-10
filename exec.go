@@ -176,6 +176,18 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 		return run_Generations_List(c, ctx, positionals, values, data)
 	case "GenerationsFiles.List":
 		return run_GenerationsFiles_List(c, ctx, positionals, values, data)
+	case "AuthenticationChecks.List":
+		return run_AuthenticationChecks_List(c, ctx, positionals, values, data)
+	case "AuthenticationChecks.Create":
+		return run_AuthenticationChecks_Create(c, ctx, positionals, values, data)
+	case "AuthenticationChecks.Get":
+		return run_AuthenticationChecks_Get(c, ctx, positionals, values, data)
+	case "HostedOrigins.List":
+		return run_HostedOrigins_List(c, ctx, positionals, values, data)
+	case "HostedOrigins.Get":
+		return run_HostedOrigins_Get(c, ctx, positionals, values, data)
+	case "HostedOrigins.Verify":
+		return run_HostedOrigins_Verify(c, ctx, positionals, values, data)
 	case "Drafts.List":
 		return run_Drafts_List(c, ctx, positionals, values, data)
 	case "Drafts.Get":
@@ -206,8 +218,12 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 		return run_PackagesFiles_List(c, ctx, positionals, values, data)
 	case "Organization.Get":
 		return run_Organization_Get(c, ctx, positionals, values, data)
+	case "Repositories.List":
+		return run_Repositories_List(c, ctx, positionals, values, data)
 	case "APIKeys.List":
 		return run_APIKeys_List(c, ctx, positionals, values, data)
+	case "APIKeys.Create":
+		return run_APIKeys_Create(c, ctx, positionals, values, data)
 	case "APIKeys.Get":
 		return run_APIKeys_Get(c, ctx, positionals, values, data)
 	case "APIKeys.Revoke":
@@ -510,7 +526,23 @@ func run_Specs_List(c *sdk.Client, ctx context.Context, positionals []string, va
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Specs_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	out, err := c.Specs.Get(ctx, positionals[0])
+	params := &sdk.SpecsGetParams{}
+	if v, ok := values["include"]; ok {
+		list := v.list
+		if !v.isList && v.scalar != "" {
+			list = []string{v.scalar}
+		}
+		items := make([]string, 0, len(list))
+		for _, raw := range list {
+			if !containsStr([]string{"authentication"}, raw) {
+				return nil, usageErrorf("--include: expected one of authentication, got %q", raw)
+			}
+			iv := raw
+			items = append(items, iv)
+		}
+		params.Include = items
+	}
+	out, err := c.Specs.Get(ctx, positionals[0], params)
 	if err != nil {
 		return nil, err
 	}
@@ -820,7 +852,23 @@ func run_Targets_List(c *sdk.Client, ctx context.Context, positionals []string, 
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Targets_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	out, err := c.Targets.Get(ctx, positionals[0])
+	params := &sdk.TargetsGetParams{}
+	if v, ok := values["include"]; ok {
+		list := v.list
+		if !v.isList && v.scalar != "" {
+			list = []string{v.scalar}
+		}
+		items := make([]string, 0, len(list))
+		for _, raw := range list {
+			if !containsStr([]string{"authentication"}, raw) {
+				return nil, usageErrorf("--include: expected one of authentication, got %q", raw)
+			}
+			iv := raw
+			items = append(items, iv)
+		}
+		params.Include = items
+	}
+	out, err := c.Targets.Get(ctx, positionals[0], params)
 	if err != nil {
 		return nil, err
 	}
@@ -1131,6 +1179,13 @@ func run_Generations_List(c *sdk.Client, ctx context.Context, positionals []stri
 		fv := sdk.TargetType(v.scalar)
 		params.Type = &fv
 	}
+	if v, ok := values["trigger"]; ok {
+		if !containsStr([]string{"manual", "spec_changed", "config_changed", "preview"}, v.scalar) {
+			return nil, usageErrorf("--trigger: expected one of manual, spec_changed, config_changed, preview, got %q", v.scalar)
+		}
+		fv := sdk.GenerationTrigger(v.scalar)
+		params.Trigger = &fv
+	}
 	it := c.Generations.List(ctx, params)
 	return &cliIterAdapter[sdk.Generation]{it: it}, nil
 }
@@ -1154,6 +1209,175 @@ func run_GenerationsFiles_List(c *sdk.Client, ctx context.Context, positionals [
 	}
 	it := c.Generations.Files.List(ctx, positionals[0], params)
 	return &cliIterAdapter[sdk.File]{it: it}, nil
+}
+
+// run_AuthenticationChecks_List calls c.AuthenticationChecks.List with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_AuthenticationChecks_List(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.AuthenticationChecksListParams{}
+	if v, ok := values["limit"]; ok {
+		n, err := strconv.ParseInt(v.scalar, 10, 64)
+		if err != nil {
+			return nil, usageErrorf("--limit: expected an integer, got %q", v.scalar)
+		}
+		fv := n
+		params.Limit = &fv
+	}
+	if v, ok := values["cursor"]; ok {
+		fv := v.scalar
+		params.Cursor = &fv
+	}
+	if v, ok := values["project-id"]; ok {
+		fv := sdk.ProjectID(v.scalar)
+		params.ProjectID = &fv
+	}
+	if v, ok := values["target-id"]; ok {
+		fv := sdk.TargetID(v.scalar)
+		params.TargetID = &fv
+	}
+	if v, ok := values["status"]; ok {
+		if !containsStr([]string{"running", "passed", "failed"}, v.scalar) {
+			return nil, usageErrorf("--status: expected one of running, passed, failed, got %q", v.scalar)
+		}
+		fv := sdk.AuthenticationCheckStatus(v.scalar)
+		params.Status = &fv
+	}
+	if v, ok := values["type"]; ok {
+		if !containsStr([]string{"credentials", "browser"}, v.scalar) {
+			return nil, usageErrorf("--type: expected one of credentials, browser, got %q", v.scalar)
+		}
+		fv := sdk.AuthenticationCheckType(v.scalar)
+		params.Type = &fv
+	}
+	it := c.AuthenticationChecks.List(ctx, params)
+	return &cliIterAdapter[sdk.AuthenticationCheck]{it: it}, nil
+}
+
+// run_AuthenticationChecks_Create calls c.AuthenticationChecks.Create with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_AuthenticationChecks_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	body := sdk.AuthenticationCheckCreateRequest{}
+	if len(data) > 0 {
+		if err := json.Unmarshal(data, &body); err != nil {
+			return nil, usageErrorf("--data: invalid JSON: %w", err)
+		}
+	}
+	if v, ok := values["target-id"]; ok {
+		fv := sdk.TargetID(v.scalar)
+		body.TargetID = fv
+	}
+	if v, ok := values["environment"]; ok {
+		fv := v.scalar
+		body.Environment = &fv
+	}
+	if v, ok := values["type"]; ok {
+		if !containsStr([]string{"credentials", "browser"}, v.scalar) {
+			return nil, usageErrorf("--type: expected one of credentials, browser, got %q", v.scalar)
+		}
+		fv := sdk.AuthenticationCheckType(v.scalar)
+		body.Type = fv
+	}
+	if v, ok := values["expectations"]; ok {
+		list := v.list
+		if !v.isList && v.scalar != "" {
+			list = []string{v.scalar}
+		}
+		items := make([]sdk.AuthenticationCheckCreateRequestExpectationsItem, 0, len(list))
+		for _, raw := range list {
+			var iv sdk.AuthenticationCheckCreateRequestExpectationsItem
+			if err := json.Unmarshal([]byte(raw), &iv); err != nil {
+				return nil, usageErrorf("--expectations: invalid JSON: %w", err)
+			}
+			items = append(items, iv)
+		}
+		body.Expectations = items
+	}
+	if v, ok := values["body-credentials"]; ok {
+		var fv map[string]sdk.AuthenticationCheckCreateRequestCredentialsValue
+		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
+			return nil, usageErrorf("--body-credentials: invalid JSON: %w", err)
+		}
+		body.Credentials = fv
+	}
+	out, err := c.AuthenticationChecks.Create(ctx, body)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// run_AuthenticationChecks_Get calls c.AuthenticationChecks.Get with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_AuthenticationChecks_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	out, err := c.AuthenticationChecks.Get(ctx, positionals[0])
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// run_HostedOrigins_List calls c.HostedOrigins.List with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_HostedOrigins_List(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.HostedOriginsListParams{}
+	if v, ok := values["limit"]; ok {
+		n, err := strconv.ParseInt(v.scalar, 10, 64)
+		if err != nil {
+			return nil, usageErrorf("--limit: expected an integer, got %q", v.scalar)
+		}
+		fv := n
+		params.Limit = &fv
+	}
+	if v, ok := values["cursor"]; ok {
+		fv := v.scalar
+		params.Cursor = &fv
+	}
+	if v, ok := values["project-id"]; ok {
+		fv := sdk.ProjectID(v.scalar)
+		params.ProjectID = &fv
+	}
+	if v, ok := values["status"]; ok {
+		if !containsStr([]string{"active", "action_required"}, v.scalar) {
+			return nil, usageErrorf("--status: expected one of active, action_required, got %q", v.scalar)
+		}
+		fv := sdk.HostedOriginStatus(v.scalar)
+		params.Status = &fv
+	}
+	if v, ok := values["type"]; ok {
+		if !containsStr([]string{"api", "issuer"}, v.scalar) {
+			return nil, usageErrorf("--type: expected one of api, issuer, got %q", v.scalar)
+		}
+		fv := sdk.HostedOriginType(v.scalar)
+		params.Type = &fv
+	}
+	it := c.HostedOrigins.List(ctx, params)
+	return &cliIterAdapter[sdk.HostedOrigin]{it: it}, nil
+}
+
+// run_HostedOrigins_Get calls c.HostedOrigins.Get with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_HostedOrigins_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	out, err := c.HostedOrigins.Get(ctx, positionals[0])
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// run_HostedOrigins_Verify calls c.HostedOrigins.Verify with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_HostedOrigins_Verify(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	out, err := c.HostedOrigins.Verify(ctx, positionals[0])
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // run_Drafts_List calls c.Drafts.List with request data built from
@@ -1557,6 +1781,27 @@ func run_Organization_Get(c *sdk.Client, ctx context.Context, positionals []stri
 	return out, nil
 }
 
+// run_Repositories_List calls c.Repositories.List with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_Repositories_List(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.RepositoriesListParams{}
+	if v, ok := values["limit"]; ok {
+		n, err := strconv.ParseInt(v.scalar, 10, 64)
+		if err != nil {
+			return nil, usageErrorf("--limit: expected an integer, got %q", v.scalar)
+		}
+		fv := n
+		params.Limit = &fv
+	}
+	if v, ok := values["cursor"]; ok {
+		fv := v.scalar
+		params.Cursor = &fv
+	}
+	it := c.Repositories.List(ctx, params)
+	return &cliIterAdapter[sdk.Repository]{it: it}, nil
+}
+
 // run_APIKeys_List calls c.APIKeys.List with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
@@ -1583,6 +1828,27 @@ func run_APIKeys_List(c *sdk.Client, ctx context.Context, positionals []string, 
 	}
 	it := c.APIKeys.List(ctx, params)
 	return &cliIterAdapter[sdk.APIKey]{it: it}, nil
+}
+
+// run_APIKeys_Create calls c.APIKeys.Create with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_APIKeys_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	body := sdk.APIKeyCreateRequest{}
+	if len(data) > 0 {
+		if err := json.Unmarshal(data, &body); err != nil {
+			return nil, usageErrorf("--data: invalid JSON: %w", err)
+		}
+	}
+	if v, ok := values["name"]; ok {
+		fv := v.scalar
+		body.Name = fv
+	}
+	out, err := c.APIKeys.Create(ctx, body)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // run_APIKeys_Get calls c.APIKeys.Get with request data built from

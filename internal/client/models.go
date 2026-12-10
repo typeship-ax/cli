@@ -1625,6 +1625,8 @@ type ProjectResponse struct {
 	Object string    `json:"object"`
 	Name   string    `json:"name"`
 	SpecID SpecID    `json:"spec_id"`
+	// An image that identifies the Project, taken from its Spec source: the GitHub owner's avatar or the Spec site's favicon. Typeship does not host the image. Null when the source has none.
+	IconURL *string `json:"icon_url"`
 	// Regenerate when the Spec or saved configuration changes. Enabled by default for new Projects. Set false to generate only when requested.
 	AutoGenerate bool `json:"auto_generate"`
 	// Shared defaults inherited by every Target. A Target's config overrides these defaults; GraphQL settings remain Spec-owned.
@@ -2100,6 +2102,8 @@ type Project struct {
 	Object string    `json:"object"`
 	Name   string    `json:"name"`
 	SpecID SpecID    `json:"spec_id"`
+	// An image that identifies the Project, taken from its Spec source: the GitHub owner's avatar or the Spec site's favicon. Typeship does not host the image. Null when the source has none.
+	IconURL *string `json:"icon_url"`
 	// Regenerate when the Spec or saved configuration changes. Enabled by default for new Projects. Set false to generate only when requested.
 	AutoGenerate bool `json:"auto_generate"`
 	// Shared defaults inherited by every Target. A Target's config overrides these defaults; GraphQL settings remain Spec-owned.
@@ -2152,13 +2156,13 @@ type GenerateProjectRequest struct {
 // TargetID is a generated API type.
 type TargetID string
 
-// GenerationBatch is an API model. One Generation per selected Target, as one complete list with no further pages. Retrieve each Generation for current status and generated files.
-type GenerationBatch struct {
+// GenerationList is an API model.
+type GenerationList struct {
 	Object ListObject   `json:"object"`
 	Data   []Generation `json:"data"`
-	// Always false; the batch is one complete list.
+	// Whether another page is available after this one.
 	HasMore bool `json:"has_more"`
-	// Always null; the batch has no further pages.
+	// Pass this value as cursor to retrieve the next page; null on the last page.
 	NextCursor *string   `json:"next_cursor"`
 	RequestID  RequestID `json:"request_id"`
 }
@@ -2175,8 +2179,12 @@ type Generation struct {
 	Type           TargetType        `json:"type"`
 	// Package name; null until known.
 	Name *string `json:"name"`
+	// The class or constructor a customer imports from the generated package; null until generation has finished.
+	ClientName *string `json:"client_name"`
 	// Package version; null until known.
-	Version  *string             `json:"version"`
+	Version *string `json:"version"`
+	// What Typeship read from the Spec Revision; null until generation has finished.
+	Spec     *SpecSummary        `json:"spec"`
 	Warnings []GenerationWarning `json:"warnings"`
 	// Operation coverage; null until generation has finished.
 	Coverage *GenerationCoverage `json:"coverage"`
@@ -2213,6 +2221,37 @@ const (
 	GenerationTriggerSpecChanged   GenerationTrigger = "spec_changed"
 	GenerationTriggerConfigChanged GenerationTrigger = "config_changed"
 	GenerationTriggerPreview       GenerationTrigger = "preview"
+)
+
+// SpecSummary is an API model. What Typeship read from the Spec a Package or Generation was generated from.
+type SpecSummary struct {
+	// The Spec's title, or the configured GraphQL title.
+	Title string `json:"title"`
+	// The Spec's format.
+	Format Format `json:"format"`
+	// The OpenAPI or Swagger major and minor version the Spec declares. A Swagger 2.0 Spec reports 2.0 and is converted to OpenAPI 3 before generation. Null for GraphQL.
+	OpenapiVersion *SpecSummaryOpenapiVersion `json:"openapi_version"`
+	// Resources in the generated package.
+	ResourceCount int64 `json:"resource_count"`
+	// Named schemas in the Spec.
+	SchemaCount int64 `json:"schema_count"`
+}
+
+// Format is one of "openapi", "graphql".
+type Format string
+
+const (
+	FormatOpenapi Format = "openapi"
+	FormatGraphql Format = "graphql"
+)
+
+// SpecSummaryOpenapiVersion is one of "2.0", "3.0", "3.1". The OpenAPI or Swagger major and minor version the Spec declares. A Swagger 2.0 Spec reports 2.0 and is converted to OpenAPI 3 before generation. Null for GraphQL.
+type SpecSummaryOpenapiVersion string
+
+const (
+	SpecSummaryOpenapiVersion20 SpecSummaryOpenapiVersion = "2.0"
+	SpecSummaryOpenapiVersion30 SpecSummaryOpenapiVersion = "3.0"
+	SpecSummaryOpenapiVersion31 SpecSummaryOpenapiVersion = "3.1"
 )
 
 // GenerationWarning is an API model.
@@ -2285,7 +2324,7 @@ const (
 	ErrorTypeAPI          ErrorType = "api"
 )
 
-// ErrorCode is one of "input_invalid", "input_missing", "input_type_invalid", "input_format_invalid", "input_too_long", "input_too_short", "input_duplicate", "input_unknown", "query_param_invalid", "cursor_invalid", "method_not_allowed", "resource_not_found", "idempotency_key_invalid", "idempotency_key_reused", "idempotency_key_in_use", "auth_required", "api_key_invalid", "token_invalid", "organization_required", "insufficient_scope", "role_insufficient", "rate_limit_exceeded", "feature_not_available", "quota_exceeded", "spec_invalid", "spec_too_large", "spec_unreachable", "repository_provider_unsupported", "repository_disconnected", "repository_unavailable", "target_busy", "targets_inactive", "no_draft", "draft_merged", "resource_changed", "precondition_failed", "version_invalid", "version_occupied", "version_too_low", "target_already_released", "adoption_unverified", "publication_disabled", "publication_not_retryable", "publication_recovery_unavailable", "publication_failed", "delivery_conflict", "delivery_exists", "resource_has_dependencies", "customization_conflict", "checks_failed", "draft_title_invalid", "history_recovery_required", "checks_unavailable", "regeneration_failed", "follow_up_failed", "api_error". Stable programmatic identifier. Do not branch on message.
+// ErrorCode is one of "input_invalid", "input_missing", "input_type_invalid", "input_format_invalid", "input_too_long", "input_too_short", "input_duplicate", "input_unknown", "query_param_invalid", "cursor_invalid", "method_not_allowed", "resource_not_found", "idempotency_key_invalid", "idempotency_key_reused", "idempotency_key_in_use", "auth_required", "api_key_invalid", "token_invalid", "organization_required", "insufficient_scope", "role_insufficient", "credential_unsupported", "rate_limit_exceeded", "feature_not_available", "quota_exceeded", "spec_invalid", "spec_too_large", "spec_unreachable", "repository_provider_unsupported", "repository_disconnected", "repository_unavailable", "origin_unreachable", "target_busy", "targets_inactive", "no_draft", "draft_merged", "resource_changed", "precondition_failed", "version_invalid", "version_occupied", "version_too_low", "target_already_released", "adoption_unverified", "publication_disabled", "publication_not_retryable", "publication_recovery_unavailable", "publication_failed", "delivery_conflict", "delivery_exists", "relay_session_full", "customization_conflict", "checks_failed", "draft_title_invalid", "history_recovery_required", "checks_unavailable", "regeneration_failed", "follow_up_failed", "api_error". Stable programmatic identifier. Do not branch on message.
 type ErrorCode string
 
 const (
@@ -2310,6 +2349,7 @@ const (
 	ErrorCodeOrganizationRequired           ErrorCode = "organization_required"
 	ErrorCodeInsufficientScope              ErrorCode = "insufficient_scope"
 	ErrorCodeRoleInsufficient               ErrorCode = "role_insufficient"
+	ErrorCodeCredentialUnsupported          ErrorCode = "credential_unsupported"
 	ErrorCodeRateLimitExceeded              ErrorCode = "rate_limit_exceeded"
 	ErrorCodeFeatureNotAvailable            ErrorCode = "feature_not_available"
 	ErrorCodeQuotaExceeded                  ErrorCode = "quota_exceeded"
@@ -2319,6 +2359,7 @@ const (
 	ErrorCodeRepositoryProviderUnsupported  ErrorCode = "repository_provider_unsupported"
 	ErrorCodeRepositoryDisconnected         ErrorCode = "repository_disconnected"
 	ErrorCodeRepositoryUnavailable          ErrorCode = "repository_unavailable"
+	ErrorCodeOriginUnreachable              ErrorCode = "origin_unreachable"
 	ErrorCodeTargetBusy                     ErrorCode = "target_busy"
 	ErrorCodeTargetsInactive                ErrorCode = "targets_inactive"
 	ErrorCodeNoDraft                        ErrorCode = "no_draft"
@@ -2336,7 +2377,7 @@ const (
 	ErrorCodePublicationFailed              ErrorCode = "publication_failed"
 	ErrorCodeDeliveryConflict               ErrorCode = "delivery_conflict"
 	ErrorCodeDeliveryExists                 ErrorCode = "delivery_exists"
-	ErrorCodeResourceHasDependencies        ErrorCode = "resource_has_dependencies"
+	ErrorCodeRelaySessionFull               ErrorCode = "relay_session_full"
 	ErrorCodeCustomizationConflict          ErrorCode = "customization_conflict"
 	ErrorCodeChecksFailed                   ErrorCode = "checks_failed"
 	ErrorCodeDraftTitleInvalid              ErrorCode = "draft_title_invalid"
@@ -2503,20 +2544,64 @@ type RepositorySpecSource struct {
 	Repository RepositorySpecSourceSettings `json:"repository"`
 }
 
-// RepositorySpecSourceSettings is an API model.
+// RepositorySpecSourceSettings is an API model. getSpec adds status, issues, and last_event, which it checks with the repository provider on each request. listSpecs omits them.
 type RepositorySpecSourceSettings struct {
 	Provider   RepositoryProvider   `json:"provider"`
 	Identifier RepositoryIdentifier `json:"identifier"`
 	// Repository-relative Spec entrypoint.
 	Path string `json:"path"`
+	// active: Typeship can read the Spec and receive the repository's events. action_required: inspect issues for the correction.
+	Status *HostedOriginStatus         `json:"status,omitempty"`
+	Issues []RepositorySpecSourceIssue `json:"issues,omitzero"`
+	// Last repository event Typeship received for this repository, if any. A failed event adds an issue.
+	LastEvent *RepositoryDeliveryEvent `json:"last_event,omitempty"`
 }
 
-// Format is one of "openapi", "graphql".
-type Format string
+// HostedOriginStatus is one of "active", "action_required".
+type HostedOriginStatus string
 
 const (
-	FormatOpenapi Format = "openapi"
-	FormatGraphql Format = "graphql"
+	HostedOriginStatusActive         HostedOriginStatus = "active"
+	HostedOriginStatusActionRequired HostedOriginStatus = "action_required"
+)
+
+// RepositorySpecSourceIssue is an API model.
+type RepositorySpecSourceIssue struct {
+	// app_not_installed: install or grant the Typeship GitHub App access to the repository. repository_unreachable: Typeship could not reach the repository; retry. spec_unreadable: no readable Spec at path on the default branch. approval_label_missing: create the typeship:breaking-approved label to approve API breaks. event_failed: the last repository event failed.
+	Code RepositorySpecSourceIssueCode `json:"code"`
+	// Specific customer action or repository setting to inspect.
+	Message string `json:"message"`
+}
+
+// RepositorySpecSourceIssueCode is one of "app_not_installed", "repository_unreachable", "spec_unreadable", "approval_label_missing", "event_failed". app_not_installed: install or grant the Typeship GitHub App access to the repository. repository_unreachable: Typeship could not reach the repository; retry. spec_unreadable: no readable Spec at path on the default branch. approval_label_missing: create the typeship:breaking-approved label to approve API breaks. event_failed: the last repository event failed.
+type RepositorySpecSourceIssueCode string
+
+const (
+	RepositorySpecSourceIssueCodeAppNotInstalled       RepositorySpecSourceIssueCode = "app_not_installed"
+	RepositorySpecSourceIssueCodeRepositoryUnreachable RepositorySpecSourceIssueCode = "repository_unreachable"
+	RepositorySpecSourceIssueCodeSpecUnreadable        RepositorySpecSourceIssueCode = "spec_unreadable"
+	RepositorySpecSourceIssueCodeApprovalLabelMissing  RepositorySpecSourceIssueCode = "approval_label_missing"
+	RepositorySpecSourceIssueCodeEventFailed           RepositorySpecSourceIssueCode = "event_failed"
+)
+
+// RepositoryDeliveryEvent is an API model.
+type RepositoryDeliveryEvent struct {
+	// Repository event type.
+	Event string `json:"event"`
+	// superseded: a newer event for the same repository replaced this one before it finished.
+	Status    RepositoryDeliveryEventStatus `json:"status"`
+	CreatedAt DateTime                      `json:"created_at"`
+}
+
+// RepositoryDeliveryEventStatus is one of "queued", "running", "completed", "failed", "superseded". superseded: a newer event for the same repository replaced this one before it finished.
+type RepositoryDeliveryEventStatus string
+
+const (
+	RepositoryDeliveryEventStatusQueued     RepositoryDeliveryEventStatus = "queued"
+	RepositoryDeliveryEventStatusRunning    RepositoryDeliveryEventStatus = "running"
+	RepositoryDeliveryEventStatusCompleted  RepositoryDeliveryEventStatus = "completed"
+	RepositoryDeliveryEventStatusFailed     RepositoryDeliveryEventStatus = "failed"
+	RepositoryDeliveryEventStatusSuperseded RepositoryDeliveryEventStatus = "superseded"
 )
 
 // SpecPatch is an API model. A fix applied to the resolved Spec before generation. Paths are JSON Pointers into the document. A patch whose target no longer exists is skipped and reported as a warning on the generation, never silently.
@@ -2559,17 +2644,95 @@ type GraphqlSettingsEnvironmentsItem struct {
 
 // SpecResponse is an API model.
 type SpecResponse struct {
-	ID               SpecID           `json:"id"`
-	Object           string           `json:"object"`
-	ProjectID        ProjectID        `json:"project_id"`
-	Source           SpecSource       `json:"source"`
-	Format           *Format          `json:"format"`
-	Patches          []SpecPatch      `json:"patches"`
-	Graphql          *GraphqlSettings `json:"graphql"`
-	RevisionLatestID *SpecRevisionID  `json:"revision_latest_id"`
-	CreatedAt        DateTime         `json:"created_at"`
-	UpdatedAt        DateTime         `json:"updated_at"`
-	RequestID        RequestID        `json:"request_id"`
+	ID               SpecID              `json:"id"`
+	Object           string              `json:"object"`
+	ProjectID        ProjectID           `json:"project_id"`
+	Source           SpecSource          `json:"source"`
+	Format           *Format             `json:"format"`
+	Patches          []SpecPatch         `json:"patches"`
+	Graphql          *GraphqlSettings    `json:"graphql"`
+	RevisionLatestID *SpecRevisionID     `json:"revision_latest_id"`
+	CreatedAt        DateTime            `json:"created_at"`
+	UpdatedAt        DateTime            `json:"updated_at"`
+	RequestID        RequestID           `json:"request_id"`
+	Authentication   *SpecAuthentication `json:"authentication,omitempty"`
+}
+
+// SpecAuthentication is an API model. What Typeship read about authentication from the Spec's latest revision, after patches. Present only with include=authentication on getSpec. available is false, with message, until a revision can be read.
+type SpecAuthentication struct {
+	Available bool    `json:"available"`
+	Message   *string `json:"message"`
+	// The API's default server.
+	BaseURL *string `json:"base_url,omitempty"`
+	// Servers the Spec names.
+	Environments []SpecAuthenticationEnvironmentsItem `json:"environments,omitzero"`
+	// Security schemes, by name.
+	Schemes map[string]SpecAuthenticationSchemesValue `json:"schemes,omitzero"`
+	// OAuth endpoints the Spec declares; null when it declares none.
+	OauthDefaults *SpecAuthenticationOauthDefaults `json:"oauth_defaults,omitempty"`
+	// The zero-argument read Typeship detected as the identity read, as resource.method.
+	IdentityOperation *string `json:"identity_operation,omitempty"`
+	// Every zero-argument read that can serve as the identity read.
+	IdentityOperations []SpecAuthenticationIdentityOperationsItem `json:"identity_operations,omitzero"`
+	// Operations grouped by the credentials they accept.
+	Requirements []SpecAuthenticationRequirementsItem `json:"requirements,omitzero"`
+	// Operations the generated command surface cannot represent.
+	ExcludedOperationCount *int64   `json:"excluded_operation_count,omitempty"`
+	Warnings               []string `json:"warnings,omitzero"`
+}
+
+// SpecAuthenticationEnvironmentsItem is an API model.
+type SpecAuthenticationEnvironmentsItem struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// SpecAuthenticationSchemesValue is an API model.
+type SpecAuthenticationSchemesValue struct {
+	Type Type `json:"type"`
+	// Whether the credential is an OAuth token.
+	Oauth bool `json:"oauth"`
+}
+
+// Type is one of "bearer", "basic", "api_key", "unsupported".
+type Type string
+
+const (
+	TypeBearer      Type = "bearer"
+	TypeBasic       Type = "basic"
+	TypeAPIKey      Type = "api_key"
+	TypeUnsupported Type = "unsupported"
+)
+
+// SpecAuthenticationOauthDefaults is an API model.
+type SpecAuthenticationOauthDefaults struct {
+	AuthorizationURL *string `json:"authorization_url"`
+	TokenURL         *string `json:"token_url"`
+}
+
+// SpecAuthenticationIdentityOperationsItem is an API model.
+type SpecAuthenticationIdentityOperationsItem struct {
+	Operation string                  `json:"operation"`
+	Auth      SpecAuthenticationLevel `json:"auth"`
+}
+
+// SpecAuthenticationLevel is one of "none", "optional", "required". none: the operation takes no credentials. optional: it works with or without them. required: it rejects anonymous calls.
+type SpecAuthenticationLevel string
+
+const (
+	SpecAuthenticationLevelNone     SpecAuthenticationLevel = "none"
+	SpecAuthenticationLevelOptional SpecAuthenticationLevel = "optional"
+	SpecAuthenticationLevelRequired SpecAuthenticationLevel = "required"
+)
+
+// SpecAuthenticationRequirementsItem is an API model.
+type SpecAuthenticationRequirementsItem struct {
+	Auth SpecAuthenticationLevel `json:"auth"`
+	// Alternative sets of schemes, each with its required scopes.
+	Schemes        []map[string][]string `json:"schemes"`
+	OperationCount int64                 `json:"operation_count"`
+	// Up to three of the operations, as resource.method.
+	Examples []string `json:"examples"`
 }
 
 // SpecUpdateRequest is an API model. Omitted fields remain unchanged. Supplied objects and arrays replace the whole field. URL source headers are preserved when the URL is unchanged and headers are omitted; null or empty headers clear them.
@@ -2894,10 +3057,11 @@ type TargetResponse struct {
 	// Target-specific overrides merged over Project.config. GraphQL settings are Spec-owned and never appear here.
 	Config *TargetConfig `json:"config"`
 	// At most one repository and one hosted MCP Delivery.
-	Deliveries []Delivery `json:"deliveries"`
-	CreatedAt  DateTime   `json:"created_at"`
-	UpdatedAt  DateTime   `json:"updated_at"`
-	RequestID  RequestID  `json:"request_id"`
+	Deliveries     []Delivery            `json:"deliveries"`
+	CreatedAt      DateTime              `json:"created_at"`
+	UpdatedAt      DateTime              `json:"updated_at"`
+	RequestID      RequestID             `json:"request_id"`
+	Authentication *TargetAuthentication `json:"authentication,omitempty"`
 }
 
 // DraftID is a generated API type.
@@ -3203,26 +3367,6 @@ const (
 	RepositoryDeliveryIssueCodeEventFailed           RepositoryDeliveryIssueCode = "event_failed"
 )
 
-// RepositoryDeliveryEvent is an API model.
-type RepositoryDeliveryEvent struct {
-	// Repository event type.
-	Event string `json:"event"`
-	// superseded: a newer event for the same repository replaced this one before it finished.
-	Status    RepositoryDeliveryEventStatus `json:"status"`
-	CreatedAt DateTime                      `json:"created_at"`
-}
-
-// RepositoryDeliveryEventStatus is one of "queued", "running", "completed", "failed", "superseded". superseded: a newer event for the same repository replaced this one before it finished.
-type RepositoryDeliveryEventStatus string
-
-const (
-	RepositoryDeliveryEventStatusQueued     RepositoryDeliveryEventStatus = "queued"
-	RepositoryDeliveryEventStatusRunning    RepositoryDeliveryEventStatus = "running"
-	RepositoryDeliveryEventStatusCompleted  RepositoryDeliveryEventStatus = "completed"
-	RepositoryDeliveryEventStatusFailed     RepositoryDeliveryEventStatus = "failed"
-	RepositoryDeliveryEventStatusSuperseded RepositoryDeliveryEventStatus = "superseded"
-)
-
 // HostedMCPDelivery is an API model.
 type HostedMCPDelivery struct {
 	ID       DeliveryID `json:"id"`
@@ -3240,6 +3384,28 @@ type HostedMCPDelivery struct {
 type HostedMCPDeliverySettings struct {
 	// Hosted MCP endpoint for this Target, or null while it is being provisioned.
 	URL *string `json:"url"`
+}
+
+// TargetAuthentication is an API model. What an authentication check of this Target reads, for its default API. available is false, with message, until the Target is active and names a zero-argument identity read that requires authentication on an HTTPS API.
+type TargetAuthentication struct {
+	Available   bool    `json:"available"`
+	Message     *string `json:"message"`
+	Environment *string `json:"environment,omitempty"`
+	Operation   *string `json:"operation,omitempty"`
+	BaseURL     *string `json:"base_url,omitempty"`
+	// Security schemes a credentials check can take, by name.
+	Schemes map[string]TargetAuthenticationSchemesValue `json:"schemes,omitzero"`
+	// Alternative sets of schemes, each with its required scopes. A credentials check supplies one set.
+	Requirements []map[string][]string `json:"requirements,omitzero"`
+	// Whether a browser check is available.
+	BrowserLogin *bool `json:"browser_login,omitempty"`
+	// The generated CLI's command name, for browser checks.
+	CLICommand *string `json:"cli_command,omitempty"`
+}
+
+// TargetAuthenticationSchemesValue is an API model.
+type TargetAuthenticationSchemesValue struct {
+	Type Type `json:"type"`
 }
 
 // TargetList is an API model.
@@ -3729,8 +3895,12 @@ type GenerationResponse struct {
 	Type           TargetType        `json:"type"`
 	// Package name; null until known.
 	Name *string `json:"name"`
+	// The class or constructor a customer imports from the generated package; null until generation has finished.
+	ClientName *string `json:"client_name"`
 	// Package version; null until known.
-	Version  *string             `json:"version"`
+	Version *string `json:"version"`
+	// What Typeship read from the Spec Revision; null until generation has finished.
+	Spec     *SpecSummary        `json:"spec"`
 	Warnings []GenerationWarning `json:"warnings"`
 	// Operation coverage; null until generation has finished.
 	Coverage *GenerationCoverage `json:"coverage"`
@@ -3742,17 +3912,6 @@ type GenerationResponse struct {
 	CreatedAt DateTime  `json:"created_at"`
 	UpdatedAt DateTime  `json:"updated_at"`
 	RequestID RequestID `json:"request_id"`
-}
-
-// GenerationList is an API model.
-type GenerationList struct {
-	Object ListObject   `json:"object"`
-	Data   []Generation `json:"data"`
-	// Whether another page is available after this one.
-	HasMore bool `json:"has_more"`
-	// Pass this value as cursor to retrieve the next page; null on the last page.
-	NextCursor *string   `json:"next_cursor"`
-	RequestID  RequestID `json:"request_id"`
 }
 
 // FileList is an API model.
@@ -3779,6 +3938,408 @@ type File struct {
 	Mode *GitFileMode `json:"mode"`
 	// When Typeship first issued this file ID.
 	CreatedAt DateTime `json:"created_at"`
+}
+
+// AuthenticationCheckStatus is one of "running", "passed", "failed".
+type AuthenticationCheckStatus string
+
+const (
+	AuthenticationCheckStatusRunning AuthenticationCheckStatus = "running"
+	AuthenticationCheckStatusPassed  AuthenticationCheckStatus = "passed"
+	AuthenticationCheckStatusFailed  AuthenticationCheckStatus = "failed"
+)
+
+// AuthenticationCheckType is one of "credentials", "browser".
+type AuthenticationCheckType string
+
+const (
+	AuthenticationCheckTypeCredentials AuthenticationCheckType = "credentials"
+	AuthenticationCheckTypeBrowser     AuthenticationCheckType = "browser"
+)
+
+// AuthenticationCheckList is an API model.
+type AuthenticationCheckList struct {
+	Object     ListObject            `json:"object"`
+	Data       []AuthenticationCheck `json:"data"`
+	HasMore    bool                  `json:"has_more"`
+	NextCursor *string               `json:"next_cursor"`
+	RequestID  RequestID             `json:"request_id"`
+}
+
+// AuthenticationCheck is an API model. One check that a Target's generated product reaches its API with the identity you expect. Typeship reads the Target's identity operation anonymously, which must be denied, then with credentials, and compares the identity fields you name. credentials checks run with credentials you send once, which Typeship never stores. browser checks run in the generated CLI on your computer, which signs in through the API's OAuth issuer and reports the result. Typeship keeps each Target's latest check of each type for each environment until a newer one replaces it.
+type AuthenticationCheck struct {
+	ID        AuthenticationCheckID `json:"id"`
+	Object    string                `json:"object"`
+	ProjectID ProjectID             `json:"project_id"`
+	TargetID  TargetID              `json:"target_id"`
+	// The declared API environment checked; null is the default API.
+	Environment *string                 `json:"environment"`
+	Type        AuthenticationCheckType `json:"type"`
+	// running: a browser check waits for the generated CLI; get the check again until it ends. passed: the API denied the anonymous read and confirmed every expected identity with the credentials. failed: failure says why; fix it and create a new check. A credentials check is never running.
+	Status AuthenticationCheckStatus `json:"status"`
+	// False once the Target's authentication settings or Spec changed since the check; run a new check to confirm them.
+	Current bool `json:"current"`
+	// The identity operation checked, as resource.method.
+	Operation string `json:"operation"`
+	// The API the check called.
+	BaseURL string `json:"base_url"`
+	// The identity fields compared. Expected values are not stored.
+	Identities []AuthenticationCheckIdentitiesItem `json:"identities"`
+	Failure    *AuthenticationCheckFailure         `json:"failure"`
+	// When a running browser check stops accepting the CLI's result. Null for credentials checks.
+	ExpiresAt *DateTime `json:"expires_at"`
+	CreatedAt DateTime  `json:"created_at"`
+	UpdatedAt DateTime  `json:"updated_at"`
+}
+
+// AuthenticationCheckID is a generated API type.
+type AuthenticationCheckID string
+
+// AuthenticationCheckIdentitiesItem is an API model.
+type AuthenticationCheckIdentitiesItem struct {
+	Type    AuthenticationIdentityType `json:"type"`
+	Pointer string                     `json:"pointer"`
+}
+
+// AuthenticationIdentityType is one of "account", "organization", "user". Which identity a field names.
+type AuthenticationIdentityType string
+
+const (
+	AuthenticationIdentityTypeAccount      AuthenticationIdentityType = "account"
+	AuthenticationIdentityTypeOrganization AuthenticationIdentityType = "organization"
+	AuthenticationIdentityTypeUser         AuthenticationIdentityType = "user"
+)
+
+// AuthenticationCheckFailure is an API model.
+type AuthenticationCheckFailure struct {
+	// anonymous_access: the identity read succeeded without credentials. anonymous_check_failed: it was not denied with 401 or 403. credential_rejected: the API refused the credentials. identity_mismatch: the identity differed or the field is missing. request_failed: the read failed, timed out, or returned an unsafe response. browser_login_failed: the CLI could not sign in or reported a failure. expired: the CLI did not finish a browser check within 10 minutes. settings_changed: the Target's authentication settings or Spec changed while a browser check ran.
+	Reason  AuthenticationCheckFailureReason `json:"reason"`
+	Message string                           `json:"message"`
+}
+
+// AuthenticationCheckFailureReason is one of "anonymous_access", "anonymous_check_failed", "credential_rejected", "identity_mismatch", "request_failed", "browser_login_failed", "expired", "settings_changed". anonymous_access: the identity read succeeded without credentials. anonymous_check_failed: it was not denied with 401 or 403. credential_rejected: the API refused the credentials. identity_mismatch: the identity differed or the field is missing. request_failed: the read failed, timed out, or returned an unsafe response. browser_login_failed: the CLI could not sign in or reported a failure. expired: the CLI did not finish a browser check within 10 minutes. settings_changed: the Target's authentication settings or Spec changed while a browser check ran.
+type AuthenticationCheckFailureReason string
+
+const (
+	AuthenticationCheckFailureReasonAnonymousAccess      AuthenticationCheckFailureReason = "anonymous_access"
+	AuthenticationCheckFailureReasonAnonymousCheckFailed AuthenticationCheckFailureReason = "anonymous_check_failed"
+	AuthenticationCheckFailureReasonCredentialRejected   AuthenticationCheckFailureReason = "credential_rejected"
+	AuthenticationCheckFailureReasonIdentityMismatch     AuthenticationCheckFailureReason = "identity_mismatch"
+	AuthenticationCheckFailureReasonRequestFailed        AuthenticationCheckFailureReason = "request_failed"
+	AuthenticationCheckFailureReasonBrowserLoginFailed   AuthenticationCheckFailureReason = "browser_login_failed"
+	AuthenticationCheckFailureReasonExpired              AuthenticationCheckFailureReason = "expired"
+	AuthenticationCheckFailureReasonSettingsChanged      AuthenticationCheckFailureReason = "settings_changed"
+)
+
+// AuthenticationCheckCreateRequest is an API model.
+type AuthenticationCheckCreateRequest struct {
+	TargetID TargetID `json:"target_id"`
+	// A declared API environment. Omit for the default API.
+	Environment *string `json:"environment,omitempty"`
+	// browser needs an active CLI Target whose API signs in with browser OAuth.
+	Type AuthenticationCheckType `json:"type"`
+	// The identity to confirm, each type once.
+	Expectations []AuthenticationCheckCreateRequestExpectationsItem `json:"expectations"`
+	// Required for credentials checks and refused for browser checks. Keyed by the security scheme names in the Target's authentication; a basic scheme takes username and password. Typeship never stores them.
+	Credentials map[string]AuthenticationCheckCreateRequestCredentialsValue `json:"credentials,omitzero"`
+}
+
+// AuthenticationCheckCreateRequestExpectationsItem is an API model.
+type AuthenticationCheckCreateRequestExpectationsItem struct {
+	Type AuthenticationIdentityType `json:"type"`
+	// JSON Pointer into the identity operation's response, such as /account/id.
+	Pointer string `json:"pointer"`
+	// The value the field must equal.
+	Expected any `json:"expected"`
+}
+
+// AuthenticationCheckCreateRequestCredentialsValue is one of string, AuthenticationCheckCreateRequestCredentialsValueVariant2.
+// Go has no sum types, so it holds the JSON as received and decodes on
+// request: type-switch on AsAny(), or call the As* accessor you expect.
+type AuthenticationCheckCreateRequestCredentialsValue struct {
+	union json.RawMessage
+	err   error
+}
+
+// AuthenticationCheckCreateRequestCredentialsValueOfString returns a AuthenticationCheckCreateRequestCredentialsValue holding a string.
+func AuthenticationCheckCreateRequestCredentialsValueOfString(v string) AuthenticationCheckCreateRequestCredentialsValue {
+	return AuthenticationCheckCreateRequestCredentialsValue(newUnion(v))
+}
+
+// AuthenticationCheckCreateRequestCredentialsValueOfVariant2 returns a AuthenticationCheckCreateRequestCredentialsValue holding a AuthenticationCheckCreateRequestCredentialsValueVariant2.
+func AuthenticationCheckCreateRequestCredentialsValueOfVariant2(v AuthenticationCheckCreateRequestCredentialsValueVariant2) AuthenticationCheckCreateRequestCredentialsValue {
+	return AuthenticationCheckCreateRequestCredentialsValue(newUnion(v))
+}
+
+// MarshalJSON writes the value as it was set or received.
+func (u AuthenticationCheckCreateRequestCredentialsValue) MarshalJSON() ([]byte, error) {
+	if u.err != nil {
+		return nil, u.err
+	}
+	if u.union == nil {
+		return []byte("null"), nil
+	}
+	return u.union, nil
+}
+
+// UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
+func (u *AuthenticationCheckCreateRequestCredentialsValue) UnmarshalJSON(data []byte) error {
+	u.union = append(u.union[:0], data...)
+	u.err = nil
+	return nil
+}
+
+// Raw returns the JSON exactly as received.
+func (u AuthenticationCheckCreateRequestCredentialsValue) Raw() json.RawMessage {
+	return u.union
+}
+
+// AsString decodes the value as string.
+func (u AuthenticationCheckCreateRequestCredentialsValue) AsString() (string, error) {
+	var v string
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromString sets the value to a string.
+func (u *AuthenticationCheckCreateRequestCredentialsValue) FromString(v string) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	u.err = nil
+	return nil
+}
+
+// AsAuthenticationCheckCreateRequestCredentialsValueVariant2 decodes the value as AuthenticationCheckCreateRequestCredentialsValueVariant2.
+func (u AuthenticationCheckCreateRequestCredentialsValue) AsAuthenticationCheckCreateRequestCredentialsValueVariant2() (AuthenticationCheckCreateRequestCredentialsValueVariant2, error) {
+	var v AuthenticationCheckCreateRequestCredentialsValueVariant2
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromAuthenticationCheckCreateRequestCredentialsValueVariant2 sets the value to a AuthenticationCheckCreateRequestCredentialsValueVariant2.
+func (u *AuthenticationCheckCreateRequestCredentialsValue) FromAuthenticationCheckCreateRequestCredentialsValueVariant2(v AuthenticationCheckCreateRequestCredentialsValueVariant2) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	u.err = nil
+	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: a string is String, an object is AuthenticationCheckCreateRequestCredentialsValueVariant2. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u AuthenticationCheckCreateRequestCredentialsValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '"':
+		return u.AsString()
+	case '{':
+		return u.AsAuthenticationCheckCreateRequestCredentialsValueVariant2()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
+}
+
+// AuthenticationCheckCreateRequestCredentialsValueVariant2 is an API model.
+type AuthenticationCheckCreateRequestCredentialsValueVariant2 struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// AuthenticationCheckCreateResponse is an API model. The new check. A browser check also returns, once, the file the generated CLI runs.
+type AuthenticationCheckCreateResponse struct {
+	ID        AuthenticationCheckID `json:"id"`
+	Object    string                `json:"object"`
+	ProjectID ProjectID             `json:"project_id"`
+	TargetID  TargetID              `json:"target_id"`
+	// The declared API environment checked; null is the default API.
+	Environment *string                 `json:"environment"`
+	Type        AuthenticationCheckType `json:"type"`
+	// running: a browser check waits for the generated CLI; get the check again until it ends. passed: the API denied the anonymous read and confirmed every expected identity with the credentials. failed: failure says why; fix it and create a new check. A credentials check is never running.
+	Status AuthenticationCheckStatus `json:"status"`
+	// False once the Target's authentication settings or Spec changed since the check; run a new check to confirm them.
+	Current bool `json:"current"`
+	// The identity operation checked, as resource.method.
+	Operation string `json:"operation"`
+	// The API the check called.
+	BaseURL string `json:"base_url"`
+	// The identity fields compared. Expected values are not stored.
+	Identities []AuthenticationCheckCreateResponseIdentitiesItem `json:"identities"`
+	Failure    *AuthenticationCheckCreateResponseFailure         `json:"failure"`
+	// When a running browser check stops accepting the CLI's result. Null for credentials checks.
+	ExpiresAt *DateTime `json:"expires_at"`
+	CreatedAt DateTime  `json:"created_at"`
+	UpdatedAt DateTime  `json:"updated_at"`
+	RequestID RequestID `json:"request_id"`
+	// Returned only when type is browser, and only by this response.
+	Browser *AuthenticationCheckCreateResponseBrowser `json:"browser,omitempty"`
+}
+
+// AuthenticationCheckCreateResponseIdentitiesItem is an API model.
+type AuthenticationCheckCreateResponseIdentitiesItem struct {
+	Type    AuthenticationIdentityType `json:"type"`
+	Pointer string                     `json:"pointer"`
+}
+
+// AuthenticationCheckCreateResponseFailure is an API model.
+type AuthenticationCheckCreateResponseFailure struct {
+	// anonymous_access: the identity read succeeded without credentials. anonymous_check_failed: it was not denied with 401 or 403. credential_rejected: the API refused the credentials. identity_mismatch: the identity differed or the field is missing. request_failed: the read failed, timed out, or returned an unsafe response. browser_login_failed: the CLI could not sign in or reported a failure. expired: the CLI did not finish a browser check within 10 minutes. settings_changed: the Target's authentication settings or Spec changed while a browser check ran.
+	Reason  AuthenticationCheckFailureReason `json:"reason"`
+	Message string                           `json:"message"`
+}
+
+// AuthenticationCheckCreateResponseBrowser is an API model. Returned only when type is browser, and only by this response.
+type AuthenticationCheckCreateResponseBrowser struct {
+	// The contents of typeship-login-check.json, which the command reads. Its ticket completes this check once; keep it private.
+	LoginCheck string `json:"login_check"`
+	// The generated CLI command that runs the check file.
+	Command string `json:"command"`
+}
+
+// AuthenticationCheckResponse is an API model.
+type AuthenticationCheckResponse struct {
+	ID        AuthenticationCheckID `json:"id"`
+	Object    string                `json:"object"`
+	ProjectID ProjectID             `json:"project_id"`
+	TargetID  TargetID              `json:"target_id"`
+	// The declared API environment checked; null is the default API.
+	Environment *string                 `json:"environment"`
+	Type        AuthenticationCheckType `json:"type"`
+	// running: a browser check waits for the generated CLI; get the check again until it ends. passed: the API denied the anonymous read and confirmed every expected identity with the credentials. failed: failure says why; fix it and create a new check. A credentials check is never running.
+	Status AuthenticationCheckStatus `json:"status"`
+	// False once the Target's authentication settings or Spec changed since the check; run a new check to confirm them.
+	Current bool `json:"current"`
+	// The identity operation checked, as resource.method.
+	Operation string `json:"operation"`
+	// The API the check called.
+	BaseURL string `json:"base_url"`
+	// The identity fields compared. Expected values are not stored.
+	Identities []AuthenticationCheckResponseIdentitiesItem `json:"identities"`
+	Failure    *AuthenticationCheckResponseFailure         `json:"failure"`
+	// When a running browser check stops accepting the CLI's result. Null for credentials checks.
+	ExpiresAt *DateTime `json:"expires_at"`
+	CreatedAt DateTime  `json:"created_at"`
+	UpdatedAt DateTime  `json:"updated_at"`
+	RequestID RequestID `json:"request_id"`
+}
+
+// AuthenticationCheckResponseIdentitiesItem is an API model.
+type AuthenticationCheckResponseIdentitiesItem struct {
+	Type    AuthenticationIdentityType `json:"type"`
+	Pointer string                     `json:"pointer"`
+}
+
+// AuthenticationCheckResponseFailure is an API model.
+type AuthenticationCheckResponseFailure struct {
+	// anonymous_access: the identity read succeeded without credentials. anonymous_check_failed: it was not denied with 401 or 403. credential_rejected: the API refused the credentials. identity_mismatch: the identity differed or the field is missing. request_failed: the read failed, timed out, or returned an unsafe response. browser_login_failed: the CLI could not sign in or reported a failure. expired: the CLI did not finish a browser check within 10 minutes. settings_changed: the Target's authentication settings or Spec changed while a browser check ran.
+	Reason  AuthenticationCheckFailureReason `json:"reason"`
+	Message string                           `json:"message"`
+}
+
+// HostedOriginType is one of "api", "issuer".
+type HostedOriginType string
+
+const (
+	HostedOriginTypeAPI    HostedOriginType = "api"
+	HostedOriginTypeIssuer HostedOriginType = "issuer"
+)
+
+// HostedOriginList is an API model.
+type HostedOriginList struct {
+	Object     ListObject     `json:"object"`
+	Data       []HostedOrigin `json:"data"`
+	HasMore    bool           `json:"has_more"`
+	NextCursor *string        `json:"next_cursor"`
+	RequestID  RequestID      `json:"request_id"`
+}
+
+// HostedOrigin is an API model. A site the Project's hosted MCP endpoint names. api is the API it forwards caller credentials to; issuer is an OAuth issuer on another site. The endpoint forwards credentials only once its api origin is active, and offers OAuth sign-in only once every origin is active. Typeship checks active origins again daily and returns them to action_required when the proof is gone.
+type HostedOrigin struct {
+	ID        HostedOriginID `json:"id"`
+	Object    string         `json:"object"`
+	ProjectID ProjectID      `json:"project_id"`
+	// The origin as scheme and host only.
+	URL  string           `json:"url"`
+	Type HostedOriginType `json:"type"`
+	// action_required means publish the DNS record or the file in verification, then call verifyHostedOrigin.
+	Status HostedOriginStatus `json:"status"`
+	// Either proof verifies the origin.
+	Verification HostedOriginVerification `json:"verification"`
+	VerifiedAt   *DateTime                `json:"verified_at"`
+	CheckedAt    *DateTime                `json:"checked_at"`
+	CreatedAt    DateTime                 `json:"created_at"`
+	UpdatedAt    DateTime                 `json:"updated_at"`
+}
+
+// HostedOriginID is a generated API type.
+type HostedOriginID string
+
+// HostedOriginVerification is an API model. Either proof verifies the origin.
+type HostedOriginVerification struct {
+	// A TXT record.
+	DNS HostedOriginVerificationDNS `json:"dns"`
+	// A text file served at url without redirects.
+	File HostedOriginVerificationFile `json:"file"`
+}
+
+// HostedOriginVerificationDNS is an API model. A TXT record.
+type HostedOriginVerificationDNS struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// HostedOriginVerificationFile is an API model. A text file served at url without redirects.
+type HostedOriginVerificationFile struct {
+	URL     string `json:"url"`
+	Content string `json:"content"`
+}
+
+// HostedOriginResponse is an API model.
+type HostedOriginResponse struct {
+	ID        HostedOriginID `json:"id"`
+	Object    string         `json:"object"`
+	ProjectID ProjectID      `json:"project_id"`
+	// The origin as scheme and host only.
+	URL  string           `json:"url"`
+	Type HostedOriginType `json:"type"`
+	// action_required means publish the DNS record or the file in verification, then call verifyHostedOrigin.
+	Status HostedOriginStatus `json:"status"`
+	// Either proof verifies the origin.
+	Verification HostedOriginResponseVerification `json:"verification"`
+	VerifiedAt   *DateTime                        `json:"verified_at"`
+	CheckedAt    *DateTime                        `json:"checked_at"`
+	CreatedAt    DateTime                         `json:"created_at"`
+	UpdatedAt    DateTime                         `json:"updated_at"`
+	RequestID    RequestID                        `json:"request_id"`
+}
+
+// HostedOriginResponseVerification is an API model. Either proof verifies the origin.
+type HostedOriginResponseVerification struct {
+	// A TXT record.
+	DNS HostedOriginResponseVerificationDNS `json:"dns"`
+	// A text file served at url without redirects.
+	File HostedOriginResponseVerificationFile `json:"file"`
+}
+
+// HostedOriginResponseVerificationDNS is an API model. A TXT record.
+type HostedOriginResponseVerificationDNS struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// HostedOriginResponseVerificationFile is an API model. A text file served at url without redirects.
+type HostedOriginResponseVerificationFile struct {
+	URL     string `json:"url"`
+	Content string `json:"content"`
 }
 
 // DraftStatus is one of "idle", "running", "action_required", "ready", "merged". idle: the open Draft has no pending change; generate the Target to start one. running: Typeship is generating, carrying repository edits forward, applying decisions, or checking the Draft; retrieve it again. action_required: use the typed reason to find the customer's next action. ready: required checks passed on head_sha; merge the pull request. merged: the pull request merged and the Draft is final; retrieve the Target for the draft_id of its next Draft.
@@ -3842,6 +4403,12 @@ type Draft struct {
 	ConflictDecidedCount int64 `json:"conflict_decided_count"`
 	// Files where the Draft differs from the last accepted package; null until the Draft is integrated.
 	CustomizedFileCount *int64 `json:"customized_file_count"`
+	// One sentence on where the Draft stands, the same text as the pull request's release readiness check. Null while status is running, before the Draft has a generated change, and on a merged Draft.
+	Summary *string `json:"summary"`
+	// Whether merging creates a Release. False when the Draft changes only tests or checks.
+	ReleaseRequired bool `json:"release_required"`
+	// How Typeship combined repository edits with the latest generated code for this Target. Null before the Target's first combination, for a Target without a repository, and on a merged Draft.
+	Customization *DraftCustomization `json:"customization"`
 	// Present only with include=history_recovery on getDraft. Null unless status is action_required and reason is history_rewritten.
 	HistoryRecovery *DraftHistoryRecovery `json:"history_recovery,omitempty"`
 	Checks          []PackageCheck        `json:"checks"`
@@ -3928,6 +4495,47 @@ type DraftPullRequest struct {
 	Number int64  `json:"number"`
 }
 
+// DraftCustomization is an API model.
+type DraftCustomization struct {
+	// running: Typeship is checking the combined code. action_required: files need a decision; list them with listDraftFiles filter=conflicted. failed: a required check failed on the combined code. ready: the combined code passed its checks. superseded: newer code replaced this combination. merged: the combined code merged.
+	Status DraftCustomizationStatus `json:"status"`
+	// Where the conflicts come from. draft_recovery: edits from a Draft whose branch was rebased, reset, or deleted. default_sync: commits on the default branch. generation: newly generated files. Null when there is no conflict.
+	ConflictStage *DraftCustomizationConflictStage `json:"conflict_stage"`
+	// Conflicts settled by reusing an earlier decision for the same change.
+	ResolutionReusedCount int64 `json:"resolution_reused_count"`
+	// SHA-256 of the combined package contents; null until the combination finishes.
+	PackageHash *string `json:"package_hash"`
+	// Default-branch commit the combination started from.
+	CommitDefault GitSha `json:"commit_default"`
+	// Earlier Draft commit whose edits were carried forward; null when there was none.
+	CommitDraft *GitSha `json:"commit_draft"`
+	// Commit holding the combined code that checks ran on; null until it is written.
+	CommitChecked *GitSha `json:"commit_checked"`
+	// False on a first Draft that has no earlier merged code to compare with.
+	BaselineAvailable bool `json:"baseline_available"`
+}
+
+// DraftCustomizationStatus is one of "running", "action_required", "failed", "ready", "superseded", "merged". running: Typeship is checking the combined code. action_required: files need a decision; list them with listDraftFiles filter=conflicted. failed: a required check failed on the combined code. ready: the combined code passed its checks. superseded: newer code replaced this combination. merged: the combined code merged.
+type DraftCustomizationStatus string
+
+const (
+	DraftCustomizationStatusRunning        DraftCustomizationStatus = "running"
+	DraftCustomizationStatusActionRequired DraftCustomizationStatus = "action_required"
+	DraftCustomizationStatusFailed         DraftCustomizationStatus = "failed"
+	DraftCustomizationStatusReady          DraftCustomizationStatus = "ready"
+	DraftCustomizationStatusSuperseded     DraftCustomizationStatus = "superseded"
+	DraftCustomizationStatusMerged         DraftCustomizationStatus = "merged"
+)
+
+// DraftCustomizationConflictStage is one of "draft_recovery", "default_sync", "generation". Where the conflicts come from. draft_recovery: edits from a Draft whose branch was rebased, reset, or deleted. default_sync: commits on the default branch. generation: newly generated files. Null when there is no conflict.
+type DraftCustomizationConflictStage string
+
+const (
+	DraftCustomizationConflictStageDraftRecovery DraftCustomizationConflictStage = "draft_recovery"
+	DraftCustomizationConflictStageDefaultSync   DraftCustomizationConflictStage = "default_sync"
+	DraftCustomizationConflictStageGeneration    DraftCustomizationConflictStage = "generation"
+)
+
 // DraftHistoryRecovery is an API model. The approval inputs for a default-branch history rewrite.
 type DraftHistoryRecovery struct {
 	// Rewritten default-branch commit. Send it as expected_default_sha.
@@ -3987,6 +4595,12 @@ type DraftResponse struct {
 	ConflictDecidedCount int64 `json:"conflict_decided_count"`
 	// Files where the Draft differs from the last accepted package; null until the Draft is integrated.
 	CustomizedFileCount *int64 `json:"customized_file_count"`
+	// One sentence on where the Draft stands, the same text as the pull request's release readiness check. Null while status is running, before the Draft has a generated change, and on a merged Draft.
+	Summary *string `json:"summary"`
+	// Whether merging creates a Release. False when the Draft changes only tests or checks.
+	ReleaseRequired bool `json:"release_required"`
+	// How Typeship combined repository edits with the latest generated code for this Target. Null before the Target's first combination, for a Target without a repository, and on a merged Draft.
+	Customization *DraftCustomization `json:"customization"`
 	// Present only with include=history_recovery on getDraft. Null unless status is action_required and reason is history_rewritten.
 	HistoryRecovery *DraftHistoryRecovery `json:"history_recovery,omitempty"`
 	Checks          []PackageCheck        `json:"checks"`
@@ -4803,7 +5417,7 @@ type PackageCreateResponse struct {
 	// Generation finished; a Package is created only when it succeeds.
 	Status   string          `json:"status"`
 	Identity PackageIdentity `json:"identity"`
-	Spec     PackageSpec     `json:"spec"`
+	Spec     SpecSummary     `json:"spec"`
 	// Files in the package.
 	FileCount int64               `json:"file_count"`
 	Archive   PackageArchive      `json:"archive"`
@@ -4818,7 +5432,7 @@ type PackageCreateResponse struct {
 	UpdatedAt DateTime  `json:"updated_at"`
 	RequestID RequestID `json:"request_id"`
 	// Reads this Package, and only this Package, until expires_at. Send it in the Package-Token header. Returned only by createPackage and its replays; keep it private.
-	AccessToken string `json:"access_token"`
+	Token string `json:"token"`
 }
 
 // PackageID is a generated API type.
@@ -4831,29 +5445,6 @@ type PackageIdentity struct {
 	// Go module path; null for other types.
 	ModulePath *string `json:"module_path"`
 }
-
-// PackageSpec is an API model. What Typeship read from a Package's Spec.
-type PackageSpec struct {
-	// The Spec's title, or the configured GraphQL title.
-	Title string `json:"title"`
-	// The Spec's format.
-	Format Format `json:"format"`
-	// The OpenAPI or Swagger major and minor version the Spec declares. A Swagger 2.0 Spec reports 2.0 and is converted to OpenAPI 3 before generation. Null for GraphQL.
-	OpenapiVersion *PackageSpecOpenapiVersion `json:"openapi_version"`
-	// Resources in the generated package.
-	ResourceCount int64 `json:"resource_count"`
-	// Named schemas in the Spec.
-	SchemaCount int64 `json:"schema_count"`
-}
-
-// PackageSpecOpenapiVersion is one of "2.0", "3.0", "3.1". The OpenAPI or Swagger major and minor version the Spec declares. A Swagger 2.0 Spec reports 2.0 and is converted to OpenAPI 3 before generation. Null for GraphQL.
-type PackageSpecOpenapiVersion string
-
-const (
-	PackageSpecOpenapiVersion20 PackageSpecOpenapiVersion = "2.0"
-	PackageSpecOpenapiVersion30 PackageSpecOpenapiVersion = "3.0"
-	PackageSpecOpenapiVersion31 PackageSpecOpenapiVersion = "3.1"
-)
 
 // PackageArchive is an API model. The ZIP that downloadPackage returns. Its bytes are stable, so verify a download against sha256.
 type PackageArchive struct {
@@ -4877,7 +5468,7 @@ type PackageResponse struct {
 	// Generation finished; a Package is created only when it succeeds.
 	Status   string          `json:"status"`
 	Identity PackageIdentity `json:"identity"`
-	Spec     PackageSpec     `json:"spec"`
+	Spec     SpecSummary     `json:"spec"`
 	// Files in the package.
 	FileCount int64               `json:"file_count"`
 	Archive   PackageArchive      `json:"archive"`
@@ -4899,14 +5490,19 @@ type OrganizationResponse struct {
 	ID     string `json:"id"`
 	Object string `json:"object"`
 	// The organization's display name.
-	Name      string                   `json:"name"`
-	Plan      OrganizationResponsePlan `json:"plan"`
-	CreatedAt DateTime                 `json:"created_at"`
-	UpdatedAt DateTime                 `json:"updated_at"`
-	RequestID RequestID                `json:"request_id"`
+	Name string `json:"name"`
+	// The organization's plan. Pro and Enterprise include the webhook relay for CLI Targets (`config.cli.relay`).
+	Plan OrganizationResponsePlan `json:"plan"`
+	// What the plan allows. Null means unlimited. Prices are in billing, not the API.
+	Limits OrganizationResponseLimits `json:"limits"`
+	// The Typeship GitHub App, which reads repository Specs and opens Draft pull requests.
+	Github    OrganizationResponseGithub `json:"github"`
+	CreatedAt DateTime                   `json:"created_at"`
+	UpdatedAt DateTime                   `json:"updated_at"`
+	RequestID RequestID                  `json:"request_id"`
 }
 
-// OrganizationResponsePlan is one of "free", "pro", "enterprise".
+// OrganizationResponsePlan is one of "free", "pro", "enterprise". The organization's plan. Pro and Enterprise include the webhook relay for CLI Targets (`config.cli.relay`).
 type OrganizationResponsePlan string
 
 const (
@@ -4914,6 +5510,45 @@ const (
 	OrganizationResponsePlanPro        OrganizationResponsePlan = "pro"
 	OrganizationResponsePlanEnterprise OrganizationResponsePlan = "enterprise"
 )
+
+// OrganizationResponseLimits is an API model. What the plan allows. Null means unlimited. Prices are in billing, not the API.
+type OrganizationResponseLimits struct {
+	// Projects the organization can keep active.
+	MaxProjects *int64 `json:"max_projects"`
+	// Active Targets per generator type in one Project.
+	MaxActiveTargetsPerType *int64 `json:"max_active_targets_per_type"`
+	// Spec operations each Generation covers. A larger Spec is generated from its core operations up to this number.
+	MaxOperations *int64 `json:"max_operations"`
+}
+
+// OrganizationResponseGithub is an API model. The Typeship GitHub App, which reads repository Specs and opens Draft pull requests.
+type OrganizationResponseGithub struct {
+	// active: the App is installed on at least one GitHub account; listRepositories lists what it can reach. action_required: install it at install_url.
+	Status HostedOriginStatus `json:"status"`
+	// Where a GitHub account owner installs the App or changes which repositories it can reach. Null when this deployment has no GitHub App.
+	InstallURL *string `json:"install_url"`
+}
+
+// RepositoryList is an API model.
+type RepositoryList struct {
+	Object ListObject   `json:"object"`
+	Data   []Repository `json:"data"`
+	// Whether another page is available after this one.
+	HasMore bool `json:"has_more"`
+	// Pass this value as cursor to retrieve the next page; null on the last page.
+	NextCursor *string   `json:"next_cursor"`
+	RequestID  RequestID `json:"request_id"`
+}
+
+// Repository is an API model. A repository the GitHub App can reach. Repositories are GitHub's, so they have no Typeship ID; provider and identifier name one.
+type Repository struct {
+	Object     string               `json:"object"`
+	Provider   RepositoryProvider   `json:"provider"`
+	Identifier RepositoryIdentifier `json:"identifier"`
+	// The branch GitHub treats as the repository's default.
+	DefaultBranch string `json:"default_branch"`
+	Private       bool   `json:"private"`
+}
 
 // APIKeysListParamsStatus is one of "active", "revoked".
 type APIKeysListParamsStatus string
@@ -4941,12 +5576,36 @@ type APIKey struct {
 	Name   string `json:"name"`
 	// Last four characters of the secret; the secret itself is never stored.
 	Last4 string `json:"last4"`
-	// active: the key authenticates requests. revoked: it no longer does and cannot be restored; create a new key in the Console or with typeship login.
+	// active: the key authenticates requests. revoked: it no longer does and cannot be restored; create a new key with createApiKey, the Console, or typeship login.
 	Status     APIKeysListParamsStatus `json:"status"`
 	LastUsedAt *DateTime               `json:"last_used_at"`
 	CreatedAt  DateTime                `json:"created_at"`
 	// When the key last changed, such as its revocation.
 	UpdatedAt DateTime `json:"updated_at"`
+}
+
+// APIKeyCreateRequest is an API model.
+type APIKeyCreateRequest struct {
+	// Where the key will be used. Leading and trailing spaces are removed.
+	Name string `json:"name"`
+}
+
+// APIKeyCreateResponse is an API model.
+type APIKeyCreateResponse struct {
+	ID     string `json:"id"`
+	Object string `json:"object"`
+	Name   string `json:"name"`
+	// Last four characters of the secret; the secret itself is never stored.
+	Last4 string `json:"last4"`
+	// active: the key authenticates requests. revoked: it no longer does and cannot be restored; create a new key with createApiKey, the Console, or typeship login.
+	Status     APIKeysListParamsStatus `json:"status"`
+	LastUsedAt *DateTime               `json:"last_used_at"`
+	CreatedAt  DateTime                `json:"created_at"`
+	// When the key last changed, such as its revocation.
+	UpdatedAt DateTime  `json:"updated_at"`
+	RequestID RequestID `json:"request_id"`
+	// The full key. Returned only in this response; send it as Authorization: Bearer.
+	Secret string `json:"secret"`
 }
 
 // APIKeyResponse is an API model.
@@ -4956,7 +5615,7 @@ type APIKeyResponse struct {
 	Name   string `json:"name"`
 	// Last four characters of the secret; the secret itself is never stored.
 	Last4 string `json:"last4"`
-	// active: the key authenticates requests. revoked: it no longer does and cannot be restored; create a new key in the Console or with typeship login.
+	// active: the key authenticates requests. revoked: it no longer does and cannot be restored; create a new key with createApiKey, the Console, or typeship login.
 	Status     APIKeysListParamsStatus `json:"status"`
 	LastUsedAt *DateTime               `json:"last_used_at"`
 	CreatedAt  DateTime                `json:"created_at"`

@@ -185,18 +185,21 @@ func firstCredential(values ...*authValue) *authValue {
 
 // Client is the entry point for Typeship.
 type Client struct {
-	Projects      *ProjectsService
-	Specs         *SpecsService
-	SpecRevisions *SpecRevisionsService
-	Targets       *TargetsService
-	Deliveries    *DeliveriesService
-	Generations   *GenerationsService
-	Drafts        *DraftsService
-	Releases      *ReleasesService
-	Files         *FilesService
-	Packages      *PackagesService
-	Organization  *OrganizationService
-	APIKeys       *APIKeysService
+	Projects             *ProjectsService
+	Specs                *SpecsService
+	SpecRevisions        *SpecRevisionsService
+	Targets              *TargetsService
+	Deliveries           *DeliveriesService
+	Generations          *GenerationsService
+	AuthenticationChecks *AuthenticationChecksService
+	HostedOrigins        *HostedOriginsService
+	Drafts               *DraftsService
+	Releases             *ReleasesService
+	Files                *FilesService
+	Packages             *PackagesService
+	Organization         *OrganizationService
+	Repositories         *RepositoriesService
+	APIKeys              *APIKeysService
 
 	core *core
 }
@@ -249,11 +252,14 @@ func newClient(c *core) *Client {
 	client.Targets = &TargetsService{core: c}
 	client.Deliveries = &DeliveriesService{core: c}
 	client.Generations = &GenerationsService{core: c, Files: &GenerationsFilesService{core: c}}
+	client.AuthenticationChecks = &AuthenticationChecksService{core: c}
+	client.HostedOrigins = &HostedOriginsService{core: c}
 	client.Drafts = &DraftsService{core: c, Files: &DraftsFilesService{core: c}}
 	client.Releases = &ReleasesService{core: c}
 	client.Files = &FilesService{core: c}
 	client.Packages = &PackagesService{core: c, Files: &PackagesFilesService{core: c}}
 	client.Organization = &OrganizationService{core: c}
+	client.Repositories = &RepositoriesService{core: c}
 	client.APIKeys = &APIKeysService{core: c}
 	return client
 }

@@ -570,7 +570,7 @@ func (e *ResponseParseError) Error() string {
 func (e *ResponseParseError) Unwrap() error { return e.Err }
 
 func responseParseError(status int, body []byte, requestID string, err error) error {
-	return &ResponseParseError{Code: "response_parse_error", Status: status, Body: body, RequestID: requestID, Err: err}
+	return &ResponseParseError{Code: "response_unreadable", Status: status, Body: body, RequestID: requestID, Err: err}
 }
 
 // messageFromBody pulls the API's own message out of a JSON error payload

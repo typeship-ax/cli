@@ -2154,9 +2154,13 @@ type TargetID string
 
 // GenerationBatch is an API model. One Generation per selected Target, as one complete list with no further pages. Retrieve each Generation for current status and generated files.
 type GenerationBatch struct {
-	Object    ListObject   `json:"object"`
-	Data      []Generation `json:"data"`
-	RequestID RequestID    `json:"request_id"`
+	Object ListObject   `json:"object"`
+	Data   []Generation `json:"data"`
+	// Always false; the batch is one complete list.
+	HasMore bool `json:"has_more"`
+	// Always null; the batch has no further pages.
+	NextCursor *string   `json:"next_cursor"`
+	RequestID  RequestID `json:"request_id"`
 }
 
 // Generation is an API model.

@@ -3790,6 +3790,17 @@
             },
             "type": "array"
           },
+          "has_more": {
+            "description": "Always false; the batch is one complete list.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "Always null; the batch has no further pages.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "request_id": {
             "description": "Server-generated identifier used to correlate this response with Typeship logs.",
             "examples": [
@@ -8941,6 +8952,233 @@
           "body"
         ]
       },
+      "output_schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "properties": {
+              "id": {
+                "examples": [
+                  "dlv_4q8m2v7k1p9d5h6c"
+                ],
+                "pattern": "^dlv_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "object": {
+                "const": "delivery",
+                "type": "string"
+              },
+              "target_id": {
+                "description": "Stable identifier for one configured generated product.",
+                "examples": [
+                  "tgt_5m8q2v7k1p9d4h6c"
+                ],
+                "pattern": "^tgt_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "repository",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "action_required",
+                  "disabled"
+                ],
+                "description": "active: the repository accepts generated changes. action_required: inspect issues for the correction. disabled: the Target is disabled and receives no changes.",
+                "type": "string"
+              },
+              "repository": {
+                "properties": {
+                  "provider": {
+                    "enum": [
+                      "github"
+                    ],
+                    "description": "GitHub is the only launch provider; the field is stable for future adapters.",
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "description": "Provider-native repository identity, opaque outside its adapter.",
+                    "examples": [
+                      "parcel-example/api"
+                    ],
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "directory": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "package_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "module_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "publish_on_merge": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "issues": {
+                "items": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "app_not_installed",
+                        "repository_unreachable",
+                        "contents_write_missing",
+                        "pull_request_missing",
+                        "approval_label_missing",
+                        "check_missing",
+                        "event_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "message": {
+                      "description": "Specific customer action or repository setting to inspect.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "required_checks": {
+                "description": "Repository check names Typeship expects before accepting a Draft.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "last_event": {
+                "description": "Last observed repository event relevant to this Delivery, if available. A failed event adds an actionable issue.",
+                "anyOf": [
+                  {
+                    "properties": {
+                      "event": {
+                        "description": "Repository event type.",
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "queued",
+                          "running",
+                          "completed",
+                          "failed",
+                          "superseded"
+                        ],
+                        "description": "superseded: a newer event for the same repository replaced this one before it finished.",
+                        "type": "string"
+                      },
+                      "created_at": {
+                        "format": "date-time",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "request_id": {
+                "description": "Server-generated identifier used to correlate this response with Typeship logs.",
+                "examples": [
+                  "req_3k8m1v6q9p2d7h4c"
+                ],
+                "pattern": "^req_[a-z0-9]{16}$",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "examples": [
+                  "dlv_4q8m2v7k1p9d5h6c"
+                ],
+                "pattern": "^dlv_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "object": {
+                "const": "delivery",
+                "type": "string"
+              },
+              "target_id": {
+                "description": "Stable identifier for one configured generated product.",
+                "examples": [
+                  "tgt_5m8q2v7k1p9d4h6c"
+                ],
+                "pattern": "^tgt_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "hosted_mcp",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "disabled"
+                ],
+                "description": "active: the endpoint serves the Target's latest accepted package. disabled: the Target is disabled and the endpoint is paused.",
+                "type": "string"
+              },
+              "hosted_mcp": {
+                "properties": {
+                  "url": {
+                    "format": "uri",
+                    "description": "Hosted MCP endpoint for this Target, or null while it is being provisioned.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "request_id": {
+                "description": "Server-generated identifier used to correlate this response with Typeship logs.",
+                "examples": [
+                  "req_3k8m1v6q9p2d7h4c"
+                ],
+                "pattern": "^req_[a-z0-9]{16}$",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
       "example_arguments": {
         "body": {
           "target_id": "tgt_5m8q2v7k1p9d4h6c",
@@ -9313,6 +9551,233 @@
           "delivery_id"
         ]
       },
+      "output_schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "properties": {
+              "id": {
+                "examples": [
+                  "dlv_4q8m2v7k1p9d5h6c"
+                ],
+                "pattern": "^dlv_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "object": {
+                "const": "delivery",
+                "type": "string"
+              },
+              "target_id": {
+                "description": "Stable identifier for one configured generated product.",
+                "examples": [
+                  "tgt_5m8q2v7k1p9d4h6c"
+                ],
+                "pattern": "^tgt_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "repository",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "action_required",
+                  "disabled"
+                ],
+                "description": "active: the repository accepts generated changes. action_required: inspect issues for the correction. disabled: the Target is disabled and receives no changes.",
+                "type": "string"
+              },
+              "repository": {
+                "properties": {
+                  "provider": {
+                    "enum": [
+                      "github"
+                    ],
+                    "description": "GitHub is the only launch provider; the field is stable for future adapters.",
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "description": "Provider-native repository identity, opaque outside its adapter.",
+                    "examples": [
+                      "parcel-example/api"
+                    ],
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "directory": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "package_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "module_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "publish_on_merge": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "issues": {
+                "items": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "app_not_installed",
+                        "repository_unreachable",
+                        "contents_write_missing",
+                        "pull_request_missing",
+                        "approval_label_missing",
+                        "check_missing",
+                        "event_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "message": {
+                      "description": "Specific customer action or repository setting to inspect.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "required_checks": {
+                "description": "Repository check names Typeship expects before accepting a Draft.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "last_event": {
+                "description": "Last observed repository event relevant to this Delivery, if available. A failed event adds an actionable issue.",
+                "anyOf": [
+                  {
+                    "properties": {
+                      "event": {
+                        "description": "Repository event type.",
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "queued",
+                          "running",
+                          "completed",
+                          "failed",
+                          "superseded"
+                        ],
+                        "description": "superseded: a newer event for the same repository replaced this one before it finished.",
+                        "type": "string"
+                      },
+                      "created_at": {
+                        "format": "date-time",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "request_id": {
+                "description": "Server-generated identifier used to correlate this response with Typeship logs.",
+                "examples": [
+                  "req_3k8m1v6q9p2d7h4c"
+                ],
+                "pattern": "^req_[a-z0-9]{16}$",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "examples": [
+                  "dlv_4q8m2v7k1p9d5h6c"
+                ],
+                "pattern": "^dlv_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "object": {
+                "const": "delivery",
+                "type": "string"
+              },
+              "target_id": {
+                "description": "Stable identifier for one configured generated product.",
+                "examples": [
+                  "tgt_5m8q2v7k1p9d4h6c"
+                ],
+                "pattern": "^tgt_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "hosted_mcp",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "disabled"
+                ],
+                "description": "active: the endpoint serves the Target's latest accepted package. disabled: the Target is disabled and the endpoint is paused.",
+                "type": "string"
+              },
+              "hosted_mcp": {
+                "properties": {
+                  "url": {
+                    "format": "uri",
+                    "description": "Hosted MCP endpoint for this Target, or null while it is being provisioned.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "request_id": {
+                "description": "Server-generated identifier used to correlate this response with Typeship logs.",
+                "examples": [
+                  "req_3k8m1v6q9p2d7h4c"
+                ],
+                "pattern": "^req_[a-z0-9]{16}$",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
       "example_arguments": {
         "delivery_id": "dlv_4q8m2v7k1p9d5h6c"
       }
@@ -9451,6 +9916,233 @@
         "required": [
           "delivery_id",
           "repository"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "properties": {
+              "id": {
+                "examples": [
+                  "dlv_4q8m2v7k1p9d5h6c"
+                ],
+                "pattern": "^dlv_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "object": {
+                "const": "delivery",
+                "type": "string"
+              },
+              "target_id": {
+                "description": "Stable identifier for one configured generated product.",
+                "examples": [
+                  "tgt_5m8q2v7k1p9d4h6c"
+                ],
+                "pattern": "^tgt_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "repository",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "action_required",
+                  "disabled"
+                ],
+                "description": "active: the repository accepts generated changes. action_required: inspect issues for the correction. disabled: the Target is disabled and receives no changes.",
+                "type": "string"
+              },
+              "repository": {
+                "properties": {
+                  "provider": {
+                    "enum": [
+                      "github"
+                    ],
+                    "description": "GitHub is the only launch provider; the field is stable for future adapters.",
+                    "type": "string"
+                  },
+                  "identifier": {
+                    "description": "Provider-native repository identity, opaque outside its adapter.",
+                    "examples": [
+                      "parcel-example/api"
+                    ],
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "directory": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "package_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "module_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "publish_on_merge": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "issues": {
+                "items": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "app_not_installed",
+                        "repository_unreachable",
+                        "contents_write_missing",
+                        "pull_request_missing",
+                        "approval_label_missing",
+                        "check_missing",
+                        "event_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "message": {
+                      "description": "Specific customer action or repository setting to inspect.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "required_checks": {
+                "description": "Repository check names Typeship expects before accepting a Draft.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "last_event": {
+                "description": "Last observed repository event relevant to this Delivery, if available. A failed event adds an actionable issue.",
+                "anyOf": [
+                  {
+                    "properties": {
+                      "event": {
+                        "description": "Repository event type.",
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "queued",
+                          "running",
+                          "completed",
+                          "failed",
+                          "superseded"
+                        ],
+                        "description": "superseded: a newer event for the same repository replaced this one before it finished.",
+                        "type": "string"
+                      },
+                      "created_at": {
+                        "format": "date-time",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "request_id": {
+                "description": "Server-generated identifier used to correlate this response with Typeship logs.",
+                "examples": [
+                  "req_3k8m1v6q9p2d7h4c"
+                ],
+                "pattern": "^req_[a-z0-9]{16}$",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "examples": [
+                  "dlv_4q8m2v7k1p9d5h6c"
+                ],
+                "pattern": "^dlv_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "object": {
+                "const": "delivery",
+                "type": "string"
+              },
+              "target_id": {
+                "description": "Stable identifier for one configured generated product.",
+                "examples": [
+                  "tgt_5m8q2v7k1p9d4h6c"
+                ],
+                "pattern": "^tgt_[a-z0-9]{16}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "hosted_mcp",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "disabled"
+                ],
+                "description": "active: the endpoint serves the Target's latest accepted package. disabled: the Target is disabled and the endpoint is paused.",
+                "type": "string"
+              },
+              "hosted_mcp": {
+                "properties": {
+                  "url": {
+                    "format": "uri",
+                    "description": "Hosted MCP endpoint for this Target, or null while it is being provisioned.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "request_id": {
+                "description": "Server-generated identifier used to correlate this response with Typeship logs.",
+                "examples": [
+                  "req_3k8m1v6q9p2d7h4c"
+                ],
+                "pattern": "^req_[a-z0-9]{16}$",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
         ]
       },
       "example_arguments": {

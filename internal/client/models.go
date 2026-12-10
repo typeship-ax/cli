@@ -4716,8 +4716,7 @@ type PackageCreateResponse struct {
 	// Generation finished; a Package is created only when it succeeds.
 	Status   string          `json:"status"`
 	Identity PackageIdentity `json:"identity"`
-	// What Typeship read from the Spec it generated this package from. Null for a Package stored without it.
-	Spec *PackageSpec `json:"spec"`
+	Spec     PackageSpec     `json:"spec"`
 	// Files in the package.
 	FileCount int64               `json:"file_count"`
 	Archive   PackageArchive      `json:"archive"`
@@ -4791,8 +4790,7 @@ type PackageResponse struct {
 	// Generation finished; a Package is created only when it succeeds.
 	Status   string          `json:"status"`
 	Identity PackageIdentity `json:"identity"`
-	// What Typeship read from the Spec it generated this package from. Null for a Package stored without it.
-	Spec *PackageSpec `json:"spec"`
+	Spec     PackageSpec     `json:"spec"`
 	// Files in the package.
 	FileCount int64               `json:"file_count"`
 	Archive   PackageArchive      `json:"archive"`

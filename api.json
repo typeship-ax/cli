@@ -16518,7 +16518,11 @@
         "description": "The organization an API key belongs to. Members share its projects, keys, and plan; sign-in identity is not part of the API.",
         "properties": {
           "id": {
-            "description": "Opaque, output-only organization identifier. Copy it unchanged; its format is not a contract.",
+            "description": "Unique identifier for the organization. Typeship issues it; it is never an authentication provider's organization ID.",
+            "examples": [
+              "org_7k2m9q4v1p8d3h6c"
+            ],
+            "pattern": "^org_[a-z0-9]{16}$",
             "type": "string"
           },
           "object": {

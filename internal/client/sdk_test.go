@@ -431,7 +431,7 @@ func TestPackagesCreate(t *testing.T) {
 
 // TestOrganizationGet calls GET /organization.
 func TestOrganizationGet(t *testing.T) {
-	stub := newStub(t, stubReply{status: 200, body: `{"id":"id_123","object":"organization","name":"example","plan":"free","created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
+	stub := newStub(t, stubReply{status: 200, body: `{"id":"org_7k2m9q4v1p8d3h6c","object":"organization","name":"example","plan":"free","created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	result, err := client.Organization.Get(context.Background())
 	if err != nil {
@@ -440,7 +440,7 @@ func TestOrganizationGet(t *testing.T) {
 	stub.expect(t, 0, "GET", `/organization`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
 	stub.expectQueryValues(t, 0, `{}`)
-	expectFields(t, result, `{"id":"id_123","object":"organization","name":"example"}`)
+	expectFields(t, result, `{"id":"org_7k2m9q4v1p8d3h6c","object":"organization","name":"example"}`)
 }
 
 // TestAPIKeysGet calls GET /api-keys/{api_key_id}.

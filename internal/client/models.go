@@ -4810,7 +4810,7 @@ type PackageResponse struct {
 
 // Organization is an API model. The organization an API key belongs to. Members share its projects, keys, and plan; sign-in identity is not part of the API.
 type Organization struct {
-	// Opaque, output-only organization identifier. Copy it unchanged; its format is not a contract.
+	// Unique identifier for the organization. Typeship issues it; it is never an authentication provider's organization ID.
 	ID     string `json:"id"`
 	Object string `json:"object"`
 	// The organization's display name.

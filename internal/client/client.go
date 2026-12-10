@@ -252,7 +252,7 @@ func newClient(c *core) *Client {
 	client.Drafts = &DraftsService{core: c, Files: &DraftsFilesService{core: c}}
 	client.Releases = &ReleasesService{core: c}
 	client.Files = &FilesService{core: c}
-	client.Packages = &PackagesService{core: c}
+	client.Packages = &PackagesService{core: c, Files: &PackagesFilesService{core: c}}
 	client.Organization = &OrganizationService{core: c}
 	client.APIKeys = &APIKeysService{core: c}
 	return client

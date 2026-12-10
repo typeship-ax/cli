@@ -55,16 +55,6 @@ func (e *PreconditionFailedError) Unwrap() error {
 // Deprecated: use ServerError, returned for every 5xx response.
 type BadGatewayError = ServerError
 
-// APIResponseError is returned for an error status the API does not document separately.
-type APIResponseError struct {
-	APIError
-}
-
-// Unwrap returns the underlying *APIError, so errors.As can match either type.
-func (e *APIResponseError) Unwrap() error {
-	return &e.APIError
-}
-
 // apiError maps a status onto its error type: a status the operation
 // documents keeps its own type, a family status (404, 429, 5xx) returns
 // the family type whether documented or not, and ranges and default
@@ -105,8 +95,4 @@ func newPayloadTooLargeError(status int, body []byte, requestID string) error {
 
 func newPreconditionFailedError(status int, body []byte, requestID string) error {
 	return &PreconditionFailedError{APIError: newAPIError(status, body, requestID)}
-}
-
-func newAPIResponseError(status int, body []byte, requestID string) error {
-	return &APIResponseError{APIError: newAPIError(status, body, requestID)}
 }

@@ -196,10 +196,14 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 		return run_Releases_Retry(c, ctx, positionals, values, data)
 	case "Files.Get":
 		return run_Files_Get(c, ctx, positionals, values, data)
-	case "Packages.Generate":
-		return run_Packages_Generate(c, ctx, positionals, values, data)
+	case "Packages.Create":
+		return run_Packages_Create(c, ctx, positionals, values, data)
+	case "Packages.Get":
+		return run_Packages_Get(c, ctx, positionals, values, data)
 	case "Packages.Download":
 		return run_Packages_Download(c, ctx, positionals, values, data)
+	case "PackagesFiles.List":
+		return run_PackagesFiles_List(c, ctx, positionals, values, data)
 	case "Organization.Get":
 		return run_Organization_Get(c, ctx, positionals, values, data)
 	case "APIKeys.List":
@@ -1424,6 +1428,10 @@ func run_Files_Get(c *sdk.Client, ctx context.Context, positionals []string, val
 		fv := v.scalar
 		params.Cursor = &fv
 	}
+	if v, ok := values["package-token"]; ok {
+		fv := v.scalar
+		params.PackageToken = &fv
+	}
 	out, err := c.Files.Get(ctx, positionals[0], params)
 	if err != nil {
 		return nil, err
@@ -1431,37 +1439,36 @@ func run_Files_Get(c *sdk.Client, ctx context.Context, positionals []string, val
 	return out, nil
 }
 
-// run_Packages_Generate calls c.Packages.Generate with request data built from
+// run_Packages_Create calls c.Packages.Create with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Packages_Generate(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	body := sdk.GenerateRequest{}
+func run_Packages_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	body := sdk.CreatePackageRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
-	if v, ok := values["spec"]; ok {
-		var fv sdk.SpecInput
-		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
-			return nil, usageErrorf("--spec: invalid JSON: %w", err)
+	if v, ok := values["type"]; ok {
+		if !containsStr([]string{"cli", "mcp", "typescript_sdk", "python_sdk", "go_sdk"}, v.scalar) {
+			return nil, usageErrorf("--type: expected one of cli, mcp, typescript_sdk, python_sdk, go_sdk, got %q", v.scalar)
 		}
-		body.Spec = fv
+		fv := sdk.TargetType(v.scalar)
+		body.Type = fv
 	}
-	if v, ok := values["target"]; ok {
-		var fv sdk.GenerateRequestTarget
+	if v, ok := values["source"]; ok {
+		var fv sdk.SpecSourceInput
 		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
-			return nil, usageErrorf("--target: invalid JSON: %w", err)
+			return nil, usageErrorf("--source: invalid JSON: %w", err)
 		}
-		body.Target = fv
+		body.Source = fv
 	}
-	if v, ok := values["package-name"]; ok {
-		fv := v.scalar
-		body.PackageName = &fv
-	}
-	if v, ok := values["module-path"]; ok {
-		fv := v.scalar
-		body.ModulePath = &fv
+	if v, ok := values["identity"]; ok {
+		var fv sdk.PackageIdentityInput
+		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
+			return nil, usageErrorf("--identity: invalid JSON: %w", err)
+		}
+		body.Identity = &fv
 	}
 	if v, ok := values["config"]; ok {
 		var fv sdk.Config
@@ -1470,12 +1477,28 @@ func run_Packages_Generate(c *sdk.Client, ctx context.Context, positionals []str
 		}
 		body.Config = &fv
 	}
-	params := &sdk.PackagesGenerateParams{}
+	params := &sdk.PackagesCreateParams{}
 	if v, ok := values["idempotency-key"]; ok {
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Packages.Generate(ctx, body, params)
+	out, err := c.Packages.Create(ctx, body, params)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// run_Packages_Get calls c.Packages.Get with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_Packages_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.PackagesGetParams{}
+	if v, ok := values["package-token"]; ok {
+		fv := v.scalar
+		params.PackageToken = &fv
+	}
+	out, err := c.Packages.Get(ctx, positionals[0], params)
 	if err != nil {
 		return nil, err
 	}
@@ -1486,16 +1509,41 @@ func run_Packages_Generate(c *sdk.Client, ctx context.Context, positionals []str
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Packages_Download(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
-	params := sdk.PackagesDownloadParams{}
-	if v, ok := values["query-token"]; ok {
+	params := &sdk.PackagesDownloadParams{}
+	if v, ok := values["package-token"]; ok {
 		fv := v.scalar
-		params.Token = fv
+		params.PackageToken = &fv
 	}
-	out, err := c.Packages.Download(ctx, params)
+	out, err := c.Packages.Download(ctx, positionals[0], params)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// run_PackagesFiles_List calls c.Packages.Files.List with request data built from
+// positional path arguments, flag values, and the --data payload, and returns
+// its result.
+func run_PackagesFiles_List(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+	params := &sdk.PackagesFilesListParams{}
+	if v, ok := values["limit"]; ok {
+		n, err := strconv.ParseInt(v.scalar, 10, 64)
+		if err != nil {
+			return nil, usageErrorf("--limit: expected an integer, got %q", v.scalar)
+		}
+		fv := n
+		params.Limit = &fv
+	}
+	if v, ok := values["cursor"]; ok {
+		fv := v.scalar
+		params.Cursor = &fv
+	}
+	if v, ok := values["package-token"]; ok {
+		fv := v.scalar
+		params.PackageToken = &fv
+	}
+	it := c.Packages.Files.List(ctx, positionals[0], params)
+	return &cliIterAdapter[sdk.File]{it: it}, nil
 }
 
 // run_Organization_Get calls c.Organization.Get with request data built from

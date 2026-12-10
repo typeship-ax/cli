@@ -275,7 +275,7 @@ func TestProjectsCreate(t *testing.T) {
 	stub := newStub(t, stubReply{status: 201, body: `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example","spec_id":"spec_2p8m4q7k1v9d6h3c","auto_generate":true,"config":{"globals":["example"],"include":["example"],"exclude":["example"],"retries":{"max_retries":1,"statuses":[1],"initial_delay_ms":1,"max_delay_ms":1,"retry_non_idempotent":true,"idempotency_header":"Idempotency-Key","disabled":true,"operations":{}},"pagination":{},"naming":{"operations":{},"resources":{},"models":{},"client":"example"},"auth":{"oauth_server":{"issuer":"https://example.com","discovery_url":"https://example.com","authorization_url":"https://example.com","token_url":"https://example.com","device_authorization_url":"https://example.com","scopes":["S123"],"audience":"example","resource":"https://example.com"},"oauth_applications":{},"oauth_application":"example","identity_verification":{"subject_field":"/id","account_field":"/account_id","organization_field":"/organization_id"},"approval_url":"https://example.com","environments":{},"credential_variables":{},"credential_parameters":{}},"cli":{"command_name":"example","changelog_url":"https://example.com","support_url":"https://example.com","mcp_url":"https://example.com","skills_repo":"example"},"mcp":{"registry_name":"example","access":{"issuer":"https://example.com","resource":"https://example.com","jwks_url":"https://example.com","scopes":["example"]},"tool_mode":"auto","instructions":"Hello, world!","tool_descriptions":{},"reference_resolvers":{}},"readme":{"quickstart_operation":"example"},"package":{"title":"Hello, world","homepage":"https://example.com","license":"example","license_text":"example","copyright":"example","go_package_name":"example"},"docs_url":"https://example.com","docs_index_url":"https://example.com"},"created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	var body apiclient.CreateProjectRequest
-	decode(t, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"url":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`, &body)
+	decode(t, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"href":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`, &body)
 	params := apiclient.ProjectsCreateParams{}
 	result, err := client.Projects.Create(context.Background(), body, &params)
 	if err != nil {
@@ -283,14 +283,14 @@ func TestProjectsCreate(t *testing.T) {
 	}
 	stub.expect(t, 0, "POST", `/projects`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
-	stub.expectJSON(t, 0, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"url":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`)
+	stub.expectJSON(t, 0, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"href":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`)
 	stub.expectQueryValues(t, 0, `{}`)
 	expectFields(t, result, `{"id":"prj_4f8k2m7x9q1v6b3n","object":"project","name":"example"}`)
 }
 
 // TestSpecsGet calls GET /specs/{spec_id}.
 func TestSpecsGet(t *testing.T) {
-	stub := newStub(t, stubReply{status: 200, body: `{"id":"spec_2p8m4q7k1v9d6h3c","object":"spec","project_id":"prj_4f8k2m7x9q1v6b3n","source":{"type":"url","url":{"url":"https://example.com","headers_configured":true}},"format":"openapi","patches":[{"op":"remove","path":"/components/schemas/Legacy"}],"graphql":{"endpoint":"https://example.com","environments":[{"name":"example","url":"https://example.com"}],"auth":"bearer","api_key_header":"example","title":"Hello, world","scalars":{},"error_types":["example"],"page_size":100},"revision_latest_id":"srev_6m1q8v4k2p9d7h3c","created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
+	stub := newStub(t, stubReply{status: 200, body: `{"id":"spec_2p8m4q7k1v9d6h3c","object":"spec","project_id":"prj_4f8k2m7x9q1v6b3n","source":{"type":"url","url":{"href":"https://example.com","headers_configured":true}},"format":"openapi","patches":[{"op":"remove","path":"/components/schemas/Legacy"}],"graphql":{"endpoint":"https://example.com","environments":[{"name":"example","url":"https://example.com"}],"auth":"bearer","api_key_header":"example","title":"Hello, world","scalars":{},"error_types":["example"],"page_size":100},"revision_latest_id":"srev_6m1q8v4k2p9d7h3c","created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	result, err := client.Specs.Get(context.Background(), `spec_2p8m4q7k1v9d6h3c`)
 	if err != nil {
@@ -304,7 +304,7 @@ func TestSpecsGet(t *testing.T) {
 
 // TestSpecRevisionsGet calls GET /spec-revisions/{spec_revision_id}.
 func TestSpecRevisionsGet(t *testing.T) {
-	stub := newStub(t, stubReply{status: 200, body: `{"id":"srev_6m1q8v4k2p9d7h3c","object":"spec_revision","project_id":"prj_4f8k2m7x9q1v6b3n","spec_id":"spec_2p8m4q7k1v9d6h3c","format":"openapi","file_count":1,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","size_bytes":1,"source":{"type":"url","url":{"url":"https://example.com"}},"created_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
+	stub := newStub(t, stubReply{status: 200, body: `{"id":"srev_6m1q8v4k2p9d7h3c","object":"spec_revision","project_id":"prj_4f8k2m7x9q1v6b3n","spec_id":"spec_2p8m4q7k1v9d6h3c","format":"openapi","file_count":1,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","size_bytes":1,"source":{"type":"url","url":{"href":"https://example.com"}},"created_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
 	result, err := client.SpecRevisions.Get(context.Background(), `srev_6m1q8v4k2p9d7h3c`)
 	if err != nil {
@@ -411,22 +411,22 @@ func TestFilesGet(t *testing.T) {
 	expectFields(t, result, `{"id":"file_4k8m2v7q1p9d5h6c","object":"file","path":"path/to/file.txt"}`)
 }
 
-// TestPackagesGenerate calls POST /generate.
-func TestPackagesGenerate(t *testing.T) {
-	stub := newStub(t, stubReply{status: 200, body: `{"object":"package","files":[{"path":"path/to/file.txt","content":"Hello, world!","mode":"100644"}],"download":{"url":"https://example.com","expires_at":"2026-01-15T12:00:00Z","sha256":"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789","size_bytes":1,"file_count":1},"warnings":[{"code":"example","message":"Hello, world!","operation":"example"}],"coverage":{"generated_count":1,"omitted_count":1,"total_count":1,"omitted_operations":["example"],"reason":"anonymous","signup_url":"https://example.com","upgrade_url":"https://example.com"},"claim":null,"request_id":"req_3k8m1v6q9p2d7h4c"}`})
+// TestPackagesCreate calls POST /packages.
+func TestPackagesCreate(t *testing.T) {
+	stub := newStub(t, stubReply{status: 201, body: `{"id":"pkg_8m3q7v1k5p2d9h4c","object":"package","type":"cli","status":"completed","identity":{"package_name":"example","module_path":"path/to/file.txt"},"file_count":1,"archive":{"sha256":"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789","size_bytes":1},"warnings":[{"code":"example","message":"Hello, world!","operation":"example"}],"coverage":{"generated_count":1,"omitted_count":1,"total_count":1,"omitted_operations":["example"],"reason":"anonymous","signup_url":"https://example.com","upgrade_url":"https://example.com"},"claim":{"url":"https://example.com","expires_at":"2026-01-15T12:00:00Z"},"expires_at":"2026-01-15T12:00:00Z","created_at":"2026-01-15T12:00:00Z","updated_at":"2026-01-15T12:00:00Z","request_id":"req_3k8m1v6q9p2d7h4c","access_token":"pkt_ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOPABCDEFGHIJK"}`})
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"))
-	var body apiclient.GenerateRequest
-	decode(t, `{"spec":{"url":"https://typeship.dev/examples/petstore/openapi.yaml"},"target":{"type":"cli"}}`, &body)
-	params := apiclient.PackagesGenerateParams{}
-	result, err := client.Packages.Generate(context.Background(), body, &params)
+	var body apiclient.CreatePackageRequest
+	decode(t, `{"type":"cli","source":{"type":"url","url":{"href":"https://typeship.dev/examples/petstore/openapi.yaml"}}}`, &body)
+	params := apiclient.PackagesCreateParams{}
+	result, err := client.Packages.Create(context.Background(), body, &params)
 	if err != nil {
 		t.Fatal(err)
 	}
-	stub.expect(t, 0, "POST", `/generate`)
+	stub.expect(t, 0, "POST", `/packages`)
 	stub.expectHeader(t, 0, "authorization", `Bearer test-token`)
-	stub.expectJSON(t, 0, `{"spec":{"url":"https://typeship.dev/examples/petstore/openapi.yaml"},"target":{"type":"cli"}}`)
+	stub.expectJSON(t, 0, `{"type":"cli","source":{"type":"url","url":{"href":"https://typeship.dev/examples/petstore/openapi.yaml"}}}`)
 	stub.expectQueryValues(t, 0, `{}`)
-	expectFields(t, result, `{"object":"package","request_id":"req_3k8m1v6q9p2d7h4c"}`)
+	expectFields(t, result, `{"id":"pkg_8m3q7v1k5p2d9h4c","object":"package","type":"cli"}`)
 }
 
 // TestOrganizationGet calls GET /organization.
@@ -525,7 +525,7 @@ func TestRetriedWriteReusesOneGeneratedKey(t *testing.T) {
 	)
 	client := newClient(t, stub, apiclient.WithCredential("apiKey", "test-token"), apiclient.WithMaxRetries(1), apiclient.WithRetryPolicy(apiclient.RetryPolicy{InitialDelay: time.Millisecond, MaxDelay: time.Millisecond}))
 	var body apiclient.CreateProjectRequest
-	decode(t, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"url":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`, &body)
+	decode(t, `{"name":"Parcel API","spec":{"source":{"type":"url","url":{"href":"https://api.parcel.example/openapi.json"}}},"targets":[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]}`, &body)
 	params := apiclient.ProjectsCreateParams{}
 	if _, err := client.Projects.Create(context.Background(), body, &params); err != nil {
 		t.Fatal(err)

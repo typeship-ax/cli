@@ -19,11 +19,15 @@ type FilesService struct {
 type FilesGetParams struct {
 	// Cursor next_cursor from the preceding chunk of this file.
 	Cursor *string `json:"-"`
+	// PackageToken The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
+	PackageToken *string `json:"-"`
 }
 
 // Get a File.
 //
 // Returns one bounded chunk of an immutable file: at most 24 KiB, as UTF-8 text or, for binary bytes, base64. When next_cursor is not null, repeat the request with cursor and concatenate the chunks in order. A file ID always returns the same bytes.
+//
+// A Package's files can also be read with its access token in `Package-Token`, until the Package expires.
 //
 // GET /files/{file_id}
 func (s *FilesService) Get(ctx context.Context, fileID string, params *FilesGetParams, opts ...RequestOption) (*FileResponse, error) {
@@ -33,11 +37,18 @@ func (s *FilesService) Get(ctx context.Context, fileID string, params *FilesGetP
 			query["cursor"] = *params.Cursor
 		}
 	}
+	headers := map[string]string{}
+	if params != nil {
+		if params.PackageToken != nil {
+			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
+		}
+	}
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/files/%s", url.PathEscape(fileID)),
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Headers:    headers,
+		Security:   []map[string][]string{{}, {"apiKey": {}}},
 		SchemaKey:  "files.get",
 		Idempotent: true,
 	}

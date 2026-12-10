@@ -62,7 +62,7 @@ func (v *SpecFields) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// SpecSourceInput is one of URLSpecSourceInput, RepositorySpecSourceInput.
+// SpecSourceInput is one of URLSpecSourceInput, InlineSpecSourceInput, RepositorySpecSourceInput — Where a Spec comes from. Packages take `url` or `inline`; Projects take `url` or `repository`, because a Project fetches its Spec again on every refresh.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: type-switch on AsAny(), or call the As* accessor you expect.
 type SpecSourceInput struct {
@@ -72,6 +72,11 @@ type SpecSourceInput struct {
 
 // SpecSourceInputOfURL returns a SpecSourceInput holding a URLSpecSourceInput.
 func SpecSourceInputOfURL(v URLSpecSourceInput) SpecSourceInput {
+	return SpecSourceInput(newUnion(v))
+}
+
+// SpecSourceInputOfInline returns a SpecSourceInput holding a InlineSpecSourceInput.
+func SpecSourceInputOfInline(v InlineSpecSourceInput) SpecSourceInput {
 	return SpecSourceInput(newUnion(v))
 }
 
@@ -132,6 +137,24 @@ func (u *SpecSourceInput) FromURLSpecSourceInput(v URLSpecSourceInput) error {
 	return nil
 }
 
+// AsInlineSpecSourceInput decodes the value as InlineSpecSourceInput.
+func (u SpecSourceInput) AsInlineSpecSourceInput() (InlineSpecSourceInput, error) {
+	var v InlineSpecSourceInput
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromInlineSpecSourceInput sets the value to a InlineSpecSourceInput.
+func (u *SpecSourceInput) FromInlineSpecSourceInput(v InlineSpecSourceInput) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	u.err = nil
+	return nil
+}
+
 // AsRepositorySpecSourceInput decodes the value as RepositorySpecSourceInput.
 func (u SpecSourceInput) AsRepositorySpecSourceInput() (RepositorySpecSourceInput, error) {
 	var v RepositorySpecSourceInput
@@ -167,6 +190,8 @@ func (u SpecSourceInput) AsAny() (any, error) {
 	switch probe.Kind {
 	case "url":
 		return u.AsURLSpecSourceInput()
+	case "inline":
+		return u.AsInlineSpecSourceInput()
 	case "repository":
 		return u.AsRepositorySpecSourceInput()
 	}
@@ -182,9 +207,16 @@ type URLSpecSourceInput struct {
 // URLSpecSourceSettingsInput is an API model.
 type URLSpecSourceSettingsInput struct {
 	// URL of an OpenAPI document, GraphQL SDL file, or GraphQL endpoint.
-	URL string `json:"url"`
+	Href string `json:"href"`
 	// Request headers for a protected URL. Values are never returned or recorded in revision history. When updating the same URL, omit headers to preserve the stored values or pass null to remove them. Changing the URL without headers clears the old values so a credential is never forwarded to a different source.
 	Headers map[string]string `json:"headers,omitzero"`
+}
+
+// InlineSpecSourceInput is an API model.
+type InlineSpecSourceInput struct {
+	Type string `json:"type"`
+	// Raw Spec text (OpenAPI JSON or YAML, or GraphQL SDL). Up to 4 MB, because the request body carries it; send Specs up to 10 MB by URL. An inline Spec cannot reference other documents.
+	Inline string `json:"inline"`
 }
 
 // RepositorySpecSourceInput is an API model.
@@ -2457,7 +2489,7 @@ type URLSpecSource struct {
 // URLSpecSourceSettings is an API model.
 type URLSpecSourceSettings struct {
 	// URL fetched for every generation.
-	URL string `json:"url"`
+	Href string `json:"href"`
 	// Whether Typeship has stored write-only request headers for this URL.
 	HeadersConfigured bool `json:"headers_configured"`
 }
@@ -2712,7 +2744,7 @@ type URLSpecRevisionSource struct {
 
 // URLSpecRevisionSourceURL is an API model.
 type URLSpecRevisionSourceURL struct {
-	URL string `json:"url"`
+	Href string `json:"href"`
 }
 
 // RepositorySpecRevisionSource is an API model.
@@ -4217,113 +4249,21 @@ type FileResponse struct {
 	RequestID  RequestID `json:"request_id"`
 }
 
-// GenerateRequest is an API model.
-type GenerateRequest struct {
-	Spec SpecInput `json:"spec"`
-	// One-shot Target descriptor; no persisted Target is created.
-	Target GenerateRequestTarget `json:"target"`
-	// npm package or Python distribution override. Valid only for the TypeScript and Python SDK targets.
-	PackageName *string `json:"package_name,omitempty"`
-	// Go module path override for the generated artifact's own module. Valid only for the Go SDK and CLI Targets. Projects derive this from the Go destination repository by default.
-	ModulePath *string `json:"module_path,omitempty"`
-	Config     *Config `json:"config,omitempty"`
-}
-
-// SpecInput is one of URLSpecInput, InlineSpecInput — A Spec for one-shot generation, provided as exactly one URL or inline entrypoint.
-// Go has no sum types, so it holds the JSON as received and decodes on
-// request: try the As* accessors, or switch on Discriminator() when the
-// spec names one.
-type SpecInput struct {
-	union json.RawMessage
-	err   error
-}
-
-// SpecInputOfURL returns a SpecInput holding a URLSpecInput.
-func SpecInputOfURL(v URLSpecInput) SpecInput {
-	return SpecInput(newUnion(v))
-}
-
-// SpecInputOfInline returns a SpecInput holding a InlineSpecInput.
-func SpecInputOfInline(v InlineSpecInput) SpecInput {
-	return SpecInput(newUnion(v))
-}
-
-// MarshalJSON writes the value as it was set or received.
-func (u SpecInput) MarshalJSON() ([]byte, error) {
-	if u.err != nil {
-		return nil, u.err
-	}
-	if u.union == nil {
-		return []byte("null"), nil
-	}
-	return u.union, nil
-}
-
-// UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *SpecInput) UnmarshalJSON(data []byte) error {
-	u.union = append(u.union[:0], data...)
-	u.err = nil
-	return nil
-}
-
-// Raw returns the JSON exactly as received.
-func (u SpecInput) Raw() json.RawMessage {
-	return u.union
-}
-
-// AsURLSpecInput decodes the value as URLSpecInput.
-func (u SpecInput) AsURLSpecInput() (URLSpecInput, error) {
-	var v URLSpecInput
-	err := json.Unmarshal(u.union, &v)
-	return v, err
-}
-
-// FromURLSpecInput sets the value to a URLSpecInput.
-func (u *SpecInput) FromURLSpecInput(v URLSpecInput) error {
-	encoded, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	u.union = encoded
-	u.err = nil
-	return nil
-}
-
-// AsInlineSpecInput decodes the value as InlineSpecInput.
-func (u SpecInput) AsInlineSpecInput() (InlineSpecInput, error) {
-	var v InlineSpecInput
-	err := json.Unmarshal(u.union, &v)
-	return v, err
-}
-
-// FromInlineSpecInput sets the value to a InlineSpecInput.
-func (u *SpecInput) FromInlineSpecInput(v InlineSpecInput) error {
-	encoded, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	u.union = encoded
-	u.err = nil
-	return nil
-}
-
-// URLSpecInput is an API model.
-type URLSpecInput struct {
-	// URL of an OpenAPI document, a GraphQL SDL file, or a GraphQL endpoint (introspected automatically). Fetched server-side.
-	URL string `json:"url"`
-	// Request headers for a protected URL. Sent on the document GET and GraphQL introspection POST, never returned or retained by one-shot generation.
-	Headers map[string]string `json:"headers,omitzero"`
-}
-
-// InlineSpecInput is an API model.
-type InlineSpecInput struct {
-	// Raw Spec text (OpenAPI JSON/YAML or GraphQL SDL). Up to 4 MB, because the request body carries it; send Specs up to 10 MB with `url`.
-	Inline string `json:"inline"`
-}
-
-// GenerateRequestTarget is an API model. One-shot Target descriptor; no persisted Target is created.
-type GenerateRequestTarget struct {
+// CreatePackageRequest is an API model.
+type CreatePackageRequest struct {
 	Type TargetType `json:"type"`
+	// The Spec to generate from, as a `url` or `inline` source. Repository sources belong to Projects.
+	Source   SpecSourceInput       `json:"source"`
+	Identity *PackageIdentityInput `json:"identity,omitempty"`
+	Config   *Config               `json:"config,omitempty"`
+}
+
+// PackageIdentityInput is an API model. Registry identity for the package, with the same field names as a repository Delivery. Omit it to use the defaults derived from the Spec.
+type PackageIdentityInput struct {
+	// npm package or Python distribution name. Valid only for the TypeScript and Python SDK types.
+	PackageName *string `json:"package_name,omitempty"`
+	// Go module path. Valid only for the Go SDK and CLI types.
+	ModulePath *string `json:"module_path,omitempty"`
 }
 
 // Config is an API model. Everything Typeship needs beyond the Spec, in one object: generation customization (globals, retries, pagination, naming, readme) and how the generated tooling behaves (cli, mcp, package, docs_url). Plain configuration. Typeship never requires vendor extensions inside the Spec itself. One-shot generation also accepts GraphQL settings here; stored projects keep those settings on their Spec.
@@ -4768,50 +4708,77 @@ type PackageBehavior2 struct {
 	GoPackageName *string `json:"go_package_name,omitempty"`
 }
 
-// GenerationResult is an API model.
-type GenerationResult struct {
-	// One generated package. It has no ID: download it with download.url before download.expires_at.
-	Object   string              `json:"object"`
-	Files    []GeneratedFile     `json:"files"`
-	Download *GenerationDownload `json:"download,omitempty"`
-	Warnings []GenerationWarning `json:"warnings"`
-	Coverage GenerationCoverage  `json:"coverage"`
-	// Anonymous, URL-sourced generations only. A link a signed-in person can open to turn this run into a project in their organization (same Spec, Target, and config). Lasts seven days. Null for inline Specs; absent on keyed calls.
-	Claim     *GenerationResultClaim `json:"claim,omitempty"`
-	RequestID RequestID              `json:"request_id"`
-}
-
-// GeneratedFile is an API model.
-type GeneratedFile struct {
-	// Repo-relative path inside the generated package.
-	Path    string `json:"path"`
-	Content string `json:"content"`
-	// Exact Git file mode. Omitted one-shot outputs are regular files.
-	Mode *GeneratedFileMode `json:"mode,omitempty"`
-}
-
-// GeneratedFileMode is one of "100644", "100755". Exact Git file mode. Omitted one-shot outputs are regular files.
-type GeneratedFileMode string
-
-const (
-	GeneratedFileMode100644 GeneratedFileMode = "100644"
-	GeneratedFileMode100755 GeneratedFileMode = "100755"
-)
-
-// GenerationDownload is an API model. Complete package ZIP from this exact result. Present on requests with Idempotency-Key, including automatic CLI, MCP, and SDK keys. Download before expires_at, verify sha256, and extract into an empty directory. Anyone with this URL can download the package; keep it private. Reading does not generate again or extend the 24-hour replay window.
-type GenerationDownload struct {
-	URL       string   `json:"url"`
+// PackageCreateResponse is an API model. The new Package and the token that reads it without an API key.
+type PackageCreateResponse struct {
+	ID     PackageID  `json:"id"`
+	Object string     `json:"object"`
+	Type   TargetType `json:"type"`
+	// Generation finished; a Package is created only when it succeeds.
+	Status   string          `json:"status"`
+	Identity PackageIdentity `json:"identity"`
+	// Files in the package.
+	FileCount int64               `json:"file_count"`
+	Archive   PackageArchive      `json:"archive"`
+	Warnings  []GenerationWarning `json:"warnings"`
+	Coverage  GenerationCoverage  `json:"coverage"`
+	// Anonymous Packages from a public URL Spec without source headers only. Sign in through claim.url within seven days to save the Spec, type, and config as a Project. Null otherwise.
+	Claim *PackageClaim `json:"claim"`
+	// When the Package and its files stop being readable.
 	ExpiresAt DateTime `json:"expires_at"`
-	// SHA-256 of the downloaded ZIP bytes.
+	CreatedAt DateTime `json:"created_at"`
+	// Equal to created_at; a Package does not change after it is created.
+	UpdatedAt DateTime  `json:"updated_at"`
+	RequestID RequestID `json:"request_id"`
+	// Reads this Package, and only this Package, until expires_at. Send it in the Package-Token header. Returned only by createPackage and its replays; keep it private.
+	AccessToken string `json:"access_token"`
+}
+
+// PackageID is a generated API type.
+type PackageID string
+
+// PackageIdentity is an API model. Registry identity the package was generated with, with the same field names as a repository Delivery.
+type PackageIdentity struct {
+	// npm package or Python distribution name; null for other types.
+	PackageName *string `json:"package_name"`
+	// Go module path; null for other types.
+	ModulePath *string `json:"module_path"`
+}
+
+// PackageArchive is an API model. The ZIP that downloadPackage returns. Its bytes are stable, so verify a download against sha256.
+type PackageArchive struct {
+	// SHA-256 of the ZIP bytes.
 	Sha256    string `json:"sha256"`
 	SizeBytes int64  `json:"size_bytes"`
-	FileCount int64  `json:"file_count"`
 }
 
-// GenerationResultClaim is an API model.
-type GenerationResultClaim struct {
+// PackageClaim is an API model.
+type PackageClaim struct {
+	// Link a signed-in person opens to save this run as a Project in their organization.
 	URL       string   `json:"url"`
 	ExpiresAt DateTime `json:"expires_at"`
+}
+
+// PackageResponse is an API model.
+type PackageResponse struct {
+	ID     PackageID  `json:"id"`
+	Object string     `json:"object"`
+	Type   TargetType `json:"type"`
+	// Generation finished; a Package is created only when it succeeds.
+	Status   string          `json:"status"`
+	Identity PackageIdentity `json:"identity"`
+	// Files in the package.
+	FileCount int64               `json:"file_count"`
+	Archive   PackageArchive      `json:"archive"`
+	Warnings  []GenerationWarning `json:"warnings"`
+	Coverage  GenerationCoverage  `json:"coverage"`
+	// Anonymous Packages from a public URL Spec without source headers only. Sign in through claim.url within seven days to save the Spec, type, and config as a Project. Null otherwise.
+	Claim *PackageClaim `json:"claim"`
+	// When the Package and its files stop being readable.
+	ExpiresAt DateTime `json:"expires_at"`
+	CreatedAt DateTime `json:"created_at"`
+	// Equal to created_at; a Package does not change after it is created.
+	UpdatedAt DateTime  `json:"updated_at"`
+	RequestID RequestID `json:"request_id"`
 }
 
 // Organization is an API model. The organization an API key belongs to. Members share its projects, keys, and plan; sign-in identity is not part of the API.

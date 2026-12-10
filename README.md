@@ -39,7 +39,7 @@ typeship --help
 typeship help --json
 ```
 
-This CLI has 43 commands across 15 resources.
+This CLI has 45 commands across 16 resources.
 Use `typeship <resource> <command> --help` to discover the inputs
 for an operation. Commands print JSON to stdout; errors use stderr and a nonzero exit code.
 Exit codes are 0 for success, 1 for API or runtime failures, and 2 for invalid usage.

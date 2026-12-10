@@ -5,12 +5,13 @@ Instructions for coding agents that call the Typeship API through this CLI (API 
 Resolve an OpenAPI or GraphQL Spec and keep every selected CLI, MCP,
 and SDK Target current.
 
-Every operation but one requires a bearer credential: an organization
+Every operation outside Packages requires a bearer credential: an organization
 API key from the console, or an OAuth access token carrying the operation's
 read, generate, or write capability and the organization selected during
 consent. OAuth grants cannot switch organizations after consent. A browser
-session is not a credential for this API. The exception is POST /generate,
-which works anonymously with the free plan's limits.
+session is not a credential for this API. The exceptions are Packages:
+createPackage works anonymously with the free plan's limits, and the
+access token it returns reads that one Package.
 
 Examples use Parcel, a fictional delivery service. Replace its domains,
 repository names, and resource identifiers with your own. The hosted

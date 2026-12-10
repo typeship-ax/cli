@@ -40,7 +40,7 @@ Free includes one saved Project, all selected Targets, and the first 25 operatio
 Use `--data '<json>'`, `--data @body.json`, or `--data -` to supply the request body. Field flags override matching body fields.
 
 ```sh
-typeship projects create --name 'Parcel API' --spec '{"source":{"type":"url","url":{"url":"https://api.parcel.example/openapi.json"}}}' --targets '[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]'
+typeship projects create --name 'Parcel API' --spec '{"source":{"type":"url","url":{"href":"https://api.parcel.example/openapi.json"}}}' --targets '[{"name":"Parcel CLI","type":"cli","deliveries":[{"type":"repository","repository":{"provider":"github","identifier":"parcel-example/parcel-client","module_path":"github.com/parcel-example/parcel-client","publish_on_merge":false}}]}]'
 ```
 
 Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
@@ -244,7 +244,7 @@ See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writ
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `<spec_id>` | path | `string` | yes | — |
-| `--source` | body | `json` | no | — |
+| `--source` | body | `json` | no | Where a Spec comes from. Packages take `url` or `inline`; Projects take `url` or `repository`, because a Project fetches its Spec again on every refresh. |
 | `--patches` | body | `array` | no | Replace all patches in order. An empty array removes every patch; null is invalid. |
 | `--graphql` | body | `json` | no | Replace all GraphQL settings. Null or an empty object clears them. |
 | `--if-match` | header | `string` | no | ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes. |
@@ -253,7 +253,7 @@ See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writ
 Use `--data '<json>'`, `--data @body.json`, or `--data -` to supply the request body. Field flags override matching body fields.
 
 ```sh
-typeship specs update spec_2p8m4q7k1v9d6h3c --source '{"type":"url","url":{"url":"https://api.parcel.example/openapi.json"}}'
+typeship specs update spec_2p8m4q7k1v9d6h3c --source '{"type":"url","url":{"href":"https://api.parcel.example/openapi.json"}}'
 ```
 
 Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
@@ -985,14 +985,17 @@ Get a File
 
 `GET /files/{file_id}`
 
-Safety: **read** · Authentication: **required**
+Safety: **read** · Authentication: **optional**
 
 Returns one bounded chunk of an immutable file: at most 24 KiB, as UTF-8 text or, for binary bytes, base64. When next_cursor is not null, repeat the request with cursor and concatenate the chunks in order. A file ID always returns the same bytes.
+
+A Package's files can also be read with its access token in `Package-Token`, until the Package expires.
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `<file_id>` | path | `string` | yes | — |
 | `--cursor` | query | `string` | no | next_cursor from the preceding chunk of this file. |
+| `--package-token` | header | `string` | no | The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
 
 ```sh
 typeship files get file_4k8m2v7q1p9d5h6c
@@ -1004,66 +1007,116 @@ Read the full command contract with `typeship docs files get --json`.
 
 ## packages
 
-### `typeship packages generate [flags]`
+### `typeship packages create [flags]`
 
-Generate a package
+Create a Package
 
-`POST /generate`
+`POST /packages`
 
 Safety: **write** · Authentication: **optional**
 
-Returns one generated package without creating a Project.
+Generates one package from a Spec without creating a Project and keeps it for 24 hours. Works without an API key.
 
-Supports [idempotent retries](https://typeship.dev/docs/typeship-api/idempotency); keyed responses include generated files in the replay cache.
+The response includes `access_token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.
 
-Use `download.url` to save the complete ZIP, verify `download.sha256`, and extract it into an empty directory. The link expires at `download.expires_at` and grants access to anyone who has it. Generated clients supply an idempotency key automatically. `files` can be large; request `fields=["download","coverage","warnings","claim"]` for a compact response and download the ZIP instead of repeating generation to retrieve omitted files.
+Download the complete ZIP with downloadPackage, verify it against `archive.sha256`, and extract it into an empty directory. Create the Package again only to change its inputs, not to read its files again.
 
 Anonymous and Free requests include the first 25 operations. Paid plans include all operations. Anonymous requests are rate limited by IP address. Check `coverage` for omitted operations; an invalid API key returns `401`.
 
-An anonymous URL request without source headers may return `claim.url`. Sign in through that link within seven days to save the recipe as a Project.
+An anonymous request for a public URL Spec without source headers returns `claim.url`. Sign in through that link within seven days to save the Spec, type, and config as a Project.
+
+Supports [idempotent retries](https://typeship.dev/docs/typeship-api/idempotency).
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--spec` | body | `json` | yes | A Spec for one-shot generation, provided as exactly one URL or inline entrypoint. |
-| `--target` | body | `object` | yes | One-shot Target descriptor; no persisted Target is created. |
-| `--package-name` | body | `string` | no | npm package or Python distribution override. Valid only for the TypeScript and Python SDK targets. |
-| `--module-path` | body | `string` | no | Go module path override for the generated artifact's own module. Valid only for the Go SDK and CLI Targets. Projects derive this from the Go destination repository by default. |
+| `--type` | body | `string` | yes | Package type selected by a Target. Several Targets may use the same type. The CLI is a self-contained command-line package and requires no SDK Target. |
+| `--source` | body | `json` | yes | Where a Spec comes from. Packages take `url` or `inline`; Projects take `url` or `repository`, because a Project fetches its Spec again on every refresh. |
+| `--identity` | body | `object` | no | Registry identity for the package, with the same field names as a repository Delivery. Omit it to use the defaults derived from the Spec. |
 | `--config` | body | `object` | no | Everything Typeship needs beyond the Spec, in one object: generation customization (globals, retries, pagination, naming, readme) and how the generated tooling behaves (cli, mcp, package, docs_url). Plain configuration. Typeship never requires vendor extensions inside the Spec itself. One-shot generation also accepts GraphQL settings here; stored projects keep those settings on their Spec. |
 | `--idempotency-key` | header | `string` | no | Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write. |
 
 Use `--data '<json>'`, `--data @body.json`, or `--data -` to supply the request body. Field flags override matching body fields.
 
 ```sh
-typeship packages generate --spec '{"url":"https://typeship.dev/examples/petstore/openapi.yaml"}' --target '{"type":"cli"}'
+typeship packages create --type cli --source '{"type":"url","url":{"href":"https://typeship.dev/examples/petstore/openapi.yaml"}}'
 ```
 
 Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
 
-Read the full command contract with `typeship docs packages generate --json`.
+Read the full command contract with `typeship docs packages create --json`.
 
-### `typeship packages download [flags]`
+### `typeship packages get <package_id> [flags]`
 
-Download a generated package
+Get a Package
 
-`GET /generate/download`
+`GET /packages/{package_id}`
 
-Safety: **read** · Authentication: **none**
+Safety: **read** · Authentication: **optional**
 
-Download the complete ZIP referenced by the `download.url` that `generatePackage` returns. Pass the token from that URL. No API key is needed; the token grants access only to that exact package until its replay window expires. Keep the token private.
-
-The response is the ZIP's binary bytes; save them to a file. Verify the ZIP against `download.sha256` before extracting it into an empty directory. Expired or invalid tokens return `404`; a new generation creates a new download.
+Returns one Package until it expires. Send the Package's access token in `Package-Token`, or an API key from the organization that created it.
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--query-token` | query | `string` | yes | Private download token from download.url in the generation result. |
+| `<package_id>` | path | `string` | yes | — |
+| `--package-token` | header | `string` | no | The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
 
 ```sh
-typeship packages download --query-token parcel_download_example_token_1234567890123
+typeship packages get pkg_8m3q7v1k5p2d9h4c
+```
+
+Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
+
+Read the full command contract with `typeship docs packages get --json`.
+
+### `typeship packages download <package_id> [flags]`
+
+Download a Package
+
+`GET /packages/{package_id}/download`
+
+Safety: **read** · Authentication: **optional**
+
+Returns the Package's files as one ZIP with package-relative paths. Save the bytes to a file, verify them against `archive.sha256`, and extract into an empty directory. Reading does not generate again or extend `expires_at`.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `<package_id>` | path | `string` | yes | — |
+| `--package-token` | header | `string` | no | The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
+
+```sh
+typeship packages download pkg_8m3q7v1k5p2d9h4c
 ```
 
 Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
 
 Read the full command contract with `typeship docs packages download --json`.
+
+## packages.files
+
+### `typeship packages-files list <package_id> [flags]`
+
+List a Package's files
+
+`GET /packages/{package_id}/files`
+
+Safety: **read** · Authentication: **optional**
+
+Lists the Package's files, ordered by path, without content. Read a file with getFile and the same credential, or download every file at once with downloadPackage.
+
+| Argument or flag | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `<package_id>` | path | `string` | yes | — |
+| `--limit` | query | `number` | no | Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid. Default: 20. |
+| `--cursor` | query | `string` | no | Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests. |
+| `--package-token` | header | `string` | no | The access_token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it. |
+
+```sh
+typeship packages-files list pkg_8m3q7v1k5p2d9h4c
+```
+
+Output: JSON for the first page with `items` and `hasMore`; when another page exists, `nextPage` contains continuation arguments and `nextCommand` contains a command when CLI flags can express it. `request_id` appears when available. A repeated cursor returns `PAGINATION_ERROR`; for `--all`, `detail.partial_output` reports whether stdout already contains items. Use `--all` to stream every item from every page as NDJSON; `--fields` projects each item.
+
+Read the full command contract with `typeship docs packages-files list --json`.
 
 ## organization
 

@@ -4716,6 +4716,8 @@ type PackageCreateResponse struct {
 	// Generation finished; a Package is created only when it succeeds.
 	Status   string          `json:"status"`
 	Identity PackageIdentity `json:"identity"`
+	// What Typeship read from the Spec it generated this package from. Null for a Package stored without it.
+	Spec *PackageSpec `json:"spec"`
 	// Files in the package.
 	FileCount int64               `json:"file_count"`
 	Archive   PackageArchive      `json:"archive"`
@@ -4744,6 +4746,29 @@ type PackageIdentity struct {
 	ModulePath *string `json:"module_path"`
 }
 
+// PackageSpec is an API model. What Typeship read from a Package's Spec.
+type PackageSpec struct {
+	// The Spec's title, or the configured GraphQL title.
+	Title string `json:"title"`
+	// The Spec's format.
+	Format Format `json:"format"`
+	// The OpenAPI or Swagger major and minor version the Spec declares. A Swagger 2.0 Spec reports 2.0 and is converted to OpenAPI 3 before generation. Null for GraphQL.
+	OpenapiVersion *PackageSpecOpenapiVersion `json:"openapi_version"`
+	// Resources in the generated package.
+	ResourceCount int64 `json:"resource_count"`
+	// Named schemas in the Spec.
+	SchemaCount int64 `json:"schema_count"`
+}
+
+// PackageSpecOpenapiVersion is one of "2.0", "3.0", "3.1". The OpenAPI or Swagger major and minor version the Spec declares. A Swagger 2.0 Spec reports 2.0 and is converted to OpenAPI 3 before generation. Null for GraphQL.
+type PackageSpecOpenapiVersion string
+
+const (
+	PackageSpecOpenapiVersion20 PackageSpecOpenapiVersion = "2.0"
+	PackageSpecOpenapiVersion30 PackageSpecOpenapiVersion = "3.0"
+	PackageSpecOpenapiVersion31 PackageSpecOpenapiVersion = "3.1"
+)
+
 // PackageArchive is an API model. The ZIP that downloadPackage returns. Its bytes are stable, so verify a download against sha256.
 type PackageArchive struct {
 	// SHA-256 of the ZIP bytes.
@@ -4766,6 +4791,8 @@ type PackageResponse struct {
 	// Generation finished; a Package is created only when it succeeds.
 	Status   string          `json:"status"`
 	Identity PackageIdentity `json:"identity"`
+	// What Typeship read from the Spec it generated this package from. Null for a Package stored without it.
+	Spec *PackageSpec `json:"spec"`
 	// Files in the package.
 	FileCount int64               `json:"file_count"`
 	Archive   PackageArchive      `json:"archive"`

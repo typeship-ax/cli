@@ -594,6 +594,15 @@ func parseOpArgs(op opDef, args []string) (positionals []string, values map[stri
 			positionals = append(positionals, a)
 		}
 	}
+	// A flag left out falls back to its environment variable, so a secret
+	// need not appear on the command line.
+	for _, p := range op.Params {
+		if _, supplied := values[p.Flag]; !supplied && p.Env != "" {
+			if v := os.Getenv(p.Env); v != "" {
+				values[p.Flag] = opFlagValue{scalar: v}
+			}
+		}
+	}
 	if dataRaw != nil {
 		if authFlagValue(args, "--credentials") == "-" && *dataRaw == "-" {
 			return nil, nil, nil, false, fmt.Errorf("--credentials - and --data - cannot both read stdin")

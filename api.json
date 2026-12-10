@@ -15757,6 +15757,55 @@
             },
             "type": "object"
           },
+          "spec": {
+            "description": "What Typeship read from the Spec it generated this package from. Null for a Package stored without it.",
+            "anyOf": [
+              {
+                "description": "What Typeship read from a Package's Spec.",
+                "properties": {
+                  "title": {
+                    "description": "The Spec's title, or the configured GraphQL title.",
+                    "type": "string"
+                  },
+                  "format": {
+                    "enum": [
+                      "openapi",
+                      "graphql"
+                    ],
+                    "description": "The Spec's format.",
+                    "type": "string"
+                  },
+                  "openapi_version": {
+                    "enum": [
+                      "2.0",
+                      "3.0",
+                      "3.1",
+                      null
+                    ],
+                    "description": "The OpenAPI or Swagger major and minor version the Spec declares. A Swagger 2.0 Spec reports 2.0 and is converted to OpenAPI 3 before generation. Null for GraphQL.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "resource_count": {
+                    "description": "Resources in the generated package.",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "schema_count": {
+                    "description": "Named schemas in the Spec.",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "file_count": {
             "description": "Files in the package.",
             "minimum": 0,
@@ -16014,6 +16063,55 @@
               }
             },
             "type": "object"
+          },
+          "spec": {
+            "description": "What Typeship read from the Spec it generated this package from. Null for a Package stored without it.",
+            "anyOf": [
+              {
+                "description": "What Typeship read from a Package's Spec.",
+                "properties": {
+                  "title": {
+                    "description": "The Spec's title, or the configured GraphQL title.",
+                    "type": "string"
+                  },
+                  "format": {
+                    "enum": [
+                      "openapi",
+                      "graphql"
+                    ],
+                    "description": "The Spec's format.",
+                    "type": "string"
+                  },
+                  "openapi_version": {
+                    "enum": [
+                      "2.0",
+                      "3.0",
+                      "3.1",
+                      null
+                    ],
+                    "description": "The OpenAPI or Swagger major and minor version the Spec declares. A Swagger 2.0 Spec reports 2.0 and is converted to OpenAPI 3 before generation. Null for GraphQL.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "resource_count": {
+                    "description": "Resources in the generated package.",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "schema_count": {
+                    "description": "Named schemas in the Spec.",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "file_count": {
             "description": "Files in the package.",

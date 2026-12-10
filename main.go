@@ -204,6 +204,14 @@ func credentialValues(args []string) []string {
 	for _, flag := range authScalarFlags {
 		values = append(values, os.Getenv(authCredentialEnvs[flag]))
 	}
+	// A flag's environment fallback carries a secret the command line never showed.
+	for _, op := range ops {
+		for _, p := range op.Params {
+			if p.Env != "" {
+				values = append(values, os.Getenv(p.Env))
+			}
+		}
+	}
 	values = append(values, os.Getenv(authPrefix+"_PASSWORD"))
 	values = append(values, os.Getenv(basicUsernameEnv))
 	stored := readStoredAuth()

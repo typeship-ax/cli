@@ -919,7 +919,7 @@ func browserApprovalLogin(ctx context.Context, approvalURL string, headless bool
 		return nil, err
 	}
 	if response.status != http.StatusOK {
-		return nil, fmt.Errorf("browser login start failed (HTTP %d); wait and start a new login", response.status)
+		return nil, fmt.Errorf("browser login start failed (HTTP %d%s); wait and start a new login", response.status, oauthRequestIDSuffix(response.requestID))
 	}
 	session, okSession := oauthText(response.body["session"], 65536)
 	verificationURL, okURL := oauthText(response.body["verification_url"], 8192)
@@ -1013,7 +1013,7 @@ func browserApprovalLogin(ctx context.Context, approvalURL string, headless bool
 			continue
 		}
 		if poll.status != http.StatusOK {
-			return nil, fmt.Errorf("browser login credential poll failed (HTTP %d); the credential may have been issued; review and revoke any unused CLI key in the console, then start a new login", poll.status)
+			return nil, fmt.Errorf("browser login credential poll failed (HTTP %d%s); the credential may have been issued; review and revoke any unused CLI key in the console, then start a new login", poll.status, oauthRequestIDSuffix(poll.requestID))
 		}
 		status, _ := oauthText(poll.body["status"], 64)
 		switch status {
@@ -1053,6 +1053,20 @@ func browserApprovalLogin(ctx context.Context, approvalURL string, headless bool
 		}
 		return &mintedCredential{APIKey: apiKey, Via: "browser", KeyName: keyName, OrgID: orgID, RevocationURL: target + "/revoke"}, nil
 	}
+}
+
+// oauthRequestIDSuffix names the API's request ID for an error message,
+// or nothing when the API sent none or sent one that is not a plain token.
+func oauthRequestIDSuffix(requestID string) string {
+	if requestID == "" || len(requestID) > 128 {
+		return ""
+	}
+	for _, char := range requestID {
+		if !strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.:", char) {
+			return ""
+		}
+	}
+	return ", request " + requestID
 }
 
 func browserApprovalRetryDelay(raw string, minimum time.Duration) time.Duration {

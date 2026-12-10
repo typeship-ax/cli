@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -47,6 +48,8 @@ type requestConfig struct {
 	timeout    time.Duration
 	maxRetries *int
 	headers    map[string]string
+	query      map[string]string
+	bodyFields map[string]any
 	response   *APIResponse
 }
 
@@ -114,6 +117,31 @@ func WithRequestHeader(name, value string) RequestOption {
 	}
 }
 
+// WithRequestQuery sets a query parameter on one call, replacing the call's
+// own value for that name: for a parameter the API added after this SDK
+// was generated.
+func WithRequestQuery(name, value string) RequestOption {
+	return func(c *requestConfig) {
+		if c.query == nil {
+			c.query = map[string]string{}
+		}
+		c.query[name] = value
+	}
+}
+
+// WithRequestBodyField sets a field of one call's JSON or form body,
+// replacing the call's own value for that name: for a field the API added
+// after this SDK was generated. Request validation does not see it. A call
+// without a body gets one; a body that is not an object returns an error.
+func WithRequestBodyField(name string, value any) RequestOption {
+	return func(c *requestConfig) {
+		if c.bodyFields == nil {
+			c.bodyFields = map[string]any{}
+		}
+		c.bodyFields[name] = value
+	}
+}
+
 // RetryPolicy tunes the retry behavior for a client or a single operation.
 type RetryPolicy struct {
 	MaxRetries         *int
@@ -124,6 +152,18 @@ type RetryPolicy struct {
 }
 
 var defaultRetryStatuses = []int{408, 429, 500, 502, 503, 504}
+
+// jsonLinesMedia reports a JSON-lines media type: NDJSON, JSON Lines, or a
+// JSON text sequence.
+func jsonLinesMedia(mediaType string) bool {
+	base, _, _ := strings.Cut(strings.ToLower(mediaType), ";")
+	switch strings.TrimSpace(base) {
+	case "application/ndjson", "application/x-ndjson", "application/jsonl", "application/x-jsonl",
+		"application/jsonlines", "application/x-jsonlines", "application/json-seq", "application/x-json-seq":
+		return true
+	}
+	return false
+}
 
 // authValue is one credential's wire value: a static string, or a callback
 // resolved with the request context before every send. invalidate, when
@@ -301,6 +341,21 @@ func NullableValue[T any](v T) *Nullable[T] { return &Nullable[T]{value: v} }
 // NullableNull returns a nullable field that marshals as JSON null.
 func NullableNull[T any]() *Nullable[T] { return &Nullable[T]{null: true} }
 
+// Get returns the value and true, or the zero value and false when the
+// field is null or omitted. Decoding leaves a null field nil, as
+// encoding/json does with every pointer, so a response reads both the same:
+//
+//	if name, ok := project.Description.Get(); ok {
+//		fmt.Println(name)
+//	}
+func (n *Nullable[T]) Get() (T, bool) {
+	if n == nil || n.null {
+		var zero T
+		return zero, false
+	}
+	return n.value, true
+}
+
 // MarshalJSON preserves the explicit-null state on the wire.
 func (n Nullable[T]) MarshalJSON() ([]byte, error) {
 	if n.null {
@@ -448,8 +503,11 @@ type request struct {
 	DeepObjectQuery []string
 	Headers         map[string]string
 	Body            any
-	BodyKind        string
-	ContentType     string
+	// OptionalBody marks a body the operation may omit: one with no field
+	// set is not sent, as the TypeScript and Python SDKs leave it out.
+	OptionalBody bool
+	BodyKind     string
+	ContentType  string
 	// BodyEncoding is the media type's per-field encoding: a multipart
 	// part's Content-Type, or how a form array is written (delimited or
 	// deepObject).
@@ -457,8 +515,9 @@ type request struct {
 	Errors       map[string]func(int, []byte, string) error
 	// URL, when set, is an absolute next-page URL sent instead of Path and Query.
 	URL string
-	// StreamBody, on a streaming twin, holds the body fields that ask for
-	// the stream (stream: true).
+	// StreamBody holds body fields the call always sends: on a streaming
+	// twin the ones that ask for the stream (stream: true), and on the JSON
+	// method of a JSON-lines twin the flag that declines it (stream: false).
 	StreamBody map[string]any
 	// FailureFlag names the success envelope's flag (ok, success): false
 	// there is a failure reported inside a 2xx response.
@@ -503,9 +562,12 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		timeout = c.timeout
 	}
 
-	payload, contentType, err := encodeBody(req.Body, req.BodyKind, req.ContentType, req.BodyEncoding)
+	payload, contentType, err := encodeBody(req.Body, req.BodyKind, req.ContentType, req.BodyEncoding, req.StreamBody)
 	if err != nil {
 		return err
+	}
+	if req.OptionalBody && (len(payload) == 0 || string(payload) == "{}") {
+		payload, contentType, req.Body = nil, "", nil
 	}
 
 	var opSchema struct {
@@ -532,6 +594,11 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		}
 	}
 
+	if len(cfg.bodyFields) > 0 {
+		if payload, contentType, err = encodeWithFields(req, cfg.bodyFields); err != nil {
+			return err
+		}
+	}
 	// One key per logical call, reused across retries — the point of
 	// idempotency keys.
 	idempotencyKey := ""
@@ -550,6 +617,22 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		}
 	}
 	var original error
+	// callKey is the Idempotency-Key the call carries, generated or
+	// supplied, reported on failure so the caller can replay the call.
+	// A per-call header replaces the generated key on the wire, so it wins
+	// here too.
+	callKey := idempotencyKey
+	if req.IdempotencyHeader != "" {
+		if callKey == "" {
+			callKey = req.Headers[req.IdempotencyHeader]
+		}
+		for name, value := range cfg.headers {
+			if strings.EqualFold(name, req.IdempotencyHeader) {
+				callKey = value
+			}
+		}
+	}
+	idempotent := req.Idempotent || req.Method == http.MethodGet || req.Method == http.MethodHead
 
 	var lastErr error
 	endpoint := ""
@@ -568,6 +651,9 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			}
 		} else {
 			endpoint, err = c.buildURL(ctx, req.Path, req.Query, req.DeepObjectQuery, req.Credentials.Query)
+		}
+		if err == nil {
+			endpoint, err = withQueryValues(endpoint, cfg.query)
 		}
 		if err != nil {
 			return err
@@ -591,16 +677,21 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				DurationMS: time.Since(started).Milliseconds(),
 				Err:        err,
 			})
-			if attempt < attempts && retryAllowed && ctx.Err() == nil {
+			// A redirect loop is not a network failure: retrying it would
+			// walk the same chain again. Nor would a retry find a missing
+			// host or trust a certificate it could not verify.
+			var tooManyRedirects *TooManyRedirectsError
+			if attempt < attempts && retryAllowed && ctx.Err() == nil && !errors.As(err, &tooManyRedirects) && permanentTransportReason(err) == "" {
 				if automaticKey {
-					original = &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
+					original = &TransportError{Code: "transport_failed", Method: req.Method, URL: redactURL(endpoint), Err: err}
 				}
 				if sleepErr := sleepCtx(ctx, backoff(attempt, policy)); sleepErr != nil {
 					return sleepErr
 				}
 				continue
 			}
-			transportErr := &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: err}
+			transportErr := &TransportError{Code: "transport_failed", Method: req.Method, URL: redactURL(endpoint), Err: err}
+			annotateFailure(transportErr, sent, idempotent, callKey, nil)
 			if c.onError != nil {
 				c.onError(transportErr, req.Method, req.Path)
 			}
@@ -630,7 +721,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 				}
 				continue
 			}
-			return &TransportError{Code: "transport_error", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: redactURL(endpoint), Err: readErr}
+			return annotateFailure(&TransportError{Code: "transport_failed", Status: resp.StatusCode, RequestID: requestID, Body: body, Method: req.Method, URL: redactURL(endpoint), Err: readErr}, sent, idempotent, callKey, nil)
 		}
 
 		// A conditional request matched: nothing changed. Returned as an
@@ -658,10 +749,13 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 					return err
 				}
 			}
-			if strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
+			if answered := strings.ToLower(resp.Header.Get("Content-Type")); strings.HasPrefix(answered, "text/event-stream") {
 				// stream: true on the JSON method: its events cannot be decoded as
 				// the JSON the method is typed to return.
-				return &APIError{Code: "unexpected_stream", Status: resp.StatusCode, RequestID: requestID, Message: "the API answered with a server-sent event stream; call the operation's Stream method instead"}
+				return &APIError{Code: "stream_unexpected", Status: resp.StatusCode, RequestID: requestID, Message: "the API answered with a server-sent event stream; call the operation's Stream method instead"}
+			} else if req.StreamBody != nil && jsonLinesMedia(answered) {
+				// Likewise JSON lines, on a method that declines the stream.
+				return &APIError{Code: "stream_unexpected", Status: resp.StatusCode, RequestID: requestID, Message: "the API answered with a JSON-lines stream; call the operation's Stream method instead"}
 			}
 			if out == nil || len(body) == 0 || resp.StatusCode == http.StatusNoContent {
 				return nil
@@ -697,6 +791,8 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			ceiling = time.Minute
 		}
 		if original != nil && (resp.StatusCode == http.StatusConflict || resp.StatusCode == http.StatusTooManyRequests) {
+			// This response's Retry-After says when the same key can be sent again.
+			annotateFailure(original, sent, idempotent, callKey, resp.Header)
 			if c.onError != nil {
 				c.onError(original, req.Method, req.Path)
 			}
@@ -715,14 +811,39 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 			continue
 		}
 
-		apiErr := apiError(resp.StatusCode, body, requestID, resp.Header, req.Errors)
+		apiErr := annotateFailure(apiError(resp.StatusCode, body, requestID, resp.Header, req.Errors), sent, idempotent, callKey, resp.Header)
 		if c.onError != nil {
 			c.onError(apiErr, req.Method, req.Path)
 		}
 		return apiErr
 	}
 
-	return &TransportError{Code: "transport_error", Method: req.Method, URL: redactURL(endpoint), Err: lastErr}
+	return annotateFailure(&TransportError{Code: "transport_failed", Method: req.Method, URL: redactURL(endpoint), Err: lastErr}, sent, idempotent, callKey, nil)
+}
+
+// annotateFailure records on a failed call how many times it was sent,
+// whether sending it again is safe, the Idempotency-Key it carried, and,
+// from header, when the API said to try again.
+func annotateFailure(err error, attempts int, idempotent bool, key string, header http.Header) error {
+	var transport *TransportError
+	if errors.As(err, &transport) {
+		transport.Attempts, transport.Idempotent, transport.IdempotencyKey = attempts, idempotent, key
+		return err
+	}
+	var carrier interface{ apiErr() *APIError }
+	if errors.As(err, &carrier) {
+		api := carrier.apiErr()
+		api.Attempts, api.Idempotent, api.IdempotencyKey = attempts, idempotent, key
+		if api.RateLimit != nil && api.RateLimit.RetryAt != nil {
+			api.RetryAt = api.RateLimit.RetryAt
+		} else if header != nil {
+			if wait, ok := retryAfter(header.Get("Retry-After")); ok {
+				at := time.Now().Add(wait)
+				api.RetryAt = &at
+			}
+		}
+	}
+	return err
 }
 
 func requestIDFromBody(body []byte) string {
@@ -1045,17 +1166,80 @@ func jsonShape(value any) (any, bool) {
 	return generic, true
 }
 
+// delimited joins a query slice into one delimited value (ids=1,2) for
+// parameters whose spec says explode: false. Other values pass through.
+func delimited(value any, separator string) any {
+	generic, ok := jsonShape(value)
+	items, isSlice := generic.([]any)
+	if !ok || !isSlice {
+		return value
+	}
+	parts := make([]string, 0, len(items))
+	for _, item := range items {
+		parts = append(parts, fmt.Sprint(item))
+	}
+	return strings.Join(parts, separator)
+}
+
+// encodeWithFields encodes a request's body with extra fields set
+// (WithRequestBodyField, a stream twin's flag), making an object body when
+// the call has none. Only a JSON or form body that is an object takes them.
+func encodeWithFields(req request, fields map[string]any) ([]byte, string, error) {
+	if method := strings.ToUpper(req.Method); method == http.MethodGet || method == http.MethodHead {
+		return nil, "", fmt.Errorf("WithRequestBodyField cannot be sent with a %s request, which has no body", method)
+	}
+	body := req.Body
+	if body == nil {
+		body = map[string]any{}
+	}
+	kind := req.BodyKind
+	if kind == "" {
+		kind = "json"
+	}
+	generic, _ := jsonShape(body)
+	if generic == nil {
+		// A nil params pointer: no field set.
+		body, generic = map[string]any{}, map[string]any{}
+	}
+	if _, ok := generic.(map[string]any); !ok || (kind != "json" && kind != "form") {
+		return nil, "", fmt.Errorf("WithRequestBodyField needs a JSON or form body that is an object; %s %s sends a %s body", req.Method, req.Path, kind)
+	}
+	return encodeBody(body, kind, req.ContentType, req.BodyEncoding, fields)
+}
+
+// withQueryValues sets per-call query values (WithRequestQuery) on a built
+// URL, replacing any value it already has for those names.
+func withQueryValues(endpoint string, values map[string]string) (string, error) {
+	if len(values) == 0 {
+		return endpoint, nil
+	}
+	parsed, err := url.Parse(endpoint)
+	if err != nil {
+		return "", err
+	}
+	query := parsed.Query()
+	for name, value := range values {
+		query.Set(name, value)
+	}
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), nil
+}
+
 // encodeBody writes a request body. extra holds fields a streaming twin adds
 // to the body (stream: true), merged over the caller's.
 func encodeBody(body any, kind string, contentType string, encoding map[string]fieldEncoding, extra ...map[string]any) ([]byte, string, error) {
 	if len(extra) > 0 && len(extra[0]) > 0 && kind != "multipart" {
-		if generic, ok := jsonShape(body); ok {
-			if fields, ok := generic.(map[string]any); ok {
-				for name, value := range extra[0] {
-					fields[name] = value
-				}
-				body = fields
+		generic, ok := jsonShape(body)
+		// A nil params pointer (no field set) is an empty body: the stream
+		// fields still go.
+		if ok && generic == nil {
+			generic = map[string]any{}
+		}
+		if fields, ok := generic.(map[string]any); ok {
+			for name, value := range extra[0] {
+				fields[name] = value
 			}
+			body = fields
 		}
 	}
 	if body == nil {
@@ -1307,7 +1491,7 @@ func withRedirectPolicy(client *http.Client) *http.Client {
 			return inner(req, via)
 		}
 		if len(via) >= 10 {
-			return fmt.Errorf("stopped after %d redirects", len(via))
+			return &TooManyRedirectsError{Hops: len(via), URL: redactURL(via[len(via)-1].URL.String())}
 		}
 		return nil
 	}

@@ -29,17 +29,15 @@ type DraftsFilesListParams struct {
 //
 // Lists the Draft's files that differ from the last merged package or need a conflict decision, ordered by path, without file content. Each conflict names its kind, the saved decision, and the sides you can read with getFile. With `filter=history`, lists files affected by a default-branch history rewrite; the list is empty when none is pending.
 //
-// Returns `409 resource_changed` while Typeship is carrying the Draft's latest commit forward (status working), or when the Draft changes between pages.
+// Returns `409 resource_changed` while Typeship is carrying the Draft's latest commit forward (status running), or when the Draft changes between pages.
 //
 // GET /drafts/{draft_id}/files
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Drafts.Files.List(ctx, id, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Drafts.Files.List(ctx, id, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *DraftsFilesService) List(ctx context.Context, draftID string, params *DraftsFilesListParams, opts ...RequestOption) *Iter[DraftFile] {
 	query := map[string]any{}
 	if params != nil {
@@ -57,7 +55,7 @@ func (s *DraftsFilesService) List(ctx context.Context, draftID string, params *D
 		Method:     "GET",
 		Path:       fmt.Sprintf("/drafts/%s/files", url.PathEscape(draftID)),
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "drafts.files.list",
 		Idempotent: true,
 	}

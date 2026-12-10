@@ -37,7 +37,7 @@ var authScalarFlags = []string{"token"}
 
 const namedCredentialsEnv = "TYPESHIP_CREDENTIALS"
 
-var namedCredentialSchemes = map[string]namedCredentialScheme{"apiKey": {Kind: "bearer", Options: []string{"bearerToken"}}}
+var namedCredentialSchemes = map[string]namedCredentialScheme{"bearerAuth": {Kind: "bearer", Options: []string{"bearerToken"}}}
 
 type namedCredentialScheme struct {
 	Kind    string
@@ -113,6 +113,9 @@ const basicPasswordEnv = ""
 type authRequestState struct {
 	Options         []sdk.Option
 	PathCredentials map[string]string
+	// Scopes are the OAuth scopes of the security requirement this request
+	// sends, which a scope failure names.
+	Scopes []string
 }
 
 // storedAuth is the credentials.json record: scalar credentials by
@@ -816,7 +819,7 @@ func identitySDKOptions(candidate storedAuth, base, env string) ([]sdk.Option, e
 	}
 	opts = append(opts, identityTransportOptions()...)
 	// Only the candidate's credentials: an anonymous check stays anonymous.
-	opts = append(opts, sdk.WithoutEnvironmentCredentials())
+	opts = append(opts, sdk.WithoutEnvironmentCredentials(), sdk.WithOnRequest(setCLIUserAgent))
 	return opts, nil
 }
 
@@ -1060,9 +1063,10 @@ func authFlagValue(args []string, flag string) string {
 	return ""
 }
 
-// validateAuthFlags rejects configured authentication flags without values.
-func validateAuthFlags(args []string) error {
-	for _, flag := range authFlags {
+// validateAuthFlags rejects configured authentication flags, and any extra
+// flags the command reads the same way, without values.
+func validateAuthFlags(args []string, extra ...string) error {
+	for _, flag := range append(append([]string{}, authFlags...), extra...) {
 		for i, arg := range args {
 			if strings.HasPrefix(arg, "--"+flag+"=") {
 				if strings.TrimPrefix(arg, "--"+flag+"=") == "" {
@@ -1275,10 +1279,9 @@ func mapCredentialOptionsToSchemes(present map[string]bool) {
 	}
 }
 
-func missingCredentialAlternatives(args []string, op *opDef, stored storedAuth, named map[string]namedCredential) []string {
-	if op == nil || op.Auth != "required" || len(op.CredentialOptions) == 0 {
-		return nil
-	}
+// presentCredentialOptions reports the credential options and schemes
+// ("credentials.<name>") this invocation supplies.
+func presentCredentialOptions(args []string, stored storedAuth, named map[string]namedCredential) map[string]bool {
 	present := map[string]bool{}
 	for _, flag := range authScalarFlags {
 		value := firstValue(args, "--"+flag, authCredentialEnvs[flag], storedValue(stored, authCredentialKeys[flag]))
@@ -1306,6 +1309,40 @@ func missingCredentialAlternatives(args []string, op *opDef, stored storedAuth, 
 		present["refreshToken"] = true
 	}
 	mapCredentialOptionsToSchemes(present)
+	return present
+}
+
+// sentScopes returns the OAuth scopes of the security requirement the SDK
+// sends: the first, in spec order, whose schemes all have a credential. An
+// API key sent in place of an OAuth token names no scopes. With no complete
+// requirement, it returns every requirement's scopes.
+func sentScopes(op *opDef, present map[string]bool) []string {
+	if op == nil {
+		return nil
+	}
+	all := []string{}
+	for _, requirement := range op.Security {
+		complete := len(requirement.Schemes) > 0
+		for _, name := range requirement.Schemes {
+			complete = complete && present["credentials."+name]
+		}
+		if complete {
+			return requirement.Scopes
+		}
+		for _, scope := range requirement.Scopes {
+			if !containsStr(all, scope) {
+				all = append(all, scope)
+			}
+		}
+	}
+	return all
+}
+
+func missingCredentialAlternatives(args []string, op *opDef, stored storedAuth, named map[string]namedCredential) []string {
+	if op == nil || op.Auth != "required" || len(op.CredentialOptions) == 0 {
+		return nil
+	}
+	present := presentCredentialOptions(args, stored, named)
 	missing := []string{}
 	for _, alternative := range op.CredentialOptions {
 		complete := len(alternative) > 0
@@ -1436,7 +1473,12 @@ func sameURL(a, b string) bool {
 // resolveAuthContext resolves the API base, environment, and authentication
 // configuration while rejecting unknown or mismatched environment selections.
 func resolveAuthContext(args []string, c cliConfig) (string, string, authEnvironmentConfig, error) {
-	requestedEnv := authFlagValue(args, "--environment")
+	// --environment is the CLI's only when it declares environments;
+	// otherwise it is an API command's own field.
+	requestedEnv := ""
+	if containsStr(authFlags, "environment") {
+		requestedEnv = authFlagValue(args, "--environment")
+	}
 	if requestedEnv == "" {
 		requestedEnv = os.Getenv("TYPESHIP_ENVIRONMENT")
 	}
@@ -1970,8 +2012,8 @@ func authOptions(ctx context.Context, args []string, op *opDef, surfaceArgs []st
 	}
 	// The CLI resolves and enforces credentials itself (NO_AUTH, --auth,
 	// --no-auth): the SDK sends only what it is given.
-	opts = append(opts, sdk.WithoutEnvironmentCredentials())
-	return authRequestState{Options: opts, PathCredentials: pathCredentials}, nil
+	opts = append(opts, sdk.WithoutEnvironmentCredentials(), sdk.WithOnRequest(setCLIUserAgent))
+	return authRequestState{Options: opts, PathCredentials: pathCredentials, Scopes: sentScopes(op, presentCredentialOptions(args, stored, named))}, nil
 }
 
 func resolvePathArguments(op opDef, positionals []string, credentials map[string]string) ([]string, []string, error) {

@@ -23,16 +23,10 @@ type SpecRevisionsListParams struct {
 	Limit *int64 `json:"-"`
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
+	// ProjectID Only revisions in this Project.
+	ProjectID *ProjectID `json:"-"`
 	// SpecID Only revisions of this Spec.
 	SpecID *SpecID `json:"-"`
-}
-
-// SpecRevisionsGetParams are the inputs for SpecRevisionsService.Get.
-type SpecRevisionsGetParams struct {
-	// Include Add related data to the response. `diagnostics` adds the `diagnostics` and `patch_diagnostics` arrays.
-	Include *string `json:"-"`
-	// Filter Narrow the included Diagnostics to matching locations. Requires include=diagnostics. blocking: locations that fail the Diagnostic policy. introduced: locations new since the baseline. A Diagnostic with no matching location is omitted. diagnostic_summary always describes the complete revision.
-	Filter *SpecRevisionsGetParamsFilter `json:"-"`
 }
 
 // List Spec Revisions.
@@ -43,11 +37,9 @@ type SpecRevisionsGetParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.SpecRevisions.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.SpecRevisions.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsListParams, opts ...RequestOption) *Iter[SpecRevision] {
 	query := map[string]any{}
 	if params != nil {
@@ -57,6 +49,9 @@ func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsLi
 		if params.Cursor != nil {
 			query["cursor"] = *params.Cursor
 		}
+		if params.ProjectID != nil {
+			query["project_id"] = *params.ProjectID
+		}
 		if params.SpecID != nil {
 			query["spec_id"] = *params.SpecID
 		}
@@ -65,7 +60,7 @@ func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsLi
 		Method:     "GET",
 		Path:       "/spec-revisions",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "specRevisions.list",
 		Idempotent: true,
 	}
@@ -81,24 +76,14 @@ func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsLi
 
 // Get a Spec Revision.
 //
-// Returns metadata for a saved Spec Revision with a Diagnostics summary. Pass `include=diagnostics` to add every Diagnostic, evaluated with the Spec's current patches and Diagnostic policy. Add `filter=blocking` to receive only the locations that fail the policy, which is what to fix when `diagnostic_summary.status` is blocked. List its source files and resolved document with listSpecRevisionFiles.
+// Returns metadata for a saved Spec Revision. List its source files and resolved document with listSpecRevisionFiles.
 //
 // GET /spec-revisions/{spec_revision_id}
-func (s *SpecRevisionsService) Get(ctx context.Context, specRevisionID string, params *SpecRevisionsGetParams, opts ...RequestOption) (*SpecRevisionResponse, error) {
-	query := map[string]any{}
-	if params != nil {
-		if params.Include != nil {
-			query["include"] = *params.Include
-		}
-		if params.Filter != nil {
-			query["filter"] = *params.Filter
-		}
-	}
+func (s *SpecRevisionsService) Get(ctx context.Context, specRevisionID string, opts ...RequestOption) (*SpecRevisionResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/spec-revisions/%s", url.PathEscape(specRevisionID)),
-		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "specRevisions.get",
 		Idempotent: true,
 	}

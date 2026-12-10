@@ -24,7 +24,7 @@ import (
 // name: only schemes with an unambiguous scalar credential
 // mapping are advertised. The SDK's Raw capability still accepts
 // every scheme for callers that supply named credentials directly.
-var rawAuthSchemes = []string{"apiKey"}
+var rawAuthSchemes = []string{"bearerAuth"}
 
 // rawAPIDeniedHeaders are the header names a raw caller may never
 // inject, lowercased for comparison: standard credentials and
@@ -37,6 +37,11 @@ var rawAPIDeniedQuery = []string{}
 
 // rawAPIDebugEnv enables the shared per-attempt debug sink.
 const rawAPIDebugEnv = "TYPESHIP_DEBUG"
+
+// rawAPIDefaultAuth reports whether the SDK sends a credential on a raw
+// request that names no scheme: the spec has a default security
+// requirement (see the SDK's RawAuth).
+const rawAPIDefaultAuth = true
 
 // rawAPIMethods mirrors the SDK's bounded verb set; CONNECT and TRACE are
 // rejected here, before any client is built.
@@ -76,8 +81,9 @@ func rawAPIHelpText() string {
 		"(Authorization, Cookie, Host, Content-Type, ...) are rejected;",
 		"credentials come from the configured login instead.",
 		"",
-		"Credentials: the API's default when its root security is",
-		"unambiguous, --auth <scheme> to pick one generated scheme (" + schemes + "),",
+		"Credentials: the API's default (its root security when that names one",
+		"requirement, or else the schemes every authenticated operation shares),",
+		"--auth <scheme> to pick one generated scheme (" + schemes + "),",
 		"or --no-auth to send the request unauthenticated.",
 		"--credentials @<file>|- or " + namedCredentialsEnv + " supplies exact scheme-keyed JSON;",
 		"credential precedence is flags, environment, then saved credentials.",
@@ -459,7 +465,7 @@ func rawAPICheckOut(out string, confirmed bool) error {
 			return &rawAPIRefusal{
 				code:    "CONFIRMATION_REQUIRED",
 				message: fmt.Sprintf("the file already exists: %s", out),
-				next:    []string{"rerun with --yes to overwrite it"},
+				next:    confirmationSteps(),
 			}
 		}
 	}
@@ -584,7 +590,7 @@ func runRawAPICommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return writeFailure(args, stdout, stderr, "INVALID_USAGE", fmt.Sprintf("unknown auth scheme %q", parsed.authScheme), nil, []string{fmt.Sprintf("generated schemes: %s", strings.Join(rawAuthSchemes, ", "))}, 2)
 	}
 	if parsed.method == "DELETE" && !parsed.confirmed && !parsed.dryRun {
-		return writeFailure(args, stdout, stderr, "CONFIRMATION_REQUIRED", "destructive operation requires --yes confirmation", nil, []string{fmt.Sprintf("rerun with '%s api delete %s --yes'", bin, parsed.path)}, 2)
+		return writeFailure(args, stdout, stderr, "CONFIRMATION_REQUIRED", "destructive operation requires --yes confirmation", nil, confirmationSteps(), 2)
 	}
 	if parsed.dryRun || parsed.out != "" {
 		var outErr error
@@ -644,7 +650,7 @@ func runRawAPICommand(ctx context.Context, args []string, stdout, stderr io.Writ
 	}
 	client, err := sdk.New(authState.Options...)
 	if err != nil {
-		return writeFailure(args, stdout, stderr, failureCode(err), "unable to initialize the client", errorDetail(err, args), nil, 1)
+		return writeFailure(args, stdout, stderr, failureCategory(err), "unable to initialize the client", errorDetail(err, args), nil, 1)
 	}
 	rawReq := sdk.RawRequest{
 		Method:      parsed.method,
@@ -667,12 +673,26 @@ func runRawAPICommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if ctx.Err() != nil {
 			return 130
 		}
-		code := failureCode(err)
-		if code == "AUTH_INVALID" && !credentialPresent(args) {
-			code = "NO_AUTH"
+		category := requestFailureCategory(err, args)
+		message, next, retryable := failureGuidance(err, category, args)
+		// A configured credential makes a 401 AUTH_INVALID, but this request
+		// may not have carried it; its step then says why instead of calling
+		// the credential rejected.
+		if category == "AUTH_INVALID" && (parsed.noAuth || (parsed.authScheme == "" && !rawAPIDefaultAuth)) {
+			rejected := credentialSetupStep(credentialRejectedStep)
+			for i, step := range next {
+				if step == rejected {
+					next[i] = rawAPIUnsentCredentialStep(parsed.noAuth)
+				}
+			}
 		}
-		message, next, retryable := failureGuidance(err, code)
-		return writeFailureEnvelope(args, stdout, stderr, code, message, errorDetail(err, args), next, &retryable, 1)
+		return writeFailureEnvelope(args, stdout, stderr, category, err, message, errorDetail(err, args), next, &retryable, 1)
+	}
+	// A conditional request matched: Raw returns the 304 as a response, and
+	// the output says so as typed commands do, without touching --out.
+	if resp.NotModified {
+		writeNotModified(&sdk.NotModifiedError{Header: resp.Header}, stdout)
+		return 0
 	}
 	if parsed.out != "" {
 		if err := rawAPIInstallFile(parsed.out, resp.Body); err != nil {
@@ -696,4 +716,16 @@ func runRawAPICommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		return writeFailure(args, stdout, stderr, "CALL_FAILED", "could not write the response", err.Error(), nil, 1)
 	}
 	return 0
+}
+
+// rawAPIUnsentCredentialStep is the step for a raw request refused without
+// the configured credential, which it did not send.
+func rawAPIUnsentCredentialStep(noAuth bool) string {
+	if noAuth {
+		return "No credential was sent because of --no-auth. Drop --no-auth to send the configured credential."
+	}
+	if len(rawAuthSchemes) == 0 {
+		return "No credential was sent: this API has no scheme this CLI can send on a raw request. Call the endpoint from the SDK's Raw with RawAuth{None: true} and the API's credential headers."
+	}
+	return "No credential was sent: this API has no default scheme for raw requests. Pass --auth with one of: " + strings.Join(rawAuthSchemes, ", ") + "."
 }

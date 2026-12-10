@@ -33,6 +33,8 @@ type ProjectsListParams struct {
 type ProjectsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
+	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
+	IdempotencyKey *string `json:"-"`
 }
 
 // ProjectsDeleteParams are the inputs for ProjectsService.Delete.
@@ -52,6 +54,8 @@ type ProjectsGenerateParams struct {
 // Creates a Project from a URL or GitHub Spec.
 // Automatic generation is enabled by default for a saved Project.
 //
+// This is a create shortcut: the inline `spec` and `targets`, including each Target's initial `deliveries`, create the Spec, Targets, and Deliveries in one request. Afterwards each is its own resource. The Project does not return or update them: change the Spec with `updateSpec`, Targets with `createTarget`, `updateTarget`, and `deleteTarget`, and Deliveries with `createDelivery`, `updateDelivery`, and `deleteDelivery`.
+//
 // Free includes one saved Project, all selected Targets, and the first 25 operations per Target, with regeneration, history, delivery pull requests, and previews. Pro supports additional Projects and all operations. One-shot generation does not use a Project slot.
 //
 // POST /projects
@@ -67,8 +71,8 @@ func (s *ProjectsService) Create(ctx context.Context, body CreateProjectRequest,
 		Path:              "/projects",
 		Headers:           headers,
 		Body:              body,
-		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "413": newPayloadTooLargeError},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.create",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -85,11 +89,9 @@ func (s *ProjectsService) Create(ctx context.Context, body CreateProjectRequest,
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Projects.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Projects.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *ProjectsService) List(ctx context.Context, params *ProjectsListParams, opts ...RequestOption) *Iter[Project] {
 	query := map[string]any{}
 	if params != nil {
@@ -104,7 +106,7 @@ func (s *ProjectsService) List(ctx context.Context, params *ProjectsListParams, 
 		Method:     "GET",
 		Path:       "/projects",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "projects.list",
 		Idempotent: true,
 	}
@@ -127,7 +129,7 @@ func (s *ProjectsService) Get(ctx context.Context, projectID string, opts ...Req
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "projects.get",
 		Idempotent: true,
 	}
@@ -157,15 +159,19 @@ func (s *ProjectsService) Update(ctx context.Context, projectID string, body Upd
 		if params.IfMatch != nil {
 			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
 		}
+		if params.IdempotencyKey != nil {
+			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+		}
 	}
 	req := request{
-		Method:    "PATCH",
-		Path:      fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
-		Headers:   headers,
-		Body:      body,
-		Errors:    map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
-		Security:  []map[string][]string{{"apiKey": {}}},
-		SchemaKey: "projects.update",
+		Method:            "PATCH",
+		Path:              fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
+		Headers:           headers,
+		Body:              body,
+		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
+		SchemaKey:         "projects.update",
+		IdempotencyHeader: "Idempotency-Key",
 	}
 	var out ProjectResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
@@ -194,7 +200,7 @@ func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *
 		Path:       fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
 		Headers:    headers,
 		Errors:     map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "projects.delete",
 		Idempotent: true,
 	}
@@ -212,7 +218,7 @@ func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *
 // If the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.
 //
 // POST /projects/{project_id}/generate
-func (s *ProjectsService) Generate(ctx context.Context, projectID string, body GenerateProjectRequest, params *ProjectsGenerateParams, opts ...RequestOption) (*GenerationBatch, error) {
+func (s *ProjectsService) Generate(ctx context.Context, projectID string, body GenerateProjectRequest, params *ProjectsGenerateParams, opts ...RequestOption) (*GenerationList, error) {
 	headers := map[string]string{}
 	if params != nil {
 		if params.IdempotencyKey != nil {
@@ -225,11 +231,11 @@ func (s *ProjectsService) Generate(ctx context.Context, projectID string, body G
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "413": newPayloadTooLargeError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.generate",
 		IdempotencyHeader: "Idempotency-Key",
 	}
-	var out GenerationBatch
+	var out GenerationList
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
 		return nil, err
 	}

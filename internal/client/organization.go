@@ -18,15 +18,15 @@ type OrganizationService struct {
 // Returns the organization associated with your credential. Use it to check which organization a credential belongs to.
 //
 // GET /organization
-func (s *OrganizationService) Get(ctx context.Context, opts ...RequestOption) (*Organization, error) {
+func (s *OrganizationService) Get(ctx context.Context, opts ...RequestOption) (*OrganizationResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       "/organization",
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "organization.get",
 		Idempotent: true,
 	}
-	var out Organization
+	var out OrganizationResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
 		return nil, err
 	}

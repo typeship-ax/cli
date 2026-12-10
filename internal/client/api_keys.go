@@ -33,17 +33,15 @@ type APIKeysRevokeParams struct {
 
 // List API keys.
 //
-// Lists key metadata and the last four characters of each key. Full keys are not returned. Create keys in the Console.
+// Lists key metadata and the last four characters of each key. Full keys are not returned; `createApiKey` returns a key's secret once.
 //
 // GET /api-keys
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.APIKeys.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.APIKeys.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *APIKeysService) List(ctx context.Context, params *APIKeysListParams, opts ...RequestOption) *Iter[APIKey] {
 	query := map[string]any{}
 	if params != nil {
@@ -61,7 +59,7 @@ func (s *APIKeysService) List(ctx context.Context, params *APIKeysListParams, op
 		Method:     "GET",
 		Path:       "/api-keys",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "apiKeys.list",
 		Idempotent: true,
 	}
@@ -75,6 +73,30 @@ func (s *APIKeysService) List(ctx context.Context, params *APIKeysListParams, op
 	})
 }
 
+// Create an API key.
+//
+// Creates an organization API key and returns its secret once, in `secret`. Typeship keeps only the last four characters, so store the secret before you discard the response.
+//
+// Only a signed-in organization admin can create keys, through the Console or an OAuth grant that belongs to an admin and holds every Typeship scope. A member gets `403 role_insufficient`, even with every scope. A key has every capability and keeps working after a grant is revoked, so a narrower grant gets `403 insufficient_scope`. An organization API key cannot create another key, so a leaked key cannot mint more; it gets `403 credential_unsupported`.
+//
+// It takes no `Idempotency-Key`, because a replay would have to keep the secret. Repeating it creates another key; revoke a key you don't need with `revokeApiKey`.
+//
+// POST /api-keys
+func (s *APIKeysService) Create(ctx context.Context, body APIKeyCreateRequest, opts ...RequestOption) (*APIKeyCreateResponse, error) {
+	req := request{
+		Method:    "POST",
+		Path:      "/api-keys",
+		Body:      body,
+		Security:  []map[string][]string{{"bearerAuth": {}}},
+		SchemaKey: "apiKeys.create",
+	}
+	var out APIKeyCreateResponse
+	if err := s.core.do(ctx, req, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // Get an API key.
 //
 // Returns the key summary and its ETag for conditional revocation.
@@ -84,7 +106,7 @@ func (s *APIKeysService) Get(ctx context.Context, apiKeyID string, opts ...Reque
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/api-keys/%s", url.PathEscape(apiKeyID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "apiKeys.get",
 		Idempotent: true,
 	}
@@ -99,7 +121,7 @@ func (s *APIKeysService) Get(ctx context.Context, apiKeyID string, opts ...Reque
 //
 // Revokes a key immediately. The key stays listed with `status: revoked`. Repeating the request returns the same result.
 //
-// With OAuth, members can revoke their own keys; organization admins can revoke any key. Organization API keys can revoke any key in their organization.
+// Only organization admins can revoke keys through the Console or OAuth; members get `403 role_insufficient`, including for keys they created. Organization API keys, which only admins can create, can revoke any key in their organization.
 // See [conditional writes] for ETag and If-Match.
 //
 // POST /api-keys/{api_key_id}/revoke
@@ -117,7 +139,7 @@ func (s *APIKeysService) Revoke(ctx context.Context, apiKeyID string, params *AP
 		Path:      fmt.Sprintf("/api-keys/%s/revoke", url.PathEscape(apiKeyID)),
 		Headers:   headers,
 		Errors:    map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:  []map[string][]string{{"apiKey": {}}},
+		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "apiKeys.revoke",
 	}
 	var out APIKeyResponse

@@ -5,9 +5,12 @@
 package apiclient
 
 import (
+	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -22,15 +25,44 @@ import (
 //
 //	var apiErr *APIError
 //	if errors.As(err, &apiErr) { fmt.Println(apiErr.Status) }
+//
+// When the body is an error envelope ({"errors": [{"code", "message", ...}]}),
+// Errors holds every entry and Type, Retryable, SuggestedAction, DocsURL and
+// Field are the first entry's; otherwise they are empty.
 type APIError struct {
 	Code      string
 	Status    int
 	Body      []byte
 	RequestID string
 	Message   string
+	// Type is who can resolve the failure ("request", "auth", ...).
+	Type string
+	// Retryable is the API's retryable flag; nil when it did not say.
+	Retryable *bool
+	// SuggestedAction is the API's recovery instruction.
+	SuggestedAction string
+	// DocsURL is the page that documents the code.
+	DocsURL string
+	// Field is a JSON Pointer to the input that caused the failure.
+	Field string
+	// Errors is every entry of the error envelope, in the API's order.
+	Errors []APIErrorEntry
 	// RateLimit is set when the API said the call was rate limited (a 429,
 	// or a 403 whose headers say the quota is spent): when to retry.
 	RateLimit *RateLimit
+	// RetryAt is when the API said to try again (Retry-After or a rate-limit
+	// reset), on any status; nil when it did not say.
+	RetryAt *time.Time
+	// Attempts is how many times the call was attempted, retries included;
+	// a failed connection counts as an attempt.
+	Attempts int
+	// Idempotent reports that the call's method is idempotent, so sending it
+	// again cannot apply it twice.
+	Idempotent bool
+	// IdempotencyKey is the Idempotency-Key the call carried, generated or
+	// supplied. Sending the call again with the same key returns the original
+	// result instead of applying it twice.
+	IdempotencyKey string
 }
 
 func (e *APIError) Error() string {
@@ -42,10 +74,84 @@ func (e *APIError) Error() string {
 	if e.RequestID != "" {
 		msg += " (request " + e.RequestID + ")"
 	}
-	if e.RateLimit != nil {
+	// The API's own recovery step first; the status's generic step only
+	// when the API said nothing at all.
+	switch {
+	case e.SuggestedAction != "":
+		return msg + ". " + e.SuggestedAction
+	case e.RateLimit != nil:
 		return msg + ". " + e.RateLimit.step()
+	case e.Message != "":
+		return msg + "."
 	}
 	return msg + ". " + nextStep(e.Status)
+}
+
+// APIErrorEntry is one entry of an error envelope's errors array: what
+// failed, whether another attempt can succeed, and what to do about it.
+type APIErrorEntry struct {
+	// Code is the API's stable code for this failure, such as "input_missing".
+	Code string `json:"code"`
+	// Message is the explanation for a person; its wording may change.
+	Message string `json:"message"`
+	// Type is who can resolve the failure, such as "request" or "auth".
+	Type string `json:"type,omitempty"`
+	// Retryable reports that another attempt can succeed without changing
+	// the request; nil when the API did not say.
+	Retryable *bool `json:"retryable,omitempty"`
+	// SuggestedAction is the API's recovery instruction.
+	SuggestedAction string `json:"suggested_action,omitempty"`
+	// DocsURL is the page that documents this code.
+	DocsURL string `json:"docs_url,omitempty"`
+	// Field is a JSON Pointer to the input that caused the failure.
+	Field string `json:"field,omitempty"`
+}
+
+// envelopeEntries reads an error envelope's entries, or nil when the body is
+// not one: its first item decides. Keys match exactly, and an optional key
+// of another type is left unset, as the TypeScript and Python SDKs read them.
+func envelopeEntries(body []byte) []APIErrorEntry {
+	var probe map[string]any
+	if json.Unmarshal(body, &probe) != nil {
+		return nil
+	}
+	items, _ := probe["errors"].([]any)
+	var entries []APIErrorEntry
+	for i, item := range items {
+		fields, _ := item.(map[string]any)
+		code, codeOK := fields["code"].(string)
+		message, messageOK := fields["message"].(string)
+		if !codeOK || !messageOK {
+			if i == 0 {
+				return nil
+			}
+			continue
+		}
+		entry := APIErrorEntry{Code: code, Message: message}
+		entry.Type, _ = fields["type"].(string)
+		if retryable, ok := fields["retryable"].(bool); ok {
+			entry.Retryable = &retryable
+		}
+		entry.SuggestedAction, _ = fields["suggested_action"].(string)
+		entry.DocsURL, _ = fields["docs_url"].(string)
+		// Only a JSON Pointer: another API's field name (GitHub's "title")
+		// is not one.
+		if field, _ := fields["field"].(string); strings.HasPrefix(field, "/") {
+			entry.Field = field
+		}
+		entries = append(entries, entry)
+	}
+	return entries
+}
+
+// newAPIError reads an error response's code, message, and envelope fields.
+func newAPIError(status int, body []byte, requestID string) APIError {
+	e := APIError{Code: codeFromBody(body, status), Status: status, Body: body, RequestID: requestID, Message: messageFromBody(body), Errors: envelopeEntries(body)}
+	if len(e.Errors) > 0 {
+		first := e.Errors[0]
+		e.Type, e.Retryable, e.SuggestedAction, e.DocsURL, e.Field = first.Type, first.Retryable, first.SuggestedAction, first.DocsURL, first.Field
+	}
+	return e
 }
 
 // apiErr exposes the embedded *APIError of every generated error type.
@@ -269,7 +375,7 @@ func (e *PayloadError) Error() string {
 }
 
 func newPayloadError(status int, body []byte, requestID string, typename string) error {
-	return &PayloadError{APIError: APIError{Code: codeFromBody(body, status), Status: status, Body: body, RequestID: requestID, Message: messageFromBody(body)}, Typename: typename}
+	return &PayloadError{APIError: newAPIError(status, body, requestID), Typename: typename}
 }
 
 func nextStep(status int) string {
@@ -362,13 +468,91 @@ type TransportError struct {
 	Method    string
 	URL       string
 	Err       error
+	// Attempts is how many times the call was attempted, retries included;
+	// a failed connection counts as an attempt.
+	Attempts int
+	// Idempotent reports that the call's method is idempotent, so sending it
+	// again cannot apply it twice. Without it, a timeout or reset after the
+	// request went out leaves its outcome unknown.
+	Idempotent bool
+	// IdempotencyKey is the Idempotency-Key the call carried, generated or
+	// supplied. Sending the call again with the same key returns the original
+	// result instead of applying it twice.
+	IdempotencyKey string
 }
 
 func (e *TransportError) Error() string {
+	// A redirect loop is not a connection problem, and it is never retried.
+	var tooManyRedirects *TooManyRedirectsError
+	if errors.As(e.Err, &tooManyRedirects) {
+		return fmt.Sprintf("%s %s failed: %v. Check the base URL and any proxy settings; retrying will not help.", e.Method, e.URL, e.Err)
+	}
+	// A missing host or an untrusted certificate fails the same way again.
+	switch permanentTransportReason(e.Err) {
+	case "dns":
+		return fmt.Sprintf("%s %s failed: %v. The host name does not exist; check the base URL.", e.Method, e.URL, e.Err)
+	case "tls":
+		if errors.Is(e.Err, http.ErrSchemeMismatch) {
+			return fmt.Sprintf("%s %s failed: %v. The server answered in plain HTTP, not HTTPS; check the base URL's scheme and port. Retrying will not help.", e.Method, e.URL, e.Err)
+		}
+		return fmt.Sprintf("%s %s failed: %v. Check the base URL and any proxy or certificate authority; retrying will not help.", e.Method, e.URL, e.Err)
+	}
+	// A write that failed after it went out may have been applied: sending
+	// it again unchanged could apply it twice. A failed dial sent nothing.
+	var dial *net.OpError
+	if !e.Idempotent && e.Attempts > 0 && !(errors.As(e.Err, &dial) && dial.Op == "dial") {
+		if e.IdempotencyKey != "" {
+			return fmt.Sprintf("%s %s failed: %v. The request may have been applied; send it again with Idempotency-Key %s to get the original result.", e.Method, e.URL, e.Err, e.IdempotencyKey)
+		}
+		return fmt.Sprintf("%s %s failed: %v. The request may have been applied; check the resource before sending it again.", e.Method, e.URL, e.Err)
+	}
 	return fmt.Sprintf("%s %s failed: %v. Check the connection and retry.", e.Method, e.URL, e.Err)
 }
 
 func (e *TransportError) Unwrap() error { return e.Err }
+
+// permanentTransportReason names a failure that fails the same way on every
+// attempt, so the client does not retry it: "dns" for a host name that does
+// not exist, "tls" for a certificate or TLS handshake that cannot be
+// verified, and "" otherwise. These match the CLI's NETWORK_ERROR
+// detail.reason values that are not retryable.
+func permanentTransportReason(err error) string {
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		if dns.IsNotFound {
+			return "dns"
+		}
+		return ""
+	}
+	// crypto/tls wraps every x509 failure of the handshake in a
+	// CertificateVerificationError; a RecordHeaderError is a server that
+	// does not speak TLS at all, and net/http reports one that answers in
+	// plain HTTP as ErrSchemeMismatch. A raw x509 error from a caller's own
+	// VerifyPeerCertificate is still retried.
+	var verify *tls.CertificateVerificationError
+	var record tls.RecordHeaderError
+	if errors.As(err, &verify) || errors.As(err, &record) || errors.Is(err, http.ErrSchemeMismatch) {
+		return "tls"
+	}
+	return ""
+}
+
+// TooManyRedirectsError is a redirect chain that hit the limit of ten
+// redirects, usually a loop. The call returns it wrapped in a *TransportError, since no
+// final response arrived, but it is never retried: the same request would
+// loop the same way. Match it with errors.As.
+type TooManyRedirectsError struct {
+	// Hops is the number of redirects the API answered before the client
+	// stopped.
+	Hops int
+	// URL is the last URL requested, the one that redirected again, without
+	// userinfo or query values.
+	URL string
+}
+
+func (e *TooManyRedirectsError) Error() string {
+	return fmt.Sprintf("stopped after %d redirects", e.Hops)
+}
 
 // ResponseParseError preserves a malformed successful response and its cause.
 type ResponseParseError struct {
@@ -386,7 +570,7 @@ func (e *ResponseParseError) Error() string {
 func (e *ResponseParseError) Unwrap() error { return e.Err }
 
 func responseParseError(status int, body []byte, requestID string, err error) error {
-	return &ResponseParseError{Code: "response_parse_error", Status: status, Body: body, RequestID: requestID, Err: err}
+	return &ResponseParseError{Code: "response_unreadable", Status: status, Body: body, RequestID: requestID, Err: err}
 }
 
 // messageFromBody pulls the API's own message out of a JSON error payload

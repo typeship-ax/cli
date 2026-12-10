@@ -30,6 +30,10 @@ type GenerationsListParams struct {
 	TargetID *TargetID `json:"-"`
 	// Status Only Generations with this status.
 	Status *GenerationStatus `json:"-"`
+	// Type Only Generations of this Target type.
+	Type *TargetType `json:"-"`
+	// Trigger Only Generations started this way.
+	Trigger *GenerationTrigger `json:"-"`
 }
 
 // Get a Generation.
@@ -41,7 +45,7 @@ func (s *GenerationsService) Get(ctx context.Context, generationID string, opts 
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/generations/%s", url.PathEscape(generationID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "generations.get",
 		Idempotent: true,
 	}
@@ -58,11 +62,9 @@ func (s *GenerationsService) Get(ctx context.Context, generationID string, opts 
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Generations.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Generations.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *GenerationsService) List(ctx context.Context, params *GenerationsListParams, opts ...RequestOption) *Iter[Generation] {
 	query := map[string]any{}
 	if params != nil {
@@ -81,12 +83,18 @@ func (s *GenerationsService) List(ctx context.Context, params *GenerationsListPa
 		if params.Status != nil {
 			query["status"] = *params.Status
 		}
+		if params.Type != nil {
+			query["type"] = *params.Type
+		}
+		if params.Trigger != nil {
+			query["trigger"] = *params.Trigger
+		}
 	}
 	req := request{
 		Method:     "GET",
 		Path:       "/generations",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "generations.list",
 		Idempotent: true,
 	}

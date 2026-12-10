@@ -27,14 +27,26 @@ type TargetsListParams struct {
 	Limit *int64 `json:"-"`
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
+	// Status Only Targets with this status.
+	Status *Status `json:"-"`
+	// Type Only Targets of this type.
+	Type *TargetType `json:"-"`
 	// ProjectID Only Targets in this Project.
 	ProjectID *ProjectID `json:"-"`
+}
+
+// TargetsGetParams are the inputs for TargetsService.Get.
+type TargetsGetParams struct {
+	// Include Add related data to the response, comma-separated. authentication adds authentication, what an authentication check of the Target reads.
+	Include []string `json:"-"`
 }
 
 // TargetsUpdateParams are the inputs for TargetsService.Update.
 type TargetsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
+	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
+	IdempotencyKey *string `json:"-"`
 }
 
 // TargetsDeleteParams are the inputs for TargetsService.Delete.
@@ -51,7 +63,7 @@ type TargetsAdoptParams struct {
 
 // Create a Target.
 //
-// Creates a Target with its own configuration, Deliveries, and release history. Multiple Targets can use the same generator.
+// Creates a Target with its own configuration, Deliveries, and release history. Multiple Targets can use the same type.
 //
 // POST /targets
 func (s *TargetsService) Create(ctx context.Context, body TargetCreateRequest, params *TargetsCreateParams, opts ...RequestOption) (*TargetResponse, error) {
@@ -67,7 +79,7 @@ func (s *TargetsService) Create(ctx context.Context, body TargetCreateRequest, p
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.create",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -84,11 +96,9 @@ func (s *TargetsService) Create(ctx context.Context, body TargetCreateRequest, p
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Targets.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Targets.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *TargetsService) List(ctx context.Context, params *TargetsListParams, opts ...RequestOption) *Iter[Target] {
 	query := map[string]any{}
 	if params != nil {
@@ -98,6 +108,12 @@ func (s *TargetsService) List(ctx context.Context, params *TargetsListParams, op
 		if params.Cursor != nil {
 			query["cursor"] = *params.Cursor
 		}
+		if params.Status != nil {
+			query["status"] = *params.Status
+		}
+		if params.Type != nil {
+			query["type"] = *params.Type
+		}
 		if params.ProjectID != nil {
 			query["project_id"] = *params.ProjectID
 		}
@@ -106,7 +122,7 @@ func (s *TargetsService) List(ctx context.Context, params *TargetsListParams, op
 		Method:     "GET",
 		Path:       "/targets",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "targets.list",
 		Idempotent: true,
 	}
@@ -122,12 +138,21 @@ func (s *TargetsService) List(ctx context.Context, params *TargetsListParams, op
 
 // Get a Target.
 //
+// Request what an authentication check of this Target reads with `include=authentication`.
+//
 // GET /targets/{target_id}
-func (s *TargetsService) Get(ctx context.Context, targetID string, opts ...RequestOption) (*TargetResponse, error) {
+func (s *TargetsService) Get(ctx context.Context, targetID string, params *TargetsGetParams, opts ...RequestOption) (*TargetResponse, error) {
+	query := map[string]any{}
+	if params != nil {
+		if params.Include != nil {
+			query["include"] = delimited(params.Include, ",")
+		}
+	}
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Query:      query,
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "targets.get",
 		Idempotent: true,
 	}
@@ -158,15 +183,19 @@ func (s *TargetsService) Update(ctx context.Context, targetID string, body Targe
 		if params.IfMatch != nil {
 			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
 		}
+		if params.IdempotencyKey != nil {
+			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+		}
 	}
 	req := request{
-		Method:    "PATCH",
-		Path:      fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
-		Headers:   headers,
-		Body:      body,
-		Errors:    map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
-		Security:  []map[string][]string{{"apiKey": {}}},
-		SchemaKey: "targets.update",
+		Method:            "PATCH",
+		Path:              fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
+		Headers:           headers,
+		Body:              body,
+		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
+		SchemaKey:         "targets.update",
+		IdempotencyHeader: "Idempotency-Key",
 	}
 	var out TargetResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
@@ -177,8 +206,11 @@ func (s *TargetsService) Update(ctx context.Context, targetID string, body Targe
 
 // Delete a Target.
 //
-// Deletes a Target with no Generation history, release history, or active Draft. A `409 resource_has_dependencies` means one of those resources still depends on it. Retrieve the Target, disable it instead, or resolve the dependency before retrying.
+// Permanently deletes the Target with its Deliveries, Generations, Releases, and Draft. Typeship closes the Target's open Draft pull request and stops serving its hosted MCP URL. Packages already published to a registry and code already in the repository are not changed. To pause a Target and keep it, update its status to `disabled` instead.
 //
+// With OAuth or a Console session, only organization admins can delete Targets; members get `403 role_insufficient`. Organization API keys can delete any Target in their organization.
+//
+// A `409 target_busy` means a Generation of the Target is queued or running, or another operation, such as a publication, is updating it; nothing was deleted, so retry after it finishes. If the Draft's repository was deleted or the GitHub App can no longer reach it, there is no pull request left to close, so the Draft is deleted with the Target. A `502 repository_unavailable` means GitHub failed while the repository still exists, or Typeship could not confirm it is gone, so nothing was deleted; retry. Repeating a completed deletion returns `404`.
 // See [conditional writes] for ETag and If-Match.
 //
 // DELETE /targets/{target_id}
@@ -196,7 +228,7 @@ func (s *TargetsService) Delete(ctx context.Context, targetID string, params *Ta
 		Path:       fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
 		Headers:    headers,
 		Errors:     map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "targets.delete",
 		Idempotent: true,
 	}
@@ -224,7 +256,7 @@ func (s *TargetsService) Adopt(ctx context.Context, targetID string, body Target
 		Path:              fmt.Sprintf("/targets/%s/adopt", url.PathEscape(targetID)),
 		Headers:           headers,
 		Body:              body,
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.adopt",
 		IdempotencyHeader: "Idempotency-Key",
 	}

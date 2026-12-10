@@ -59,7 +59,7 @@ func (s *APIKeysService) List(ctx context.Context, params *APIKeysListParams, op
 		Method:     "GET",
 		Path:       "/api-keys",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "apiKeys.list",
 		Idempotent: true,
 	}
@@ -82,7 +82,7 @@ func (s *APIKeysService) Get(ctx context.Context, apiKeyID string, opts ...Reque
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/api-keys/%s", url.PathEscape(apiKeyID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "apiKeys.get",
 		Idempotent: true,
 	}
@@ -115,7 +115,7 @@ func (s *APIKeysService) Revoke(ctx context.Context, apiKeyID string, params *AP
 		Path:      fmt.Sprintf("/api-keys/%s/revoke", url.PathEscape(apiKeyID)),
 		Headers:   headers,
 		Errors:    map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:  []map[string][]string{{"apiKey": {}}},
+		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "apiKeys.revoke",
 	}
 	var out APIKeyResponse

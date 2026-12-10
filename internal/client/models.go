@@ -15,7 +15,7 @@ type CreateProjectRequest struct {
 	// Whether Typeship should regenerate automatically when the source or saved configuration changes.
 	AutoGenerate *bool `json:"auto_generate,omitempty"`
 	// Shared defaults inherited by every Target. GraphQL settings belong in spec.graphql.
-	Config *Nullable[ProjectConfig] `json:"config,omitempty"`
+	Config *Nullable[ProjectConfigInput] `json:"config,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -30,7 +30,7 @@ func (v *CreateProjectRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if string(fields["config"]) == "null" {
-		decoded.Config = NullableNull[ProjectConfig]()
+		decoded.Config = NullableNull[ProjectConfigInput]()
 	}
 	*v = CreateProjectRequest(decoded)
 	return nil
@@ -38,10 +38,10 @@ func (v *CreateProjectRequest) UnmarshalJSON(data []byte) error {
 
 // SpecFields is an API model.
 type SpecFields struct {
-	Source  SpecSourceInput `json:"source"`
-	Patches []SpecPatch     `json:"patches,omitzero"`
+	Source  SpecSourceInput  `json:"source"`
+	Patches []SpecPatchInput `json:"patches,omitzero"`
 	// GraphQL-only endpoint, auth, environment, title, and scalar settings.
-	Graphql *Nullable[GraphqlSettings] `json:"graphql,omitempty"`
+	Graphql *Nullable[GraphqlSettingsInput] `json:"graphql,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -56,7 +56,7 @@ func (v *SpecFields) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if string(fields["graphql"]) == "null" {
-		decoded.Graphql = NullableNull[GraphqlSettings]()
+		decoded.Graphql = NullableNull[GraphqlSettingsInput]()
 	}
 	*v = SpecFields(decoded)
 	return nil
@@ -243,8 +243,8 @@ const (
 // RepositoryIdentifier is a generated API type.
 type RepositoryIdentifier string
 
-// SpecPatch is an API model. A fix applied to the resolved Spec before generation. Paths are JSON Pointers into the document. A patch whose target no longer exists is skipped and reported as a warning on the generation, never silently.
-type SpecPatch struct {
+// SpecPatchInput is an API model. A fix applied to the resolved Spec before generation. Paths are JSON Pointers into the document. A patch whose target no longer exists is skipped and reported as a warning on the generation, never silently.
+type SpecPatchInput struct {
 	Op Op `json:"op"`
 	// JSON-Pointer-style path. Pattern segments enable bulk fixes: * (any child), ** (any depth), [key=value] (filter), e.g. /paths/**/parameters/[name=account_id]/schema/type. Renaming a schema under /components/schemas also rewrites its $refs.
 	Path string `json:"path"`
@@ -256,8 +256,8 @@ type SpecPatch struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *SpecPatch) UnmarshalJSON(data []byte) error {
-	type plain SpecPatch
+func (v *SpecPatchInput) UnmarshalJSON(data []byte) error {
+	type plain SpecPatchInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -272,7 +272,7 @@ func (v *SpecPatch) UnmarshalJSON(data []byte) error {
 	if string(fields["reason"]) == "null" {
 		decoded.Reason = NullableNull[string]()
 	}
-	*v = SpecPatch(decoded)
+	*v = SpecPatchInput(decoded)
 	return nil
 }
 
@@ -286,12 +286,12 @@ const (
 	OpRename Op = "rename"
 )
 
-// GraphqlSettings is an API model. What a GraphQL schema cannot say about itself. Ignored for OpenAPI specs.
-type GraphqlSettings struct {
+// GraphqlSettingsInput is an API model. What a GraphQL schema cannot say about itself. Ignored for OpenAPI specs.
+type GraphqlSettingsInput struct {
 	// The URL every request is POSTed to; the generated client's default baseUrl. Defaults to the URL the schema was fetched from. Without either, baseUrl is a required client option.
 	Endpoint *string `json:"endpoint,omitempty"`
 	// Named endpoints (sandbox, production). Each becomes a client environment; the first is the default unless endpoint is set.
-	Environments []GraphqlSettingsEnvironmentsItem `json:"environments,omitzero"`
+	Environments []GraphqlSettingsInputEnvironmentsItem `json:"environments,omitzero"`
 	// How requests authenticate. bearer sends Authorization: Bearer; basic is for key-pair APIs (public key as username, private key as password); basic_api_key sends one API key as the Basic-auth username with an empty password; api_key sends a header named by api_key_header; api_key_or_bearer sends a key in api_key_header (Authorization for a raw key) and also accepts an OAuth access token as Authorization: Bearer; none generates no auth option.
 	Auth *Auth `json:"auth,omitempty"`
 	// Header carrying the key when auth is api_key or api_key_or_bearer. Required for those modes; Typeship does not invent a vendor-specific header name.
@@ -306,8 +306,8 @@ type GraphqlSettings struct {
 	PageSize *int64 `json:"page_size,omitempty"`
 }
 
-// GraphqlSettingsEnvironmentsItem is an API model.
-type GraphqlSettingsEnvironmentsItem struct {
+// GraphqlSettingsInputEnvironmentsItem is an API model.
+type GraphqlSettingsInputEnvironmentsItem struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
 }
@@ -337,14 +337,14 @@ const (
 
 // InitialTargetFields is an API model.
 type InitialTargetFields struct {
-	Name           string          `json:"name"`
-	Type           TargetType      `json:"type"`
-	Status         *Status         `json:"status,omitempty"`
-	ReleaseChannel *ReleaseChannel `json:"release_channel,omitempty"`
-	Checks         *TargetChecks   `json:"checks,omitempty"`
+	Name           string             `json:"name"`
+	Type           TargetType         `json:"type"`
+	Status         *Status            `json:"status,omitempty"`
+	ReleaseChannel *ReleaseChannel    `json:"release_channel,omitempty"`
+	Checks         *TargetChecksInput `json:"checks,omitempty"`
 	// Target-specific overrides merged over Project.config. GraphQL settings are rejected here and belong to the Spec.
-	Config     *Nullable[TargetConfig] `json:"config,omitempty"`
-	Deliveries []DeliveryInput         `json:"deliveries,omitzero"`
+	Config     *Nullable[TargetConfigInput] `json:"config,omitempty"`
+	Deliveries []DeliveryInput              `json:"deliveries,omitzero"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -359,7 +359,7 @@ func (v *InitialTargetFields) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if string(fields["config"]) == "null" {
-		decoded.Config = NullableNull[TargetConfig]()
+		decoded.Config = NullableNull[TargetConfigInput]()
 	}
 	*v = InitialTargetFields(decoded)
 	return nil
@@ -392,11 +392,11 @@ const (
 	ReleaseChannelPrerelease ReleaseChannel = "prerelease"
 )
 
-// TargetChecks is an API model. Required checks run against the code in the Draft. Generated checks and customer commands share one reproducible workflow; repository_required names existing repository checks. Supplying checks replaces all settings. Omitted generated restores build, package, and public_entrypoint; omitted repository_required and customer restore empty lists. An empty object restores these defaults. An empty array clears the corresponding list.
-type TargetChecks struct {
-	Generated          []Generated                `json:"generated,omitzero"`
-	RepositoryRequired []string                   `json:"repository_required,omitzero"`
-	Customer           []TargetChecksCustomerItem `json:"customer,omitzero"`
+// TargetChecksInput is an API model. Required checks run against the code in the Draft. Generated checks and customer commands share one reproducible workflow; repository_required names existing repository checks. Supplying checks replaces all settings. Omitted generated restores build, package, and public_entrypoint; omitted repository_required and customer restore empty lists. An empty object restores these defaults. An empty array clears the corresponding list.
+type TargetChecksInput struct {
+	Generated          []Generated                     `json:"generated,omitzero"`
+	RepositoryRequired []string                        `json:"repository_required,omitzero"`
+	Customer           []TargetChecksInputCustomerItem `json:"customer,omitzero"`
 }
 
 // Generated is one of "build", "package", "public_entrypoint".
@@ -408,29 +408,29 @@ const (
 	GeneratedPublicEntrypoint Generated = "public_entrypoint"
 )
 
-// TargetChecksCustomerItem is an API model.
-type TargetChecksCustomerItem struct {
+// TargetChecksInputCustomerItem is an API model.
+type TargetChecksInputCustomerItem struct {
 	Name    string `json:"name"`
 	Command string `json:"command"`
 }
 
-// TargetConfig is an API model. Target-specific generation and delivery overrides. Authentication may only select a Project-owned OAuth application. OAuth server metadata, applications, and identity policy remain Project-owned. Self-hosted MCP access may be overridden for a Target-specific deployment.
-type TargetConfig struct {
+// TargetConfigInput is an API model. Target-specific generation and delivery overrides. Authentication may only select a Project-owned OAuth application. OAuth server metadata, applications, and identity policy remain Project-owned. Self-hosted MCP access may be overridden for a Target-specific deployment.
+type TargetConfigInput struct {
 	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
 	Globals []string `json:"globals,omitzero"`
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
 	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string     `json:"exclude,omitzero"`
-	Retries *RetryTuning `json:"retries,omitempty"`
+	Exclude []string          `json:"exclude,omitzero"`
+	Retries *RetryTuningInput `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]TargetConfigPaginationValue `json:"pagination,omitzero"`
-	Naming     *NamingConfig                          `json:"naming,omitempty"`
-	Auth       *TargetAuthenticationConfig            `json:"auth,omitempty"`
-	CLI        *TargetCLIBehavior                     `json:"cli,omitempty"`
-	MCP        *MCPBehavior                           `json:"mcp,omitempty"`
-	Readme     *ReadmeBehavior                        `json:"readme,omitempty"`
-	Package    *PackageBehavior                       `json:"package,omitempty"`
+	Pagination map[string]TargetConfigInputPaginationValue `json:"pagination,omitzero"`
+	Naming     *NamingConfigInput                          `json:"naming,omitempty"`
+	Auth       *TargetAuthenticationConfigInput            `json:"auth,omitempty"`
+	CLI        *TargetCLIBehaviorInput                     `json:"cli,omitempty"`
+	MCP        *MCPBehaviorInput                           `json:"mcp,omitempty"`
+	Readme     *ReadmeBehaviorInput                        `json:"readme,omitempty"`
+	Package    *PackageBehaviorInput                       `json:"package,omitempty"`
 	// The API's documentation site. Read through its llms.txt by the generated CLI's docs command, the MCP server's docs tools, and the package's AGENTS.md. Defaults to the Spec's externalDocs URL.
 	DocsURL *Nullable[string] `json:"docs_url,omitempty"`
 	// Exact llms.txt URL when the documentation site does not publish it at docs_url + /llms.txt.
@@ -438,8 +438,8 @@ type TargetConfig struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *TargetConfig) UnmarshalJSON(data []byte) error {
-	type plain TargetConfig
+func (v *TargetConfigInput) UnmarshalJSON(data []byte) error {
+	type plain TargetConfigInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -454,12 +454,12 @@ func (v *TargetConfig) UnmarshalJSON(data []byte) error {
 	if string(fields["docs_index_url"]) == "null" {
 		decoded.DocsIndexURL = NullableNull[string]()
 	}
-	*v = TargetConfig(decoded)
+	*v = TargetConfigInput(decoded)
 	return nil
 }
 
-// RetryTuning is an API model. Retry behavior. Top-level fields adjust every operation; operations maps operationId or "METHOD /path" keys to per-operation overrides.
-type RetryTuning struct {
+// RetryTuningInput is an API model. Retry behavior. Top-level fields adjust every operation; operations maps operationId or "METHOD /path" keys to per-operation overrides.
+type RetryTuningInput struct {
 	MaxRetries *int64 `json:"max_retries,omitempty"`
 	// Replaces the default retryable set (408, 429, 500, 502, 503, 504).
 	Statuses       []int64 `json:"statuses,omitzero"`
@@ -470,30 +470,30 @@ type RetryTuning struct {
 	// Header the API reads an idempotency key from, such as Idempotency-Key. POST and PATCH operations that do not declare an idempotency key parameter send a new UUID in this header on each call, reuse it on every retry, and are retried like idempotent operations. Set it only when the API deduplicates requests on this header; otherwise a retried write can run twice. An empty string under operations turns it off for that operation.
 	IdempotencyHeader *string `json:"idempotency_header,omitempty"`
 	// Shorthand for max_retries 0.
-	Disabled   *bool                  `json:"disabled,omitempty"`
-	Operations map[string]RetryTuning `json:"operations,omitzero"`
+	Disabled   *bool                       `json:"disabled,omitempty"`
+	Operations map[string]RetryTuningInput `json:"operations,omitzero"`
 }
 
-// TargetConfigPaginationValue is one of PaginationRule, bool.
+// TargetConfigInputPaginationValue is one of PaginationRuleInput, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: type-switch on AsAny(), or call the As* accessor you expect.
-type TargetConfigPaginationValue struct {
+type TargetConfigInputPaginationValue struct {
 	union json.RawMessage
 	err   error
 }
 
-// TargetConfigPaginationValueOfPaginationRule returns a TargetConfigPaginationValue holding a PaginationRule.
-func TargetConfigPaginationValueOfPaginationRule(v PaginationRule) TargetConfigPaginationValue {
-	return TargetConfigPaginationValue(newUnion(v))
+// TargetConfigInputPaginationValueOfPaginationRuleInput returns a TargetConfigInputPaginationValue holding a PaginationRuleInput.
+func TargetConfigInputPaginationValueOfPaginationRuleInput(v PaginationRuleInput) TargetConfigInputPaginationValue {
+	return TargetConfigInputPaginationValue(newUnion(v))
 }
 
-// TargetConfigPaginationValueOfBool returns a TargetConfigPaginationValue holding a bool.
-func TargetConfigPaginationValueOfBool(v bool) TargetConfigPaginationValue {
-	return TargetConfigPaginationValue(newUnion(v))
+// TargetConfigInputPaginationValueOfBool returns a TargetConfigInputPaginationValue holding a bool.
+func TargetConfigInputPaginationValueOfBool(v bool) TargetConfigInputPaginationValue {
+	return TargetConfigInputPaginationValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
-func (u TargetConfigPaginationValue) MarshalJSON() ([]byte, error) {
+func (u TargetConfigInputPaginationValue) MarshalJSON() ([]byte, error) {
 	if u.err != nil {
 		return nil, u.err
 	}
@@ -504,26 +504,26 @@ func (u TargetConfigPaginationValue) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *TargetConfigPaginationValue) UnmarshalJSON(data []byte) error {
+func (u *TargetConfigInputPaginationValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
 	u.err = nil
 	return nil
 }
 
 // Raw returns the JSON exactly as received.
-func (u TargetConfigPaginationValue) Raw() json.RawMessage {
+func (u TargetConfigInputPaginationValue) Raw() json.RawMessage {
 	return u.union
 }
 
-// AsPaginationRule decodes the value as PaginationRule.
-func (u TargetConfigPaginationValue) AsPaginationRule() (PaginationRule, error) {
-	var v PaginationRule
+// AsPaginationRuleInput decodes the value as PaginationRuleInput.
+func (u TargetConfigInputPaginationValue) AsPaginationRuleInput() (PaginationRuleInput, error) {
+	var v PaginationRuleInput
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromPaginationRule sets the value to a PaginationRule.
-func (u *TargetConfigPaginationValue) FromPaginationRule(v PaginationRule) error {
+// FromPaginationRuleInput sets the value to a PaginationRuleInput.
+func (u *TargetConfigInputPaginationValue) FromPaginationRuleInput(v PaginationRuleInput) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -534,14 +534,14 @@ func (u *TargetConfigPaginationValue) FromPaginationRule(v PaginationRule) error
 }
 
 // AsBool decodes the value as bool.
-func (u TargetConfigPaginationValue) AsBool() (bool, error) {
+func (u TargetConfigInputPaginationValue) AsBool() (bool, error) {
 	var v bool
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
 // FromBool sets the value to a bool.
-func (u *TargetConfigPaginationValue) FromBool(v bool) error {
+func (u *TargetConfigInputPaginationValue) FromBool(v bool) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -552,16 +552,16 @@ func (u *TargetConfigPaginationValue) FromBool(v bool) error {
 }
 
 // AsAny decodes the value as the variant its JSON kind names, for a type
-// switch: an object is PaginationRule, a boolean is Bool. An
+// switch: an object is PaginationRuleInput, a boolean is Bool. An
 // unset value or null is nil; any other JSON comes back raw (a
 // json.RawMessage).
-func (u TargetConfigPaginationValue) AsAny() (any, error) {
+func (u TargetConfigInputPaginationValue) AsAny() (any, error) {
 	if len(u.union) == 0 {
 		return nil, nil
 	}
 	switch jsonKind(u.union) {
 	case '{':
-		return u.AsPaginationRule()
+		return u.AsPaginationRuleInput()
 	case 't', 'f':
 		return u.AsBool()
 	case 'n':
@@ -570,8 +570,8 @@ func (u TargetConfigPaginationValue) AsAny() (any, error) {
 	return u.union, nil
 }
 
-// PaginationRule is an API model.
-type PaginationRule struct {
+// PaginationRuleInput is an API model.
+type PaginationRuleInput struct {
 	Style *Style `json:"style,omitempty"`
 	// Response field holding the item array.
 	ItemsField      string  `json:"items_field"`
@@ -594,8 +594,8 @@ const (
 	StyleOffset           Style = "offset"
 )
 
-// NamingConfig is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
-type NamingConfig struct {
+// NamingConfigInput is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
+type NamingConfigInput struct {
 	// The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
 	Operations map[string]string `json:"operations,omitzero"`
 	// New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
@@ -607,8 +607,8 @@ type NamingConfig struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *NamingConfig) UnmarshalJSON(data []byte) error {
-	type plain NamingConfig
+func (v *NamingConfigInput) UnmarshalJSON(data []byte) error {
+	type plain NamingConfigInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -620,21 +620,21 @@ func (v *NamingConfig) UnmarshalJSON(data []byte) error {
 	if string(fields["client"]) == "null" {
 		decoded.Client = NullableNull[string]()
 	}
-	*v = NamingConfig(decoded)
+	*v = NamingConfigInput(decoded)
 	return nil
 }
 
-// TargetAuthenticationConfig is an API model. Selects a Project OAuth application for one Target. OAuth server metadata, applications, and identity policy remain Project-owned.
-type TargetAuthenticationConfig struct {
+// TargetAuthenticationConfigInput is an API model. Selects a Project OAuth application for one Target. OAuth server metadata, applications, and identity policy remain Project-owned.
+type TargetAuthenticationConfigInput struct {
 	// Project OAuth application to use. Omit to inherit the Project default.
 	OauthApplication *Nullable[string] `json:"oauth_application,omitempty"`
 	// Project OAuth application selections keyed by API environment.
-	Environments *Nullable[map[string]TargetAuthenticationEnvironment] `json:"environments,omitempty"`
+	Environments *Nullable[map[string]TargetAuthenticationEnvironmentInput] `json:"environments,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *TargetAuthenticationConfig) UnmarshalJSON(data []byte) error {
-	type plain TargetAuthenticationConfig
+func (v *TargetAuthenticationConfigInput) UnmarshalJSON(data []byte) error {
+	type plain TargetAuthenticationConfigInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -647,20 +647,20 @@ func (v *TargetAuthenticationConfig) UnmarshalJSON(data []byte) error {
 		decoded.OauthApplication = NullableNull[string]()
 	}
 	if string(fields["environments"]) == "null" {
-		decoded.Environments = NullableNull[map[string]TargetAuthenticationEnvironment]()
+		decoded.Environments = NullableNull[map[string]TargetAuthenticationEnvironmentInput]()
 	}
-	*v = TargetAuthenticationConfig(decoded)
+	*v = TargetAuthenticationConfigInput(decoded)
 	return nil
 }
 
-// TargetAuthenticationEnvironment is an API model.
-type TargetAuthenticationEnvironment struct {
+// TargetAuthenticationEnvironmentInput is an API model.
+type TargetAuthenticationEnvironmentInput struct {
 	OauthApplication *Nullable[string] `json:"oauth_application,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *TargetAuthenticationEnvironment) UnmarshalJSON(data []byte) error {
-	type plain TargetAuthenticationEnvironment
+func (v *TargetAuthenticationEnvironmentInput) UnmarshalJSON(data []byte) error {
+	type plain TargetAuthenticationEnvironmentInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -672,12 +672,12 @@ func (v *TargetAuthenticationEnvironment) UnmarshalJSON(data []byte) error {
 	if string(fields["oauth_application"]) == "null" {
 		decoded.OauthApplication = NullableNull[string]()
 	}
-	*v = TargetAuthenticationEnvironment(decoded)
+	*v = TargetAuthenticationEnvironmentInput(decoded)
 	return nil
 }
 
-// TargetCLIBehavior is an API model. How the generated CLI behaves. Part of Config.
-type TargetCLIBehavior struct {
+// TargetCLIBehaviorInput is an API model. How the generated CLI behaves. Part of Config.
+type TargetCLIBehaviorInput struct {
 	// Command users run, independent of how the CLI is distributed.
 	CommandName *Nullable[string] `json:"command_name,omitempty"`
 	// Public HTTP(S) URL read by the optional changelog command in generated CLIs. Supports UTF-8 Markdown, plain text, and static HTML; embedded credentials are not allowed. Omit or clear to disable, then regenerate.
@@ -695,8 +695,8 @@ type TargetCLIBehavior struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *TargetCLIBehavior) UnmarshalJSON(data []byte) error {
-	type plain TargetCLIBehavior
+func (v *TargetCLIBehaviorInput) UnmarshalJSON(data []byte) error {
+	type plain TargetCLIBehaviorInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -720,16 +720,16 @@ func (v *TargetCLIBehavior) UnmarshalJSON(data []byte) error {
 	if string(fields["skills_repo"]) == "null" {
 		decoded.SkillsRepo = NullableNull[string]()
 	}
-	*v = TargetCLIBehavior(decoded)
+	*v = TargetCLIBehaviorInput(decoded)
 	return nil
 }
 
-// MCPBehavior is an API model. How generated MCP servers and the Typeship-hosted endpoint behave. Part of Config.
-type MCPBehavior struct {
+// MCPBehaviorInput is an API model. How generated MCP servers and the Typeship-hosted endpoint behave. Part of Config.
+type MCPBehaviorInput struct {
 	// Stable official MCP registry name, independent of the server runtime.
 	RegistryName *Nullable[string] `json:"registry_name,omitempty"`
 	// Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
-	Access *MCPBehaviorAccess `json:"access,omitempty"`
+	Access *MCPBehaviorInputAccess `json:"access,omitempty"`
 	// MCP tool shape. meta collapses per-operation tools into search_docs, read_docs, and execute so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.
 	ToolMode *ToolMode `json:"tool_mode,omitempty"`
 	// Guidance appended to the MCP server's instructions, which agents read once when they connect (server/discover): what to call first, conventions the spec does not state, what not to do. Carried by the package's server and the hosted endpoint alike.
@@ -737,12 +737,12 @@ type MCPBehavior struct {
 	// Hand-written MCP tool descriptions keyed by operationId or "METHOD /path". Each replaces the text typeship derives for that operation (summary, first sentence, method and path, deprecation and auth notes). For flows the spec cannot describe, such as a multi-step upload. Keys that match no operation are reported as generation warnings.
 	ToolDescriptions map[string]string `json:"tool_descriptions,omitzero"`
 	// Exact name-or-ID resolver overrides keyed first by the target operationId or "METHOD /path", then by its wire argument name. A resolver names one read collection operation plus 1-4 item fields to match case-insensitively; false opts that argument out of strict inference.
-	ReferenceResolvers map[string]map[string]MCPBehaviorReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
+	ReferenceResolvers map[string]map[string]MCPBehaviorInputReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *MCPBehavior) UnmarshalJSON(data []byte) error {
-	type plain MCPBehavior
+func (v *MCPBehaviorInput) UnmarshalJSON(data []byte) error {
+	type plain MCPBehaviorInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -757,12 +757,12 @@ func (v *MCPBehavior) UnmarshalJSON(data []byte) error {
 	if string(fields["instructions"]) == "null" {
 		decoded.Instructions = NullableNull[string]()
 	}
-	*v = MCPBehavior(decoded)
+	*v = MCPBehaviorInput(decoded)
 	return nil
 }
 
-// MCPBehaviorAccess is an API model. Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
-type MCPBehaviorAccess struct {
+// MCPBehaviorInputAccess is an API model. Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
+type MCPBehaviorInputAccess struct {
 	// Exact issuer allowed to sign MCP connection tokens.
 	Issuer string `json:"issuer"`
 	// Canonical public URL of the self-hosted MCP endpoint that connection tokens must target.
@@ -782,27 +782,27 @@ const (
 	ToolModeMeta       ToolMode = "meta"
 )
 
-// MCPBehaviorReferenceResolversValueValue is one of bool, ReferenceResolver.
+// MCPBehaviorInputReferenceResolversValueValue is one of bool, ReferenceResolverInput.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
-type MCPBehaviorReferenceResolversValueValue struct {
+type MCPBehaviorInputReferenceResolversValueValue struct {
 	union json.RawMessage
 	err   error
 }
 
-// MCPBehaviorReferenceResolversValueValueOfBool returns a MCPBehaviorReferenceResolversValueValue holding a bool.
-func MCPBehaviorReferenceResolversValueValueOfBool(v bool) MCPBehaviorReferenceResolversValueValue {
-	return MCPBehaviorReferenceResolversValueValue(newUnion(v))
+// MCPBehaviorInputReferenceResolversValueValueOfBool returns a MCPBehaviorInputReferenceResolversValueValue holding a bool.
+func MCPBehaviorInputReferenceResolversValueValueOfBool(v bool) MCPBehaviorInputReferenceResolversValueValue {
+	return MCPBehaviorInputReferenceResolversValueValue(newUnion(v))
 }
 
-// MCPBehaviorReferenceResolversValueValueOfReferenceResolver returns a MCPBehaviorReferenceResolversValueValue holding a ReferenceResolver.
-func MCPBehaviorReferenceResolversValueValueOfReferenceResolver(v ReferenceResolver) MCPBehaviorReferenceResolversValueValue {
-	return MCPBehaviorReferenceResolversValueValue(newUnion(v))
+// MCPBehaviorInputReferenceResolversValueValueOfReferenceResolverInput returns a MCPBehaviorInputReferenceResolversValueValue holding a ReferenceResolverInput.
+func MCPBehaviorInputReferenceResolversValueValueOfReferenceResolverInput(v ReferenceResolverInput) MCPBehaviorInputReferenceResolversValueValue {
+	return MCPBehaviorInputReferenceResolversValueValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
-func (u MCPBehaviorReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
+func (u MCPBehaviorInputReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
 	if u.err != nil {
 		return nil, u.err
 	}
@@ -813,26 +813,26 @@ func (u MCPBehaviorReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *MCPBehaviorReferenceResolversValueValue) UnmarshalJSON(data []byte) error {
+func (u *MCPBehaviorInputReferenceResolversValueValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
 	u.err = nil
 	return nil
 }
 
 // Raw returns the JSON exactly as received.
-func (u MCPBehaviorReferenceResolversValueValue) Raw() json.RawMessage {
+func (u MCPBehaviorInputReferenceResolversValueValue) Raw() json.RawMessage {
 	return u.union
 }
 
 // AsBool decodes the value as bool.
-func (u MCPBehaviorReferenceResolversValueValue) AsBool() (bool, error) {
+func (u MCPBehaviorInputReferenceResolversValueValue) AsBool() (bool, error) {
 	var v bool
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
 // FromBool sets the value to a bool.
-func (u *MCPBehaviorReferenceResolversValueValue) FromBool(v bool) error {
+func (u *MCPBehaviorInputReferenceResolversValueValue) FromBool(v bool) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -842,15 +842,15 @@ func (u *MCPBehaviorReferenceResolversValueValue) FromBool(v bool) error {
 	return nil
 }
 
-// AsReferenceResolver decodes the value as ReferenceResolver.
-func (u MCPBehaviorReferenceResolversValueValue) AsReferenceResolver() (ReferenceResolver, error) {
-	var v ReferenceResolver
+// AsReferenceResolverInput decodes the value as ReferenceResolverInput.
+func (u MCPBehaviorInputReferenceResolversValueValue) AsReferenceResolverInput() (ReferenceResolverInput, error) {
+	var v ReferenceResolverInput
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromReferenceResolver sets the value to a ReferenceResolver.
-func (u *MCPBehaviorReferenceResolversValueValue) FromReferenceResolver(v ReferenceResolver) error {
+// FromReferenceResolverInput sets the value to a ReferenceResolverInput.
+func (u *MCPBehaviorInputReferenceResolversValueValue) FromReferenceResolverInput(v ReferenceResolverInput) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -860,8 +860,8 @@ func (u *MCPBehaviorReferenceResolversValueValue) FromReferenceResolver(v Refere
 	return nil
 }
 
-// ReferenceResolver is an API model. Resolves a name to an ID by matching item fields from one read collection operation.
-type ReferenceResolver struct {
+// ReferenceResolverInput is an API model. Resolves a name to an ID by matching item fields from one read collection operation.
+type ReferenceResolverInput struct {
 	// OperationId, "METHOD /path", MCP tool name, or dotted resource.method of the list operation.
 	Via string `json:"via"`
 	// Item fields compared exactly and case-insensitively, such as name, slug, key, or email.
@@ -870,15 +870,15 @@ type ReferenceResolver struct {
 	ID *string `json:"id,omitempty"`
 }
 
-// ReadmeBehavior is an API model. Generated README behavior. Part of Config.
-type ReadmeBehavior struct {
+// ReadmeBehaviorInput is an API model. Generated README behavior. Part of Config.
+type ReadmeBehaviorInput struct {
 	// operationId or "METHOD /path" to feature as the README's first API call. It must be present in the generated package and callable with no required input beyond path placeholders. Missing or unsuitable choices produce a warning and use the automatic example.
 	QuickstartOperation *Nullable[string] `json:"quickstart_operation,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *ReadmeBehavior) UnmarshalJSON(data []byte) error {
-	type plain ReadmeBehavior
+func (v *ReadmeBehaviorInput) UnmarshalJSON(data []byte) error {
+	type plain ReadmeBehaviorInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -890,12 +890,12 @@ func (v *ReadmeBehavior) UnmarshalJSON(data []byte) error {
 	if string(fields["quickstart_operation"]) == "null" {
 		decoded.QuickstartOperation = NullableNull[string]()
 	}
-	*v = ReadmeBehavior(decoded)
+	*v = ReadmeBehaviorInput(decoded)
 	return nil
 }
 
-// PackageBehavior is an API model. Published-package metadata the API spec does not own. Repository is derived from each destination.
-type PackageBehavior struct {
+// PackageBehaviorInput is an API model. Published-package metadata the API spec does not own. Repository is derived from each destination.
+type PackageBehaviorInput struct {
 	// The API's name as generated READMEs, AGENTS.md, package descriptions, and help text show it, such as "Parcel" for a Spec titled "Parcel - Public API". Display only: package, client, and command names still come from the Spec. Defaults to the Spec title with common noise removed ("Parcel - API" shows as Parcel).
 	Title *Nullable[string] `json:"title,omitempty"`
 	// Homepage written into registry metadata.
@@ -911,8 +911,8 @@ type PackageBehavior struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *PackageBehavior) UnmarshalJSON(data []byte) error {
-	type plain PackageBehavior
+func (v *PackageBehaviorInput) UnmarshalJSON(data []byte) error {
+	type plain PackageBehaviorInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -939,7 +939,7 @@ func (v *PackageBehavior) UnmarshalJSON(data []byte) error {
 	if string(fields["go_package_name"]) == "null" {
 		decoded.GoPackageName = NullableNull[string]()
 	}
-	*v = PackageBehavior(decoded)
+	*v = PackageBehaviorInput(decoded)
 	return nil
 }
 
@@ -1078,23 +1078,23 @@ type HostedMCPDeliveryInput struct {
 	Type string `json:"type"`
 }
 
-// ProjectConfig is an API model. Shared generated-client and tooling behavior for a stored Project. Every Target inherits these defaults. Target.config is merged over them for one Target; top-level values replace defaults while cli, mcp, auth, readme, and package merge by field. GraphQL-only source settings live on the Project's Spec and are rejected in both stored config scopes.
-type ProjectConfig struct {
+// ProjectConfigInput is an API model. Shared generated-client and tooling behavior for a stored Project. Every Target inherits these defaults. Target.config is merged over them for one Target; top-level values replace defaults while cli, mcp, auth, readme, and package merge by field. GraphQL-only source settings live on the Project's Spec and are rejected in both stored config scopes.
+type ProjectConfigInput struct {
 	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
 	Globals []string `json:"globals,omitzero"`
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
 	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string     `json:"exclude,omitzero"`
-	Retries *RetryTuning `json:"retries,omitempty"`
+	Exclude []string          `json:"exclude,omitzero"`
+	Retries *RetryTuningInput `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]ProjectConfigPaginationValue `json:"pagination,omitzero"`
-	Naming     *NamingConfig                           `json:"naming,omitempty"`
-	Auth       *AuthenticationConfig                   `json:"auth,omitempty"`
-	CLI        *CLIBehavior                            `json:"cli,omitempty"`
-	MCP        *MCPBehavior                            `json:"mcp,omitempty"`
-	Readme     *ReadmeBehavior                         `json:"readme,omitempty"`
-	Package    *PackageBehavior                        `json:"package,omitempty"`
+	Pagination map[string]ProjectConfigInputPaginationValue `json:"pagination,omitzero"`
+	Naming     *NamingConfigInput                           `json:"naming,omitempty"`
+	Auth       *AuthenticationConfigInput                   `json:"auth,omitempty"`
+	CLI        *CLIBehaviorInput                            `json:"cli,omitempty"`
+	MCP        *MCPBehaviorInput                            `json:"mcp,omitempty"`
+	Readme     *ReadmeBehaviorInput                         `json:"readme,omitempty"`
+	Package    *PackageBehaviorInput                        `json:"package,omitempty"`
 	// The API's documentation site. Read through its llms.txt by the generated CLI's docs command, the MCP server's docs tools, and the package's AGENTS.md. Defaults to the Spec's externalDocs URL.
 	DocsURL *Nullable[string] `json:"docs_url,omitempty"`
 	// Exact llms.txt URL when the documentation site does not publish it at docs_url + /llms.txt.
@@ -1102,8 +1102,8 @@ type ProjectConfig struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *ProjectConfig) UnmarshalJSON(data []byte) error {
-	type plain ProjectConfig
+func (v *ProjectConfigInput) UnmarshalJSON(data []byte) error {
+	type plain ProjectConfigInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -1118,30 +1118,30 @@ func (v *ProjectConfig) UnmarshalJSON(data []byte) error {
 	if string(fields["docs_index_url"]) == "null" {
 		decoded.DocsIndexURL = NullableNull[string]()
 	}
-	*v = ProjectConfig(decoded)
+	*v = ProjectConfigInput(decoded)
 	return nil
 }
 
-// ProjectConfigPaginationValue is one of PaginationRule, bool.
+// ProjectConfigInputPaginationValue is one of PaginationRuleInput, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: type-switch on AsAny(), or call the As* accessor you expect.
-type ProjectConfigPaginationValue struct {
+type ProjectConfigInputPaginationValue struct {
 	union json.RawMessage
 	err   error
 }
 
-// ProjectConfigPaginationValueOfPaginationRule returns a ProjectConfigPaginationValue holding a PaginationRule.
-func ProjectConfigPaginationValueOfPaginationRule(v PaginationRule) ProjectConfigPaginationValue {
-	return ProjectConfigPaginationValue(newUnion(v))
+// ProjectConfigInputPaginationValueOfPaginationRuleInput returns a ProjectConfigInputPaginationValue holding a PaginationRuleInput.
+func ProjectConfigInputPaginationValueOfPaginationRuleInput(v PaginationRuleInput) ProjectConfigInputPaginationValue {
+	return ProjectConfigInputPaginationValue(newUnion(v))
 }
 
-// ProjectConfigPaginationValueOfBool returns a ProjectConfigPaginationValue holding a bool.
-func ProjectConfigPaginationValueOfBool(v bool) ProjectConfigPaginationValue {
-	return ProjectConfigPaginationValue(newUnion(v))
+// ProjectConfigInputPaginationValueOfBool returns a ProjectConfigInputPaginationValue holding a bool.
+func ProjectConfigInputPaginationValueOfBool(v bool) ProjectConfigInputPaginationValue {
+	return ProjectConfigInputPaginationValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
-func (u ProjectConfigPaginationValue) MarshalJSON() ([]byte, error) {
+func (u ProjectConfigInputPaginationValue) MarshalJSON() ([]byte, error) {
 	if u.err != nil {
 		return nil, u.err
 	}
@@ -1152,26 +1152,26 @@ func (u ProjectConfigPaginationValue) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *ProjectConfigPaginationValue) UnmarshalJSON(data []byte) error {
+func (u *ProjectConfigInputPaginationValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
 	u.err = nil
 	return nil
 }
 
 // Raw returns the JSON exactly as received.
-func (u ProjectConfigPaginationValue) Raw() json.RawMessage {
+func (u ProjectConfigInputPaginationValue) Raw() json.RawMessage {
 	return u.union
 }
 
-// AsPaginationRule decodes the value as PaginationRule.
-func (u ProjectConfigPaginationValue) AsPaginationRule() (PaginationRule, error) {
-	var v PaginationRule
+// AsPaginationRuleInput decodes the value as PaginationRuleInput.
+func (u ProjectConfigInputPaginationValue) AsPaginationRuleInput() (PaginationRuleInput, error) {
+	var v PaginationRuleInput
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromPaginationRule sets the value to a PaginationRule.
-func (u *ProjectConfigPaginationValue) FromPaginationRule(v PaginationRule) error {
+// FromPaginationRuleInput sets the value to a PaginationRuleInput.
+func (u *ProjectConfigInputPaginationValue) FromPaginationRuleInput(v PaginationRuleInput) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -1182,14 +1182,14 @@ func (u *ProjectConfigPaginationValue) FromPaginationRule(v PaginationRule) erro
 }
 
 // AsBool decodes the value as bool.
-func (u ProjectConfigPaginationValue) AsBool() (bool, error) {
+func (u ProjectConfigInputPaginationValue) AsBool() (bool, error) {
 	var v bool
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
 // FromBool sets the value to a bool.
-func (u *ProjectConfigPaginationValue) FromBool(v bool) error {
+func (u *ProjectConfigInputPaginationValue) FromBool(v bool) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -1200,16 +1200,16 @@ func (u *ProjectConfigPaginationValue) FromBool(v bool) error {
 }
 
 // AsAny decodes the value as the variant its JSON kind names, for a type
-// switch: an object is PaginationRule, a boolean is Bool. An
+// switch: an object is PaginationRuleInput, a boolean is Bool. An
 // unset value or null is nil; any other JSON comes back raw (a
 // json.RawMessage).
-func (u ProjectConfigPaginationValue) AsAny() (any, error) {
+func (u ProjectConfigInputPaginationValue) AsAny() (any, error) {
 	if len(u.union) == 0 {
 		return nil, nil
 	}
 	switch jsonKind(u.union) {
 	case '{':
-		return u.AsPaginationRule()
+		return u.AsPaginationRuleInput()
 	case 't', 'f':
 		return u.AsBool()
 	case 'n':
@@ -1218,27 +1218,27 @@ func (u ProjectConfigPaginationValue) AsAny() (any, error) {
 	return u.union, nil
 }
 
-// AuthenticationConfig is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.
-type AuthenticationConfig struct {
-	OauthServer *Nullable[OAuthServer] `json:"oauth_server,omitempty"`
+// AuthenticationConfigInput is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.
+type AuthenticationConfigInput struct {
+	OauthServer *Nullable[OAuthServerInput] `json:"oauth_server,omitempty"`
 	// OAuth applications keyed by a stable name.
-	OauthApplications *Nullable[map[string]OAuthApplication] `json:"oauth_applications,omitempty"`
+	OauthApplications *Nullable[map[string]OAuthApplicationInput] `json:"oauth_applications,omitempty"`
 	// Default OAuth application used by generated products.
-	OauthApplication     *Nullable[string]               `json:"oauth_application,omitempty"`
-	IdentityVerification *Nullable[IdentityVerification] `json:"identity_verification,omitempty"`
+	OauthApplication     *Nullable[string]                    `json:"oauth_application,omitempty"`
+	IdentityVerification *Nullable[IdentityVerificationInput] `json:"identity_verification,omitempty"`
 	// Base URL of a custom browser-approval backend implementing the start, status, and revoke contract. Used only when OAuth is not configured.
 	ApprovalURL *Nullable[string] `json:"approval_url,omitempty"`
 	// Authentication selections keyed by generated API environment name.
-	Environments *Nullable[map[string]AuthenticationEnvironment] `json:"environments,omitempty"`
+	Environments *Nullable[map[string]AuthenticationEnvironmentInput] `json:"environments,omitempty"`
 	// Environment variables the generated CLI, MCP server, and SDK environment fallbacks read, keyed by security scheme name. A string names the token or key variable; a Basic scheme takes { username, password }. Wins over the scheme's x-typeship-env extension. Without either, names derive from the package and scheme.
-	CredentialVariables *Nullable[map[string]AuthenticationConfigCredentialVariablesValue] `json:"credential_variables,omitempty"`
+	CredentialVariables *Nullable[map[string]AuthenticationConfigInputCredentialVariablesValue] `json:"credential_variables,omitempty"`
 	// Whether a parameter carries the operation's credential, keyed by operationId, "METHOD /path", or "*" for every operation, then by the parameter's wire name. true leaves the parameter out of generated signatures, CLI flags, and MCP tool input, because the configured credential already reaches the API; false keeps it. Wins over the parameter's x-typeship-credential extension and the generator's inference.
 	CredentialParameters *Nullable[map[string]map[string]bool] `json:"credential_parameters,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *AuthenticationConfig) UnmarshalJSON(data []byte) error {
-	type plain AuthenticationConfig
+func (v *AuthenticationConfigInput) UnmarshalJSON(data []byte) error {
+	type plain AuthenticationConfigInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -1248,35 +1248,35 @@ func (v *AuthenticationConfig) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if string(fields["oauth_server"]) == "null" {
-		decoded.OauthServer = NullableNull[OAuthServer]()
+		decoded.OauthServer = NullableNull[OAuthServerInput]()
 	}
 	if string(fields["oauth_applications"]) == "null" {
-		decoded.OauthApplications = NullableNull[map[string]OAuthApplication]()
+		decoded.OauthApplications = NullableNull[map[string]OAuthApplicationInput]()
 	}
 	if string(fields["oauth_application"]) == "null" {
 		decoded.OauthApplication = NullableNull[string]()
 	}
 	if string(fields["identity_verification"]) == "null" {
-		decoded.IdentityVerification = NullableNull[IdentityVerification]()
+		decoded.IdentityVerification = NullableNull[IdentityVerificationInput]()
 	}
 	if string(fields["approval_url"]) == "null" {
 		decoded.ApprovalURL = NullableNull[string]()
 	}
 	if string(fields["environments"]) == "null" {
-		decoded.Environments = NullableNull[map[string]AuthenticationEnvironment]()
+		decoded.Environments = NullableNull[map[string]AuthenticationEnvironmentInput]()
 	}
 	if string(fields["credential_variables"]) == "null" {
-		decoded.CredentialVariables = NullableNull[map[string]AuthenticationConfigCredentialVariablesValue]()
+		decoded.CredentialVariables = NullableNull[map[string]AuthenticationConfigInputCredentialVariablesValue]()
 	}
 	if string(fields["credential_parameters"]) == "null" {
 		decoded.CredentialParameters = NullableNull[map[string]map[string]bool]()
 	}
-	*v = AuthenticationConfig(decoded)
+	*v = AuthenticationConfigInput(decoded)
 	return nil
 }
 
-// OAuthServer is an API model. Authorization-server metadata used by generated OAuth flows. Secrets and runtime credentials are never accepted here.
-type OAuthServer struct {
+// OAuthServerInput is an API model. Authorization-server metadata used by generated OAuth flows. Secrets and runtime credentials are never accepted here.
+type OAuthServerInput struct {
 	// Exact authorization-server issuer, including any tenant path.
 	Issuer *Nullable[string] `json:"issuer,omitempty"`
 	// Exact metadata URL when it cannot be derived from the issuer.
@@ -1296,8 +1296,8 @@ type OAuthServer struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *OAuthServer) UnmarshalJSON(data []byte) error {
-	type plain OAuthServer
+func (v *OAuthServerInput) UnmarshalJSON(data []byte) error {
+	type plain OAuthServerInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -1330,12 +1330,12 @@ func (v *OAuthServer) UnmarshalJSON(data []byte) error {
 	if string(fields["resource"]) == "null" {
 		decoded.Resource = NullableNull[string]()
 	}
-	*v = OAuthServer(decoded)
+	*v = OAuthServerInput(decoded)
 	return nil
 }
 
-// OAuthApplication is an API model. OAuth application available to generated products. Public clients support interactive login; confidential clients support runtime-supplied machine credentials. Client secrets are never stored.
-type OAuthApplication struct {
+// OAuthApplicationInput is an API model. OAuth application available to generated products. Public clients support interactive login; confidential clients support runtime-supplied machine credentials. Client secrets are never stored.
+type OAuthApplicationInput struct {
 	// OAuth client identifier.
 	ClientID string `json:"client_id"`
 	// Interactive login method. Browser login uses Authorization Code with PKCE.
@@ -1349,8 +1349,8 @@ type OAuthApplication struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *OAuthApplication) UnmarshalJSON(data []byte) error {
-	type plain OAuthApplication
+func (v *OAuthApplicationInput) UnmarshalJSON(data []byte) error {
+	type plain OAuthApplicationInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -1371,7 +1371,7 @@ func (v *OAuthApplication) UnmarshalJSON(data []byte) error {
 	if string(fields["organization_parameter"]) == "null" {
 		decoded.OrganizationParameter = NullableNull[OrganizationParameter]()
 	}
-	*v = OAuthApplication(decoded)
+	*v = OAuthApplicationInput(decoded)
 	return nil
 }
 
@@ -1399,8 +1399,8 @@ const (
 	OrganizationParameterOrganizationID OrganizationParameter = "organization_id"
 )
 
-// IdentityVerification is an API model. Authenticated identity read used to verify a login before it is saved. Operation is auto-detected when omitted or null. At least one of subject_field, account_field, or organization_field must be a non-null JSON Pointer. Null clears an individual mapping while another remains. Set identity_verification itself to null to remove the whole policy.
-type IdentityVerification struct {
+// IdentityVerificationInput is an API model. Authenticated identity read used to verify a login before it is saved. Operation is auto-detected when omitted or null. At least one of subject_field, account_field, or organization_field must be a non-null JSON Pointer. Null clears an individual mapping while another remains. Set identity_verification itself to null to remove the whole policy.
+type IdentityVerificationInput struct {
 	// resource.method of a safe identity read with no required arguments.
 	Operation *Nullable[string] `json:"operation,omitempty"`
 	// JSON Pointer to the stable caller ID in the identity response.
@@ -1412,8 +1412,8 @@ type IdentityVerification struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *IdentityVerification) UnmarshalJSON(data []byte) error {
-	type plain IdentityVerification
+func (v *IdentityVerificationInput) UnmarshalJSON(data []byte) error {
+	type plain IdentityVerificationInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -1434,12 +1434,12 @@ func (v *IdentityVerification) UnmarshalJSON(data []byte) error {
 	if string(fields["organization_field"]) == "null" {
 		decoded.OrganizationField = NullableNull[string]()
 	}
-	*v = IdentityVerification(decoded)
+	*v = IdentityVerificationInput(decoded)
 	return nil
 }
 
-// AuthenticationEnvironment is an API model. OAuth application and request-value overrides for one named API environment.
-type AuthenticationEnvironment struct {
+// AuthenticationEnvironmentInput is an API model. OAuth application and request-value overrides for one named API environment.
+type AuthenticationEnvironmentInput struct {
 	OauthApplication *Nullable[string]   `json:"oauth_application,omitempty"`
 	Scopes           *Nullable[[]string] `json:"scopes,omitempty"`
 	Audience         *Nullable[string]   `json:"audience,omitempty"`
@@ -1447,8 +1447,8 @@ type AuthenticationEnvironment struct {
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *AuthenticationEnvironment) UnmarshalJSON(data []byte) error {
-	type plain AuthenticationEnvironment
+func (v *AuthenticationEnvironmentInput) UnmarshalJSON(data []byte) error {
+	type plain AuthenticationEnvironmentInput
 	decoded := plain(*v)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
@@ -1469,30 +1469,30 @@ func (v *AuthenticationEnvironment) UnmarshalJSON(data []byte) error {
 	if string(fields["resource"]) == "null" {
 		decoded.Resource = NullableNull[string]()
 	}
-	*v = AuthenticationEnvironment(decoded)
+	*v = AuthenticationEnvironmentInput(decoded)
 	return nil
 }
 
-// AuthenticationConfigCredentialVariablesValue is one of string, BasicCredentialVariables.
+// AuthenticationConfigInputCredentialVariablesValue is one of string, BasicCredentialVariablesInput.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: type-switch on AsAny(), or call the As* accessor you expect.
-type AuthenticationConfigCredentialVariablesValue struct {
+type AuthenticationConfigInputCredentialVariablesValue struct {
 	union json.RawMessage
 	err   error
 }
 
-// AuthenticationConfigCredentialVariablesValueOfString returns a AuthenticationConfigCredentialVariablesValue holding a string.
-func AuthenticationConfigCredentialVariablesValueOfString(v string) AuthenticationConfigCredentialVariablesValue {
-	return AuthenticationConfigCredentialVariablesValue(newUnion(v))
+// AuthenticationConfigInputCredentialVariablesValueOfString returns a AuthenticationConfigInputCredentialVariablesValue holding a string.
+func AuthenticationConfigInputCredentialVariablesValueOfString(v string) AuthenticationConfigInputCredentialVariablesValue {
+	return AuthenticationConfigInputCredentialVariablesValue(newUnion(v))
 }
 
-// AuthenticationConfigCredentialVariablesValueOfBasicCredentialVariables returns a AuthenticationConfigCredentialVariablesValue holding a BasicCredentialVariables.
-func AuthenticationConfigCredentialVariablesValueOfBasicCredentialVariables(v BasicCredentialVariables) AuthenticationConfigCredentialVariablesValue {
-	return AuthenticationConfigCredentialVariablesValue(newUnion(v))
+// AuthenticationConfigInputCredentialVariablesValueOfBasicCredentialVariablesInput returns a AuthenticationConfigInputCredentialVariablesValue holding a BasicCredentialVariablesInput.
+func AuthenticationConfigInputCredentialVariablesValueOfBasicCredentialVariablesInput(v BasicCredentialVariablesInput) AuthenticationConfigInputCredentialVariablesValue {
+	return AuthenticationConfigInputCredentialVariablesValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
-func (u AuthenticationConfigCredentialVariablesValue) MarshalJSON() ([]byte, error) {
+func (u AuthenticationConfigInputCredentialVariablesValue) MarshalJSON() ([]byte, error) {
 	if u.err != nil {
 		return nil, u.err
 	}
@@ -1503,9 +1503,378 @@ func (u AuthenticationConfigCredentialVariablesValue) MarshalJSON() ([]byte, err
 }
 
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *AuthenticationConfigCredentialVariablesValue) UnmarshalJSON(data []byte) error {
+func (u *AuthenticationConfigInputCredentialVariablesValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
 	u.err = nil
+	return nil
+}
+
+// Raw returns the JSON exactly as received.
+func (u AuthenticationConfigInputCredentialVariablesValue) Raw() json.RawMessage {
+	return u.union
+}
+
+// AsString decodes the value as string.
+func (u AuthenticationConfigInputCredentialVariablesValue) AsString() (string, error) {
+	var v string
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromString sets the value to a string.
+func (u *AuthenticationConfigInputCredentialVariablesValue) FromString(v string) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	u.err = nil
+	return nil
+}
+
+// AsBasicCredentialVariablesInput decodes the value as BasicCredentialVariablesInput.
+func (u AuthenticationConfigInputCredentialVariablesValue) AsBasicCredentialVariablesInput() (BasicCredentialVariablesInput, error) {
+	var v BasicCredentialVariablesInput
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromBasicCredentialVariablesInput sets the value to a BasicCredentialVariablesInput.
+func (u *AuthenticationConfigInputCredentialVariablesValue) FromBasicCredentialVariablesInput(v BasicCredentialVariablesInput) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	u.err = nil
+	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: a string is String, an object is BasicCredentialVariablesInput. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u AuthenticationConfigInputCredentialVariablesValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '"':
+		return u.AsString()
+	case '{':
+		return u.AsBasicCredentialVariablesInput()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
+}
+
+// BasicCredentialVariablesInput is an API model. Environment variable names for a Basic security scheme's username and password.
+type BasicCredentialVariablesInput struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// CLIBehaviorInput is an API model. How the generated CLI behaves. Part of Config.
+type CLIBehaviorInput struct {
+	// Command users run, independent of how the CLI is distributed.
+	CommandName *Nullable[string] `json:"command_name,omitempty"`
+	// Public HTTP(S) URL read by the optional changelog command in generated CLIs. Supports UTF-8 Markdown, plain text, and static HTML; embedded credentials are not allowed. Omit or clear to disable, then regenerate.
+	ChangelogURL *Nullable[string] `json:"changelog_url,omitempty"`
+	// Where the generated CLI's feedback command sends users. GitHub issues/new URLs get a prefilled title and environment details.
+	SupportURL *Nullable[string] `json:"support_url,omitempty"`
+	// Fallback MCP endpoint used by the generated CLI when the Project has no Typeship-hosted MCP endpoint. A hosted endpoint takes precedence over this URL.
+	MCPURL *Nullable[string] `json:"mcp_url,omitempty"`
+	// Repository in owner/name format that the generated CLI's init command offers for skill installation.
+	SkillsRepo *Nullable[string] `json:"skills_repo,omitempty"`
+}
+
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *CLIBehaviorInput) UnmarshalJSON(data []byte) error {
+	type plain CLIBehaviorInput
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["command_name"]) == "null" {
+		decoded.CommandName = NullableNull[string]()
+	}
+	if string(fields["changelog_url"]) == "null" {
+		decoded.ChangelogURL = NullableNull[string]()
+	}
+	if string(fields["support_url"]) == "null" {
+		decoded.SupportURL = NullableNull[string]()
+	}
+	if string(fields["mcp_url"]) == "null" {
+		decoded.MCPURL = NullableNull[string]()
+	}
+	if string(fields["skills_repo"]) == "null" {
+		decoded.SkillsRepo = NullableNull[string]()
+	}
+	*v = CLIBehaviorInput(decoded)
+	return nil
+}
+
+// ProjectResponse is an API model.
+type ProjectResponse struct {
+	ID     ProjectID `json:"id"`
+	Object string    `json:"object"`
+	Name   string    `json:"name"`
+	SpecID SpecID    `json:"spec_id"`
+	// Regenerate when the Spec or saved configuration changes. Enabled by default for new Projects. Set false to generate only when requested.
+	AutoGenerate bool `json:"auto_generate"`
+	// Shared defaults inherited by every Target. A Target's config overrides these defaults; GraphQL settings remain Spec-owned.
+	Config    *ProjectConfig `json:"config"`
+	CreatedAt DateTime       `json:"created_at"`
+	// When the project configuration last changed.
+	UpdatedAt DateTime  `json:"updated_at"`
+	RequestID RequestID `json:"request_id"`
+}
+
+// ProjectID is a generated API type.
+type ProjectID string
+
+// SpecID is a generated API type.
+type SpecID string
+
+// ProjectConfig is an API model. Shared generated-client and tooling behavior for a stored Project. Every Target inherits these defaults. Target.config is merged over them for one Target; top-level values replace defaults while cli, mcp, auth, readme, and package merge by field. GraphQL-only source settings live on the Project's Spec and are rejected in both stored config scopes.
+type ProjectConfig struct {
+	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
+	Globals []string `json:"globals,omitzero"`
+	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
+	Include []string `json:"include,omitzero"`
+	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
+	Exclude []string     `json:"exclude,omitzero"`
+	Retries *RetryTuning `json:"retries,omitempty"`
+	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
+	Pagination map[string]ProjectConfigPaginationValue `json:"pagination,omitzero"`
+	Naming     *NamingConfig                           `json:"naming,omitempty"`
+	Auth       *AuthenticationConfig                   `json:"auth,omitempty"`
+	CLI        *CLIBehavior                            `json:"cli,omitempty"`
+	MCP        *MCPBehavior                            `json:"mcp,omitempty"`
+	Readme     *ReadmeBehavior                         `json:"readme,omitempty"`
+	Package    *PackageBehavior                        `json:"package,omitempty"`
+	// The API's documentation site. Read through its llms.txt by the generated CLI's docs command, the MCP server's docs tools, and the package's AGENTS.md. Defaults to the Spec's externalDocs URL.
+	DocsURL *string `json:"docs_url,omitempty"`
+	// Exact llms.txt URL when the documentation site does not publish it at docs_url + /llms.txt.
+	DocsIndexURL *string `json:"docs_index_url,omitempty"`
+}
+
+// RetryTuning is an API model. Retry behavior. Top-level fields adjust every operation; operations maps operationId or "METHOD /path" keys to per-operation overrides.
+type RetryTuning struct {
+	MaxRetries *int64 `json:"max_retries,omitempty"`
+	// Replaces the default retryable set (408, 429, 500, 502, 503, 504).
+	Statuses       []int64 `json:"statuses,omitzero"`
+	InitialDelayMs *int64  `json:"initial_delay_ms,omitempty"`
+	MaxDelayMs     *int64  `json:"max_delay_ms,omitempty"`
+	// Also retry non-idempotent methods (POST/PATCH).
+	RetryNonIdempotent *bool `json:"retry_non_idempotent,omitempty"`
+	// Header the API reads an idempotency key from, such as Idempotency-Key. POST and PATCH operations that do not declare an idempotency key parameter send a new UUID in this header on each call, reuse it on every retry, and are retried like idempotent operations. Set it only when the API deduplicates requests on this header; otherwise a retried write can run twice. An empty string under operations turns it off for that operation.
+	IdempotencyHeader *string `json:"idempotency_header,omitempty"`
+	// Shorthand for max_retries 0.
+	Disabled   *bool                  `json:"disabled,omitempty"`
+	Operations map[string]RetryTuning `json:"operations,omitzero"`
+}
+
+// ProjectConfigPaginationValue is one of PaginationRule, bool.
+// Go has no sum types, so it holds the JSON as received and decodes on
+// request: type-switch on AsAny(), or call the As* accessor you expect.
+type ProjectConfigPaginationValue struct {
+	union json.RawMessage
+}
+
+// MarshalJSON writes the value as it was set or received.
+func (u ProjectConfigPaginationValue) MarshalJSON() ([]byte, error) {
+	if u.union == nil {
+		return []byte("null"), nil
+	}
+	return u.union, nil
+}
+
+// UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
+func (u *ProjectConfigPaginationValue) UnmarshalJSON(data []byte) error {
+	u.union = append(u.union[:0], data...)
+	return nil
+}
+
+// Raw returns the JSON exactly as received.
+func (u ProjectConfigPaginationValue) Raw() json.RawMessage {
+	return u.union
+}
+
+// AsPaginationRule decodes the value as PaginationRule.
+func (u ProjectConfigPaginationValue) AsPaginationRule() (PaginationRule, error) {
+	var v PaginationRule
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromPaginationRule sets the value to a PaginationRule.
+func (u *ProjectConfigPaginationValue) FromPaginationRule(v PaginationRule) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	return nil
+}
+
+// AsBool decodes the value as bool.
+func (u ProjectConfigPaginationValue) AsBool() (bool, error) {
+	var v bool
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromBool sets the value to a bool.
+func (u *ProjectConfigPaginationValue) FromBool(v bool) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	return nil
+}
+
+// AsAny decodes the value as the variant its JSON kind names, for a type
+// switch: an object is PaginationRule, a boolean is Bool. An
+// unset value or null is nil; any other JSON comes back raw (a
+// json.RawMessage).
+func (u ProjectConfigPaginationValue) AsAny() (any, error) {
+	if len(u.union) == 0 {
+		return nil, nil
+	}
+	switch jsonKind(u.union) {
+	case '{':
+		return u.AsPaginationRule()
+	case 't', 'f':
+		return u.AsBool()
+	case 'n':
+		return nil, nil
+	}
+	return u.union, nil
+}
+
+// PaginationRule is an API model.
+type PaginationRule struct {
+	Style *Style `json:"style,omitempty"`
+	// Response field holding the item array.
+	ItemsField      string  `json:"items_field"`
+	CursorParam     *string `json:"cursor_param,omitempty"`
+	NextCursorField *string `json:"next_cursor_field,omitempty"`
+	HasMoreField    *string `json:"has_more_field,omitempty"`
+	IDField         *string `json:"id_field,omitempty"`
+	PageParam       *string `json:"page_param,omitempty"`
+	OffsetParam     *string `json:"offset_param,omitempty"`
+	LimitParam      *string `json:"limit_param,omitempty"`
+}
+
+// NamingConfig is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
+type NamingConfig struct {
+	// The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
+	Operations map[string]string `json:"operations,omitzero"`
+	// New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
+	Resources map[string]string `json:"resources,omitzero"`
+	// Model names keyed by the schema's name in components.schemas: `{"customer": "Customer"}`. A chosen name is used exactly as written in every language.
+	Models map[string]string `json:"models,omitzero"`
+	// The client class name, such as `ParcelClient`. Used exactly as written in TypeScript and Python; Go clients are always named Client.
+	Client *string `json:"client,omitempty"`
+}
+
+// AuthenticationConfig is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.
+type AuthenticationConfig struct {
+	OauthServer *OAuthServer `json:"oauth_server,omitempty"`
+	// OAuth applications keyed by a stable name.
+	OauthApplications map[string]OAuthApplication `json:"oauth_applications,omitzero"`
+	// Default OAuth application used by generated products.
+	OauthApplication     *string               `json:"oauth_application,omitempty"`
+	IdentityVerification *IdentityVerification `json:"identity_verification,omitempty"`
+	// Base URL of a custom browser-approval backend implementing the start, status, and revoke contract. Used only when OAuth is not configured.
+	ApprovalURL *string `json:"approval_url,omitempty"`
+	// Authentication selections keyed by generated API environment name.
+	Environments map[string]AuthenticationEnvironment `json:"environments,omitzero"`
+	// Environment variables the generated CLI, MCP server, and SDK environment fallbacks read, keyed by security scheme name. A string names the token or key variable; a Basic scheme takes { username, password }. Wins over the scheme's x-typeship-env extension. Without either, names derive from the package and scheme.
+	CredentialVariables map[string]AuthenticationConfigCredentialVariablesValue `json:"credential_variables,omitzero"`
+	// Whether a parameter carries the operation's credential, keyed by operationId, "METHOD /path", or "*" for every operation, then by the parameter's wire name. true leaves the parameter out of generated signatures, CLI flags, and MCP tool input, because the configured credential already reaches the API; false keeps it. Wins over the parameter's x-typeship-credential extension and the generator's inference.
+	CredentialParameters map[string]map[string]bool `json:"credential_parameters,omitzero"`
+}
+
+// OAuthServer is an API model. Authorization-server metadata used by generated OAuth flows. Secrets and runtime credentials are never accepted here.
+type OAuthServer struct {
+	// Exact authorization-server issuer, including any tenant path.
+	Issuer *string `json:"issuer,omitempty"`
+	// Exact metadata URL when it cannot be derived from the issuer.
+	DiscoveryURL *string `json:"discovery_url,omitempty"`
+	// Authorization endpoint override.
+	AuthorizationURL *string `json:"authorization_url,omitempty"`
+	// Token endpoint override.
+	TokenURL *string `json:"token_url,omitempty"`
+	// Device-authorization endpoint override.
+	DeviceAuthorizationURL *string `json:"device_authorization_url,omitempty"`
+	// Default scopes requested during login.
+	Scopes []string `json:"scopes,omitzero"`
+	// Default audience included in authorization and token requests.
+	Audience *string `json:"audience,omitempty"`
+	// Protected API resource included in authorization and token requests.
+	Resource *string `json:"resource,omitempty"`
+}
+
+// OAuthApplication is an API model. OAuth application available to generated products. Public clients support interactive login; confidential clients support runtime-supplied machine credentials. Client secrets are never stored.
+type OAuthApplication struct {
+	// OAuth client identifier.
+	ClientID string `json:"client_id"`
+	// Interactive login method. Browser login uses Authorization Code with PKCE.
+	LoginMethod *LoginMethod `json:"login_method,omitempty"`
+	// How a runtime-supplied client secret is sent for machine grants.
+	ClientAuthMethod *ClientAuthMethod `json:"client_auth_method,omitempty"`
+	// Loopback callback URL for browser login.
+	RedirectURI *string `json:"redirect_uri,omitempty"`
+	// Provider parameter used to request an organization during browser login.
+	OrganizationParameter *OrganizationParameter `json:"organization_parameter,omitempty"`
+}
+
+// IdentityVerification is an API model. Authenticated identity read used to verify a login before it is saved. Operation is auto-detected when omitted or null. At least one of subject_field, account_field, or organization_field must be a non-null JSON Pointer. Null clears an individual mapping while another remains. Set identity_verification itself to null to remove the whole policy.
+type IdentityVerification struct {
+	// resource.method of a safe identity read with no required arguments.
+	Operation *string `json:"operation,omitempty"`
+	// JSON Pointer to the stable caller ID in the identity response.
+	SubjectField *string `json:"subject_field,omitempty"`
+	// JSON Pointer to the customer account ID.
+	AccountField *string `json:"account_field,omitempty"`
+	// JSON Pointer to the customer organization ID.
+	OrganizationField *string `json:"organization_field,omitempty"`
+}
+
+// AuthenticationEnvironment is an API model. OAuth application and request-value overrides for one named API environment.
+type AuthenticationEnvironment struct {
+	OauthApplication *string  `json:"oauth_application,omitempty"`
+	Scopes           []string `json:"scopes,omitzero"`
+	Audience         *string  `json:"audience,omitempty"`
+	Resource         *string  `json:"resource,omitempty"`
+}
+
+// AuthenticationConfigCredentialVariablesValue is one of string, BasicCredentialVariables.
+// Go has no sum types, so it holds the JSON as received and decodes on
+// request: type-switch on AsAny(), or call the As* accessor you expect.
+type AuthenticationConfigCredentialVariablesValue struct {
+	union json.RawMessage
+}
+
+// MarshalJSON writes the value as it was set or received.
+func (u AuthenticationConfigCredentialVariablesValue) MarshalJSON() ([]byte, error) {
+	if u.union == nil {
+		return []byte("null"), nil
+	}
+	return u.union, nil
+}
+
+// UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
+func (u *AuthenticationConfigCredentialVariablesValue) UnmarshalJSON(data []byte) error {
+	u.union = append(u.union[:0], data...)
 	return nil
 }
 
@@ -1528,7 +1897,6 @@ func (u *AuthenticationConfigCredentialVariablesValue) FromString(v string) erro
 		return err
 	}
 	u.union = encoded
-	u.err = nil
 	return nil
 }
 
@@ -1546,7 +1914,6 @@ func (u *AuthenticationConfigCredentialVariablesValue) FromBasicCredentialVariab
 		return err
 	}
 	u.union = encoded
-	u.err = nil
 	return nil
 }
 
@@ -1578,373 +1945,6 @@ type BasicCredentialVariables struct {
 // CLIBehavior is an API model. How the generated CLI behaves. Part of Config.
 type CLIBehavior struct {
 	// Command users run, independent of how the CLI is distributed.
-	CommandName *Nullable[string] `json:"command_name,omitempty"`
-	// Public HTTP(S) URL read by the optional changelog command in generated CLIs. Supports UTF-8 Markdown, plain text, and static HTML; embedded credentials are not allowed. Omit or clear to disable, then regenerate.
-	ChangelogURL *Nullable[string] `json:"changelog_url,omitempty"`
-	// Where the generated CLI's feedback command sends users. GitHub issues/new URLs get a prefilled title and environment details.
-	SupportURL *Nullable[string] `json:"support_url,omitempty"`
-	// Fallback MCP endpoint used by the generated CLI when the Project has no Typeship-hosted MCP endpoint. A hosted endpoint takes precedence over this URL.
-	MCPURL *Nullable[string] `json:"mcp_url,omitempty"`
-	// Repository in owner/name format that the generated CLI's init command offers for skill installation.
-	SkillsRepo *Nullable[string] `json:"skills_repo,omitempty"`
-}
-
-// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
-func (v *CLIBehavior) UnmarshalJSON(data []byte) error {
-	type plain CLIBehavior
-	decoded := plain(*v)
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	if string(fields["command_name"]) == "null" {
-		decoded.CommandName = NullableNull[string]()
-	}
-	if string(fields["changelog_url"]) == "null" {
-		decoded.ChangelogURL = NullableNull[string]()
-	}
-	if string(fields["support_url"]) == "null" {
-		decoded.SupportURL = NullableNull[string]()
-	}
-	if string(fields["mcp_url"]) == "null" {
-		decoded.MCPURL = NullableNull[string]()
-	}
-	if string(fields["skills_repo"]) == "null" {
-		decoded.SkillsRepo = NullableNull[string]()
-	}
-	*v = CLIBehavior(decoded)
-	return nil
-}
-
-// ProjectResponse is an API model.
-type ProjectResponse struct {
-	ID     ProjectID `json:"id"`
-	Object string    `json:"object"`
-	Name   string    `json:"name"`
-	SpecID SpecID    `json:"spec_id"`
-	// Regenerate when the Spec or saved configuration changes. Enabled by default for new Projects. Set false to generate only when requested.
-	AutoGenerate bool `json:"auto_generate"`
-	// Shared defaults inherited by every Target. A Target's config overrides these defaults; GraphQL settings remain Spec-owned.
-	Config    *ProjectConfigResponse `json:"config"`
-	CreatedAt DateTime               `json:"created_at"`
-	// When the project configuration last changed.
-	UpdatedAt DateTime  `json:"updated_at"`
-	RequestID RequestID `json:"request_id"`
-}
-
-// ProjectID is a generated API type.
-type ProjectID string
-
-// SpecID is a generated API type.
-type SpecID string
-
-// ProjectConfigResponse is an API model. Shared generated-client and tooling behavior for a stored Project. Every Target inherits these defaults. Target.config is merged over them for one Target; top-level values replace defaults while cli, mcp, auth, readme, and package merge by field. GraphQL-only source settings live on the Project's Spec and are rejected in both stored config scopes.
-type ProjectConfigResponse struct {
-	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
-	Globals []string `json:"globals,omitzero"`
-	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
-	Include []string `json:"include,omitzero"`
-	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string             `json:"exclude,omitzero"`
-	Retries *RetryTuningResponse `json:"retries,omitempty"`
-	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]ProjectConfigResponsePaginationValue `json:"pagination,omitzero"`
-	Naming     *NamingConfigResponse                           `json:"naming,omitempty"`
-	Auth       *AuthenticationConfigResponse                   `json:"auth,omitempty"`
-	CLI        *CLIBehaviorResponse                            `json:"cli,omitempty"`
-	MCP        *MCPBehaviorResponse                            `json:"mcp,omitempty"`
-	Readme     *ReadmeBehaviorResponse                         `json:"readme,omitempty"`
-	Package    *PackageBehaviorResponse                        `json:"package,omitempty"`
-	// The API's documentation site. Read through its llms.txt by the generated CLI's docs command, the MCP server's docs tools, and the package's AGENTS.md. Defaults to the Spec's externalDocs URL.
-	DocsURL *string `json:"docs_url,omitempty"`
-	// Exact llms.txt URL when the documentation site does not publish it at docs_url + /llms.txt.
-	DocsIndexURL *string `json:"docs_index_url,omitempty"`
-}
-
-// RetryTuningResponse is an API model. Retry behavior. Top-level fields adjust every operation; operations maps operationId or "METHOD /path" keys to per-operation overrides.
-type RetryTuningResponse struct {
-	MaxRetries *int64 `json:"max_retries,omitempty"`
-	// Replaces the default retryable set (408, 429, 500, 502, 503, 504).
-	Statuses       []int64 `json:"statuses,omitzero"`
-	InitialDelayMs *int64  `json:"initial_delay_ms,omitempty"`
-	MaxDelayMs     *int64  `json:"max_delay_ms,omitempty"`
-	// Also retry non-idempotent methods (POST/PATCH).
-	RetryNonIdempotent *bool `json:"retry_non_idempotent,omitempty"`
-	// Header the API reads an idempotency key from, such as Idempotency-Key. POST and PATCH operations that do not declare an idempotency key parameter send a new UUID in this header on each call, reuse it on every retry, and are retried like idempotent operations. Set it only when the API deduplicates requests on this header; otherwise a retried write can run twice. An empty string under operations turns it off for that operation.
-	IdempotencyHeader *string `json:"idempotency_header,omitempty"`
-	// Shorthand for max_retries 0.
-	Disabled   *bool                          `json:"disabled,omitempty"`
-	Operations map[string]RetryTuningResponse `json:"operations,omitzero"`
-}
-
-// ProjectConfigResponsePaginationValue is one of PaginationRuleResponse, bool.
-// Go has no sum types, so it holds the JSON as received and decodes on
-// request: type-switch on AsAny(), or call the As* accessor you expect.
-type ProjectConfigResponsePaginationValue struct {
-	union json.RawMessage
-}
-
-// MarshalJSON writes the value as it was set or received.
-func (u ProjectConfigResponsePaginationValue) MarshalJSON() ([]byte, error) {
-	if u.union == nil {
-		return []byte("null"), nil
-	}
-	return u.union, nil
-}
-
-// UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *ProjectConfigResponsePaginationValue) UnmarshalJSON(data []byte) error {
-	u.union = append(u.union[:0], data...)
-	return nil
-}
-
-// Raw returns the JSON exactly as received.
-func (u ProjectConfigResponsePaginationValue) Raw() json.RawMessage {
-	return u.union
-}
-
-// AsPaginationRuleResponse decodes the value as PaginationRuleResponse.
-func (u ProjectConfigResponsePaginationValue) AsPaginationRuleResponse() (PaginationRuleResponse, error) {
-	var v PaginationRuleResponse
-	err := json.Unmarshal(u.union, &v)
-	return v, err
-}
-
-// FromPaginationRuleResponse sets the value to a PaginationRuleResponse.
-func (u *ProjectConfigResponsePaginationValue) FromPaginationRuleResponse(v PaginationRuleResponse) error {
-	encoded, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	u.union = encoded
-	return nil
-}
-
-// AsBool decodes the value as bool.
-func (u ProjectConfigResponsePaginationValue) AsBool() (bool, error) {
-	var v bool
-	err := json.Unmarshal(u.union, &v)
-	return v, err
-}
-
-// FromBool sets the value to a bool.
-func (u *ProjectConfigResponsePaginationValue) FromBool(v bool) error {
-	encoded, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	u.union = encoded
-	return nil
-}
-
-// AsAny decodes the value as the variant its JSON kind names, for a type
-// switch: an object is PaginationRuleResponse, a boolean is Bool. An
-// unset value or null is nil; any other JSON comes back raw (a
-// json.RawMessage).
-func (u ProjectConfigResponsePaginationValue) AsAny() (any, error) {
-	if len(u.union) == 0 {
-		return nil, nil
-	}
-	switch jsonKind(u.union) {
-	case '{':
-		return u.AsPaginationRuleResponse()
-	case 't', 'f':
-		return u.AsBool()
-	case 'n':
-		return nil, nil
-	}
-	return u.union, nil
-}
-
-// PaginationRuleResponse is an API model.
-type PaginationRuleResponse struct {
-	Style *Style `json:"style,omitempty"`
-	// Response field holding the item array.
-	ItemsField      string  `json:"items_field"`
-	CursorParam     *string `json:"cursor_param,omitempty"`
-	NextCursorField *string `json:"next_cursor_field,omitempty"`
-	HasMoreField    *string `json:"has_more_field,omitempty"`
-	IDField         *string `json:"id_field,omitempty"`
-	PageParam       *string `json:"page_param,omitempty"`
-	OffsetParam     *string `json:"offset_param,omitempty"`
-	LimitParam      *string `json:"limit_param,omitempty"`
-}
-
-// NamingConfigResponse is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
-type NamingConfigResponse struct {
-	// The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
-	Operations map[string]string `json:"operations,omitzero"`
-	// New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
-	Resources map[string]string `json:"resources,omitzero"`
-	// Model names keyed by the schema's name in components.schemas: `{"customer": "Customer"}`. A chosen name is used exactly as written in every language.
-	Models map[string]string `json:"models,omitzero"`
-	// The client class name, such as `ParcelClient`. Used exactly as written in TypeScript and Python; Go clients are always named Client.
-	Client *string `json:"client,omitempty"`
-}
-
-// AuthenticationConfigResponse is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.
-type AuthenticationConfigResponse struct {
-	OauthServer *OAuthServerResponse `json:"oauth_server,omitempty"`
-	// OAuth applications keyed by a stable name.
-	OauthApplications map[string]OAuthApplicationResponse `json:"oauth_applications,omitzero"`
-	// Default OAuth application used by generated products.
-	OauthApplication     *string                       `json:"oauth_application,omitempty"`
-	IdentityVerification *IdentityVerificationResponse `json:"identity_verification,omitempty"`
-	// Base URL of a custom browser-approval backend implementing the start, status, and revoke contract. Used only when OAuth is not configured.
-	ApprovalURL *string `json:"approval_url,omitempty"`
-	// Authentication selections keyed by generated API environment name.
-	Environments map[string]AuthenticationEnvironmentResponse `json:"environments,omitzero"`
-	// Environment variables the generated CLI, MCP server, and SDK environment fallbacks read, keyed by security scheme name. A string names the token or key variable; a Basic scheme takes { username, password }. Wins over the scheme's x-typeship-env extension. Without either, names derive from the package and scheme.
-	CredentialVariables map[string]AuthenticationConfigResponseCredentialVariablesValue `json:"credential_variables,omitzero"`
-	// Whether a parameter carries the operation's credential, keyed by operationId, "METHOD /path", or "*" for every operation, then by the parameter's wire name. true leaves the parameter out of generated signatures, CLI flags, and MCP tool input, because the configured credential already reaches the API; false keeps it. Wins over the parameter's x-typeship-credential extension and the generator's inference.
-	CredentialParameters map[string]map[string]bool `json:"credential_parameters,omitzero"`
-}
-
-// OAuthServerResponse is an API model. Authorization-server metadata used by generated OAuth flows. Secrets and runtime credentials are never accepted here.
-type OAuthServerResponse struct {
-	// Exact authorization-server issuer, including any tenant path.
-	Issuer *string `json:"issuer,omitempty"`
-	// Exact metadata URL when it cannot be derived from the issuer.
-	DiscoveryURL *string `json:"discovery_url,omitempty"`
-	// Authorization endpoint override.
-	AuthorizationURL *string `json:"authorization_url,omitempty"`
-	// Token endpoint override.
-	TokenURL *string `json:"token_url,omitempty"`
-	// Device-authorization endpoint override.
-	DeviceAuthorizationURL *string `json:"device_authorization_url,omitempty"`
-	// Default scopes requested during login.
-	Scopes []string `json:"scopes,omitzero"`
-	// Default audience included in authorization and token requests.
-	Audience *string `json:"audience,omitempty"`
-	// Protected API resource included in authorization and token requests.
-	Resource *string `json:"resource,omitempty"`
-}
-
-// OAuthApplicationResponse is an API model. OAuth application available to generated products. Public clients support interactive login; confidential clients support runtime-supplied machine credentials. Client secrets are never stored.
-type OAuthApplicationResponse struct {
-	// OAuth client identifier.
-	ClientID string `json:"client_id"`
-	// Interactive login method. Browser login uses Authorization Code with PKCE.
-	LoginMethod *LoginMethod `json:"login_method,omitempty"`
-	// How a runtime-supplied client secret is sent for machine grants.
-	ClientAuthMethod *ClientAuthMethod `json:"client_auth_method,omitempty"`
-	// Loopback callback URL for browser login.
-	RedirectURI *string `json:"redirect_uri,omitempty"`
-	// Provider parameter used to request an organization during browser login.
-	OrganizationParameter *OrganizationParameter `json:"organization_parameter,omitempty"`
-}
-
-// IdentityVerificationResponse is an API model. Authenticated identity read used to verify a login before it is saved. Operation is auto-detected when omitted or null. At least one of subject_field, account_field, or organization_field must be a non-null JSON Pointer. Null clears an individual mapping while another remains. Set identity_verification itself to null to remove the whole policy.
-type IdentityVerificationResponse struct {
-	// resource.method of a safe identity read with no required arguments.
-	Operation *string `json:"operation,omitempty"`
-	// JSON Pointer to the stable caller ID in the identity response.
-	SubjectField *string `json:"subject_field,omitempty"`
-	// JSON Pointer to the customer account ID.
-	AccountField *string `json:"account_field,omitempty"`
-	// JSON Pointer to the customer organization ID.
-	OrganizationField *string `json:"organization_field,omitempty"`
-}
-
-// AuthenticationEnvironmentResponse is an API model. OAuth application and request-value overrides for one named API environment.
-type AuthenticationEnvironmentResponse struct {
-	OauthApplication *string  `json:"oauth_application,omitempty"`
-	Scopes           []string `json:"scopes,omitzero"`
-	Audience         *string  `json:"audience,omitempty"`
-	Resource         *string  `json:"resource,omitempty"`
-}
-
-// AuthenticationConfigResponseCredentialVariablesValue is one of string, BasicCredentialVariablesResponse.
-// Go has no sum types, so it holds the JSON as received and decodes on
-// request: type-switch on AsAny(), or call the As* accessor you expect.
-type AuthenticationConfigResponseCredentialVariablesValue struct {
-	union json.RawMessage
-}
-
-// MarshalJSON writes the value as it was set or received.
-func (u AuthenticationConfigResponseCredentialVariablesValue) MarshalJSON() ([]byte, error) {
-	if u.union == nil {
-		return []byte("null"), nil
-	}
-	return u.union, nil
-}
-
-// UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *AuthenticationConfigResponseCredentialVariablesValue) UnmarshalJSON(data []byte) error {
-	u.union = append(u.union[:0], data...)
-	return nil
-}
-
-// Raw returns the JSON exactly as received.
-func (u AuthenticationConfigResponseCredentialVariablesValue) Raw() json.RawMessage {
-	return u.union
-}
-
-// AsString decodes the value as string.
-func (u AuthenticationConfigResponseCredentialVariablesValue) AsString() (string, error) {
-	var v string
-	err := json.Unmarshal(u.union, &v)
-	return v, err
-}
-
-// FromString sets the value to a string.
-func (u *AuthenticationConfigResponseCredentialVariablesValue) FromString(v string) error {
-	encoded, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	u.union = encoded
-	return nil
-}
-
-// AsBasicCredentialVariablesResponse decodes the value as BasicCredentialVariablesResponse.
-func (u AuthenticationConfigResponseCredentialVariablesValue) AsBasicCredentialVariablesResponse() (BasicCredentialVariablesResponse, error) {
-	var v BasicCredentialVariablesResponse
-	err := json.Unmarshal(u.union, &v)
-	return v, err
-}
-
-// FromBasicCredentialVariablesResponse sets the value to a BasicCredentialVariablesResponse.
-func (u *AuthenticationConfigResponseCredentialVariablesValue) FromBasicCredentialVariablesResponse(v BasicCredentialVariablesResponse) error {
-	encoded, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	u.union = encoded
-	return nil
-}
-
-// AsAny decodes the value as the variant its JSON kind names, for a type
-// switch: a string is String, an object is BasicCredentialVariablesResponse. An
-// unset value or null is nil; any other JSON comes back raw (a
-// json.RawMessage).
-func (u AuthenticationConfigResponseCredentialVariablesValue) AsAny() (any, error) {
-	if len(u.union) == 0 {
-		return nil, nil
-	}
-	switch jsonKind(u.union) {
-	case '"':
-		return u.AsString()
-	case '{':
-		return u.AsBasicCredentialVariablesResponse()
-	case 'n':
-		return nil, nil
-	}
-	return u.union, nil
-}
-
-// BasicCredentialVariablesResponse is an API model. Environment variable names for a Basic security scheme's username and password.
-type BasicCredentialVariablesResponse struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-}
-
-// CLIBehaviorResponse is an API model. How the generated CLI behaves. Part of Config.
-type CLIBehaviorResponse struct {
-	// Command users run, independent of how the CLI is distributed.
 	CommandName *string `json:"command_name,omitempty"`
 	// Public HTTP(S) URL read by the optional changelog command in generated CLIs. Supports UTF-8 Markdown, plain text, and static HTML; embedded credentials are not allowed. Omit or clear to disable, then regenerate.
 	ChangelogURL *string `json:"changelog_url,omitempty"`
@@ -1956,12 +1956,12 @@ type CLIBehaviorResponse struct {
 	SkillsRepo *string `json:"skills_repo,omitempty"`
 }
 
-// MCPBehaviorResponse is an API model. How generated MCP servers and the Typeship-hosted endpoint behave. Part of Config.
-type MCPBehaviorResponse struct {
+// MCPBehavior is an API model. How generated MCP servers and the Typeship-hosted endpoint behave. Part of Config.
+type MCPBehavior struct {
 	// Stable official MCP registry name, independent of the server runtime.
 	RegistryName *string `json:"registry_name,omitempty"`
 	// Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
-	Access *MCPBehaviorResponseAccess `json:"access,omitempty"`
+	Access *MCPBehaviorAccess `json:"access,omitempty"`
 	// MCP tool shape. meta collapses per-operation tools into search_docs, read_docs, and execute so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.
 	ToolMode *ToolMode `json:"tool_mode,omitempty"`
 	// Guidance appended to the MCP server's instructions, which agents read once when they connect (server/discover): what to call first, conventions the spec does not state, what not to do. Carried by the package's server and the hosted endpoint alike.
@@ -1969,11 +1969,11 @@ type MCPBehaviorResponse struct {
 	// Hand-written MCP tool descriptions keyed by operationId or "METHOD /path". Each replaces the text typeship derives for that operation (summary, first sentence, method and path, deprecation and auth notes). For flows the spec cannot describe, such as a multi-step upload. Keys that match no operation are reported as generation warnings.
 	ToolDescriptions map[string]string `json:"tool_descriptions,omitzero"`
 	// Exact name-or-ID resolver overrides keyed first by the target operationId or "METHOD /path", then by its wire argument name. A resolver names one read collection operation plus 1-4 item fields to match case-insensitively; false opts that argument out of strict inference.
-	ReferenceResolvers map[string]map[string]MCPBehaviorResponseReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
+	ReferenceResolvers map[string]map[string]MCPBehaviorReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
 }
 
-// MCPBehaviorResponseAccess is an API model. Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
-type MCPBehaviorResponseAccess struct {
+// MCPBehaviorAccess is an API model. Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
+type MCPBehaviorAccess struct {
 	// Exact issuer allowed to sign MCP connection tokens.
 	Issuer string `json:"issuer"`
 	// Canonical public URL of the self-hosted MCP endpoint that connection tokens must target.
@@ -1984,16 +1984,16 @@ type MCPBehaviorResponseAccess struct {
 	Scopes []string `json:"scopes,omitzero"`
 }
 
-// MCPBehaviorResponseReferenceResolversValueValue is one of bool, ReferenceResolverResponse.
+// MCPBehaviorReferenceResolversValueValue is one of bool, ReferenceResolver.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
-type MCPBehaviorResponseReferenceResolversValueValue struct {
+type MCPBehaviorReferenceResolversValueValue struct {
 	union json.RawMessage
 }
 
 // MarshalJSON writes the value as it was set or received.
-func (u MCPBehaviorResponseReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
+func (u MCPBehaviorReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -2001,25 +2001,25 @@ func (u MCPBehaviorResponseReferenceResolversValueValue) MarshalJSON() ([]byte, 
 }
 
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *MCPBehaviorResponseReferenceResolversValueValue) UnmarshalJSON(data []byte) error {
+func (u *MCPBehaviorReferenceResolversValueValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
 	return nil
 }
 
 // Raw returns the JSON exactly as received.
-func (u MCPBehaviorResponseReferenceResolversValueValue) Raw() json.RawMessage {
+func (u MCPBehaviorReferenceResolversValueValue) Raw() json.RawMessage {
 	return u.union
 }
 
 // AsBool decodes the value as bool.
-func (u MCPBehaviorResponseReferenceResolversValueValue) AsBool() (bool, error) {
+func (u MCPBehaviorReferenceResolversValueValue) AsBool() (bool, error) {
 	var v bool
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
 // FromBool sets the value to a bool.
-func (u *MCPBehaviorResponseReferenceResolversValueValue) FromBool(v bool) error {
+func (u *MCPBehaviorReferenceResolversValueValue) FromBool(v bool) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -2028,15 +2028,15 @@ func (u *MCPBehaviorResponseReferenceResolversValueValue) FromBool(v bool) error
 	return nil
 }
 
-// AsReferenceResolverResponse decodes the value as ReferenceResolverResponse.
-func (u MCPBehaviorResponseReferenceResolversValueValue) AsReferenceResolverResponse() (ReferenceResolverResponse, error) {
-	var v ReferenceResolverResponse
+// AsReferenceResolver decodes the value as ReferenceResolver.
+func (u MCPBehaviorReferenceResolversValueValue) AsReferenceResolver() (ReferenceResolver, error) {
+	var v ReferenceResolver
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromReferenceResolverResponse sets the value to a ReferenceResolverResponse.
-func (u *MCPBehaviorResponseReferenceResolversValueValue) FromReferenceResolverResponse(v ReferenceResolverResponse) error {
+// FromReferenceResolver sets the value to a ReferenceResolver.
+func (u *MCPBehaviorReferenceResolversValueValue) FromReferenceResolver(v ReferenceResolver) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -2045,8 +2045,8 @@ func (u *MCPBehaviorResponseReferenceResolversValueValue) FromReferenceResolverR
 	return nil
 }
 
-// ReferenceResolverResponse is an API model. Resolves a name to an ID by matching item fields from one read collection operation.
-type ReferenceResolverResponse struct {
+// ReferenceResolver is an API model. Resolves a name to an ID by matching item fields from one read collection operation.
+type ReferenceResolver struct {
 	// OperationId, "METHOD /path", MCP tool name, or dotted resource.method of the list operation.
 	Via string `json:"via"`
 	// Item fields compared exactly and case-insensitively, such as name, slug, key, or email.
@@ -2055,14 +2055,14 @@ type ReferenceResolverResponse struct {
 	ID *string `json:"id,omitempty"`
 }
 
-// ReadmeBehaviorResponse is an API model. Generated README behavior. Part of Config.
-type ReadmeBehaviorResponse struct {
+// ReadmeBehavior is an API model. Generated README behavior. Part of Config.
+type ReadmeBehavior struct {
 	// operationId or "METHOD /path" to feature as the README's first API call. It must be present in the generated package and callable with no required input beyond path placeholders. Missing or unsuitable choices produce a warning and use the automatic example.
 	QuickstartOperation *string `json:"quickstart_operation,omitempty"`
 }
 
-// PackageBehaviorResponse is an API model. Published-package metadata the API spec does not own. Repository is derived from each destination.
-type PackageBehaviorResponse struct {
+// PackageBehavior is an API model. Published-package metadata the API spec does not own. Repository is derived from each destination.
+type PackageBehavior struct {
 	// The API's name as generated READMEs, AGENTS.md, package descriptions, and help text show it, such as "Parcel" for a Spec titled "Parcel - Public API". Display only: package, client, and command names still come from the Spec. Defaults to the Spec title with common noise removed ("Parcel - API" shows as Parcel).
 	Title *string `json:"title,omitempty"`
 	// Homepage written into registry metadata.
@@ -2103,11 +2103,10 @@ type Project struct {
 	// Regenerate when the Spec or saved configuration changes. Enabled by default for new Projects. Set false to generate only when requested.
 	AutoGenerate bool `json:"auto_generate"`
 	// Shared defaults inherited by every Target. A Target's config overrides these defaults; GraphQL settings remain Spec-owned.
-	Config    *ProjectConfigResponse `json:"config"`
-	CreatedAt DateTime               `json:"created_at"`
+	Config    *ProjectConfig `json:"config"`
+	CreatedAt DateTime       `json:"created_at"`
 	// When the project configuration last changed.
-	UpdatedAt DateTime   `json:"updated_at"`
-	RequestID *RequestID `json:"request_id,omitempty"`
+	UpdatedAt DateTime `json:"updated_at"`
 }
 
 // UpdateProjectRequest is an API model.
@@ -2115,7 +2114,7 @@ type UpdateProjectRequest struct {
 	Name         *string `json:"name,omitempty"`
 	AutoGenerate *bool   `json:"auto_generate,omitempty"`
 	// Replaces the Project's shared Target defaults. Send null to clear them.
-	Config *Nullable[ProjectConfig] `json:"config,omitempty"`
+	Config *Nullable[ProjectConfigInput] `json:"config,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -2130,7 +2129,7 @@ func (v *UpdateProjectRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if string(fields["config"]) == "null" {
-		decoded.Config = NullableNull[ProjectConfig]()
+		decoded.Config = NullableNull[ProjectConfigInput]()
 	}
 	*v = UpdateProjectRequest(decoded)
 	return nil
@@ -2153,8 +2152,9 @@ type GenerateProjectRequest struct {
 // TargetID is a generated API type.
 type TargetID string
 
-// GenerationBatch is an API model. One Generation per selected Target. Retrieve each Generation for current status and generated files.
+// GenerationBatch is an API model. One Generation per selected Target, as one complete list with no further pages. Retrieve each Generation for current status and generated files.
 type GenerationBatch struct {
+	Object    ListObject   `json:"object"`
 	Data      []Generation `json:"data"`
 	RequestID RequestID    `json:"request_id"`
 }
@@ -2373,17 +2373,16 @@ type SpecList struct {
 
 // Spec is an API model.
 type Spec struct {
-	ID               SpecID                   `json:"id"`
-	Object           string                   `json:"object"`
-	ProjectID        ProjectID                `json:"project_id"`
-	Source           SpecSource               `json:"source"`
-	Format           *Format                  `json:"format"`
-	Patches          []SpecPatchResponse      `json:"patches"`
-	Graphql          *GraphqlSettingsResponse `json:"graphql"`
-	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
-	CreatedAt        DateTime                 `json:"created_at"`
-	UpdatedAt        DateTime                 `json:"updated_at"`
-	RequestID        *RequestID               `json:"request_id,omitempty"`
+	ID               SpecID           `json:"id"`
+	Object           string           `json:"object"`
+	ProjectID        ProjectID        `json:"project_id"`
+	Source           SpecSource       `json:"source"`
+	Format           *Format          `json:"format"`
+	Patches          []SpecPatch      `json:"patches"`
+	Graphql          *GraphqlSettings `json:"graphql"`
+	RevisionLatestID *SpecRevisionID  `json:"revision_latest_id"`
+	CreatedAt        DateTime         `json:"created_at"`
+	UpdatedAt        DateTime         `json:"updated_at"`
 }
 
 // SpecSource is one of URLSpecSource, RepositorySpecSource — The single source of truth for where a Project's Spec lives.
@@ -2516,8 +2515,8 @@ const (
 	FormatGraphql Format = "graphql"
 )
 
-// SpecPatchResponse is an API model. A fix applied to the resolved Spec before generation. Paths are JSON Pointers into the document. A patch whose target no longer exists is skipped and reported as a warning on the generation, never silently.
-type SpecPatchResponse struct {
+// SpecPatch is an API model. A fix applied to the resolved Spec before generation. Paths are JSON Pointers into the document. A patch whose target no longer exists is skipped and reported as a warning on the generation, never silently.
+type SpecPatch struct {
 	Op Op `json:"op"`
 	// JSON-Pointer-style path. Pattern segments enable bulk fixes: * (any child), ** (any depth), [key=value] (filter), e.g. /paths/**/parameters/[name=account_id]/schema/type. Renaming a schema under /components/schemas also rewrites its $refs.
 	Path string `json:"path"`
@@ -2528,12 +2527,12 @@ type SpecPatchResponse struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
-// GraphqlSettingsResponse is an API model. What a GraphQL schema cannot say about itself. Ignored for OpenAPI specs.
-type GraphqlSettingsResponse struct {
+// GraphqlSettings is an API model. What a GraphQL schema cannot say about itself. Ignored for OpenAPI specs.
+type GraphqlSettings struct {
 	// The URL every request is POSTed to; the generated client's default baseUrl. Defaults to the URL the schema was fetched from. Without either, baseUrl is a required client option.
 	Endpoint *string `json:"endpoint,omitempty"`
 	// Named endpoints (sandbox, production). Each becomes a client environment; the first is the default unless endpoint is set.
-	Environments []GraphqlSettingsResponseEnvironmentsItem `json:"environments,omitzero"`
+	Environments []GraphqlSettingsEnvironmentsItem `json:"environments,omitzero"`
 	// How requests authenticate. bearer sends Authorization: Bearer; basic is for key-pair APIs (public key as username, private key as password); basic_api_key sends one API key as the Basic-auth username with an empty password; api_key sends a header named by api_key_header; api_key_or_bearer sends a key in api_key_header (Authorization for a raw key) and also accepts an OAuth access token as Authorization: Bearer; none generates no auth option.
 	Auth *Auth `json:"auth,omitempty"`
 	// Header carrying the key when auth is api_key or api_key_or_bearer. Required for those modes; Typeship does not invent a vendor-specific header name.
@@ -2548,34 +2547,34 @@ type GraphqlSettingsResponse struct {
 	PageSize *int64 `json:"page_size,omitempty"`
 }
 
-// GraphqlSettingsResponseEnvironmentsItem is an API model.
-type GraphqlSettingsResponseEnvironmentsItem struct {
+// GraphqlSettingsEnvironmentsItem is an API model.
+type GraphqlSettingsEnvironmentsItem struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
 }
 
 // SpecResponse is an API model.
 type SpecResponse struct {
-	ID               SpecID                   `json:"id"`
-	Object           string                   `json:"object"`
-	ProjectID        ProjectID                `json:"project_id"`
-	Source           SpecSource               `json:"source"`
-	Format           *Format                  `json:"format"`
-	Patches          []SpecPatchResponse      `json:"patches"`
-	Graphql          *GraphqlSettingsResponse `json:"graphql"`
-	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
-	CreatedAt        DateTime                 `json:"created_at"`
-	UpdatedAt        DateTime                 `json:"updated_at"`
-	RequestID        RequestID                `json:"request_id"`
+	ID               SpecID           `json:"id"`
+	Object           string           `json:"object"`
+	ProjectID        ProjectID        `json:"project_id"`
+	Source           SpecSource       `json:"source"`
+	Format           *Format          `json:"format"`
+	Patches          []SpecPatch      `json:"patches"`
+	Graphql          *GraphqlSettings `json:"graphql"`
+	RevisionLatestID *SpecRevisionID  `json:"revision_latest_id"`
+	CreatedAt        DateTime         `json:"created_at"`
+	UpdatedAt        DateTime         `json:"updated_at"`
+	RequestID        RequestID        `json:"request_id"`
 }
 
 // SpecUpdateRequest is an API model. Omitted fields remain unchanged. Supplied objects and arrays replace the whole field. URL source headers are preserved when the URL is unchanged and headers are omitted; null or empty headers clear them.
 type SpecUpdateRequest struct {
 	Source *SpecSourceInput `json:"source,omitempty"`
 	// Replace all patches in order. An empty array removes every patch; null is invalid.
-	Patches []SpecPatch `json:"patches,omitzero"`
+	Patches []SpecPatchInput `json:"patches,omitzero"`
 	// Replace all GraphQL settings. Null or an empty object clears them.
-	Graphql *Nullable[GraphqlSettings] `json:"graphql,omitempty"`
+	Graphql *Nullable[GraphqlSettingsInput] `json:"graphql,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -2590,7 +2589,7 @@ func (v *SpecUpdateRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if string(fields["graphql"]) == "null" {
-		decoded.Graphql = NullableNull[GraphqlSettings]()
+		decoded.Graphql = NullableNull[GraphqlSettingsInput]()
 	}
 	*v = SpecUpdateRequest(decoded)
 	return nil
@@ -2598,17 +2597,17 @@ func (v *SpecUpdateRequest) UnmarshalJSON(data []byte) error {
 
 // SpecWriteResponse is an API model. The saved Spec and the Generations this write queued.
 type SpecWriteResponse struct {
-	ID               SpecID                   `json:"id"`
-	Object           string                   `json:"object"`
-	ProjectID        ProjectID                `json:"project_id"`
-	Source           SpecSource               `json:"source"`
-	Format           *Format                  `json:"format"`
-	Patches          []SpecPatchResponse      `json:"patches"`
-	Graphql          *GraphqlSettingsResponse `json:"graphql"`
-	RevisionLatestID *SpecRevisionID          `json:"revision_latest_id"`
-	CreatedAt        DateTime                 `json:"created_at"`
-	UpdatedAt        DateTime                 `json:"updated_at"`
-	RequestID        RequestID                `json:"request_id"`
+	ID               SpecID           `json:"id"`
+	Object           string           `json:"object"`
+	ProjectID        ProjectID        `json:"project_id"`
+	Source           SpecSource       `json:"source"`
+	Format           *Format          `json:"format"`
+	Patches          []SpecPatch      `json:"patches"`
+	Graphql          *GraphqlSettings `json:"graphql"`
+	RevisionLatestID *SpecRevisionID  `json:"revision_latest_id"`
+	CreatedAt        DateTime         `json:"created_at"`
+	UpdatedAt        DateTime         `json:"updated_at"`
+	RequestID        RequestID        `json:"request_id"`
 	// The Generations that will apply this write, one per affected active Target. A Target with a queued or running Generation reuses it. Empty when the write queued nothing. Get each with getGeneration.
 	GenerationIDs []GenerationID `json:"generation_ids"`
 }
@@ -2639,7 +2638,6 @@ type SpecRevision struct {
 	// Origin recorded when this immutable revision was created.
 	Source    *SpecRevisionSource `json:"source"`
 	CreatedAt DateTime            `json:"created_at"`
-	RequestID *RequestID          `json:"request_id,omitempty"`
 }
 
 // SpecRevisionSource is one of URLSpecRevisionSource, RepositorySpecRevisionSource.
@@ -2845,15 +2843,15 @@ const (
 
 // TargetCreateRequest is an API model.
 type TargetCreateRequest struct {
-	ProjectID      ProjectID       `json:"project_id"`
-	Name           string          `json:"name"`
-	Type           TargetType      `json:"type"`
-	Status         *Status         `json:"status,omitempty"`
-	ReleaseChannel *ReleaseChannel `json:"release_channel,omitempty"`
-	Checks         *TargetChecks   `json:"checks,omitempty"`
+	ProjectID      ProjectID          `json:"project_id"`
+	Name           string             `json:"name"`
+	Type           TargetType         `json:"type"`
+	Status         *Status            `json:"status,omitempty"`
+	ReleaseChannel *ReleaseChannel    `json:"release_channel,omitempty"`
+	Checks         *TargetChecksInput `json:"checks,omitempty"`
 	// Target-specific overrides merged over Project.config. GraphQL settings are rejected here and belong to the Spec.
-	Config     *Nullable[TargetConfig] `json:"config,omitempty"`
-	Deliveries []DeliveryInput         `json:"deliveries,omitzero"`
+	Config     *Nullable[TargetConfigInput] `json:"config,omitempty"`
+	Deliveries []DeliveryInput              `json:"deliveries,omitzero"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -2868,7 +2866,7 @@ func (v *TargetCreateRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if string(fields["config"]) == "null" {
-		decoded.Config = NullableNull[TargetConfig]()
+		decoded.Config = NullableNull[TargetConfigInput]()
 	}
 	*v = TargetCreateRequest(decoded)
 	return nil
@@ -2887,10 +2885,10 @@ type TargetResponse struct {
 	// Read-only version of the Target's latest release, or null before its first release. Publishing status is separate; inspect the release for its results.
 	VersionCurrent *string `json:"version_current"`
 	// The Target's open Draft. After a merge it names the next Draft.
-	DraftID DraftID              `json:"draft_id"`
-	Checks  TargetChecksResponse `json:"checks"`
+	DraftID DraftID      `json:"draft_id"`
+	Checks  TargetChecks `json:"checks"`
 	// Target-specific overrides merged over Project.config. GraphQL settings are Spec-owned and never appear here.
-	Config *TargetConfigResponse `json:"config"`
+	Config *TargetConfig `json:"config"`
 	// At most one repository and one hosted MCP Delivery.
 	Deliveries []Delivery `json:"deliveries"`
 	CreatedAt  DateTime   `json:"created_at"`
@@ -2901,51 +2899,51 @@ type TargetResponse struct {
 // DraftID is a generated API type.
 type DraftID string
 
-// TargetChecksResponse is an API model. Required checks run against the code in the Draft. Generated checks and customer commands share one reproducible workflow; repository_required names existing repository checks. Supplying checks replaces all settings. Omitted generated restores build, package, and public_entrypoint; omitted repository_required and customer restore empty lists. An empty object restores these defaults. An empty array clears the corresponding list.
-type TargetChecksResponse struct {
-	Generated          []Generated                        `json:"generated,omitzero"`
-	RepositoryRequired []string                           `json:"repository_required,omitzero"`
-	Customer           []TargetChecksResponseCustomerItem `json:"customer,omitzero"`
+// TargetChecks is an API model. Required checks run against the code in the Draft. Generated checks and customer commands share one reproducible workflow; repository_required names existing repository checks. Supplying checks replaces all settings. Omitted generated restores build, package, and public_entrypoint; omitted repository_required and customer restore empty lists. An empty object restores these defaults. An empty array clears the corresponding list.
+type TargetChecks struct {
+	Generated          []Generated                `json:"generated,omitzero"`
+	RepositoryRequired []string                   `json:"repository_required,omitzero"`
+	Customer           []TargetChecksCustomerItem `json:"customer,omitzero"`
 }
 
-// TargetChecksResponseCustomerItem is an API model.
-type TargetChecksResponseCustomerItem struct {
+// TargetChecksCustomerItem is an API model.
+type TargetChecksCustomerItem struct {
 	Name    string `json:"name"`
 	Command string `json:"command"`
 }
 
-// TargetConfigResponse is an API model. Target-specific generation and delivery overrides. Authentication may only select a Project-owned OAuth application. OAuth server metadata, applications, and identity policy remain Project-owned. Self-hosted MCP access may be overridden for a Target-specific deployment.
-type TargetConfigResponse struct {
+// TargetConfig is an API model. Target-specific generation and delivery overrides. Authentication may only select a Project-owned OAuth application. OAuth server metadata, applications, and identity policy remain Project-owned. Self-hosted MCP access may be overridden for a Target-specific deployment.
+type TargetConfig struct {
 	// Wire names of query/header parameters that become settable once on the generated client and auto-apply to every operation that accepts them; per-call values win. Names that match nothing are reported as generation warnings.
 	Globals []string `json:"globals,omitzero"`
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
 	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string             `json:"exclude,omitzero"`
-	Retries *RetryTuningResponse `json:"retries,omitempty"`
+	Exclude []string     `json:"exclude,omitzero"`
+	Retries *RetryTuning `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
-	Pagination map[string]TargetConfigResponsePaginationValue `json:"pagination,omitzero"`
-	Naming     *NamingConfigResponse                          `json:"naming,omitempty"`
-	Auth       *TargetAuthenticationConfigResponse            `json:"auth,omitempty"`
-	CLI        *TargetCLIBehaviorResponse                     `json:"cli,omitempty"`
-	MCP        *MCPBehaviorResponse                           `json:"mcp,omitempty"`
-	Readme     *ReadmeBehaviorResponse                        `json:"readme,omitempty"`
-	Package    *PackageBehaviorResponse                       `json:"package,omitempty"`
+	Pagination map[string]TargetConfigPaginationValue `json:"pagination,omitzero"`
+	Naming     *NamingConfig                          `json:"naming,omitempty"`
+	Auth       *TargetAuthenticationConfig            `json:"auth,omitempty"`
+	CLI        *TargetCLIBehavior                     `json:"cli,omitempty"`
+	MCP        *MCPBehavior                           `json:"mcp,omitempty"`
+	Readme     *ReadmeBehavior                        `json:"readme,omitempty"`
+	Package    *PackageBehavior                       `json:"package,omitempty"`
 	// The API's documentation site. Read through its llms.txt by the generated CLI's docs command, the MCP server's docs tools, and the package's AGENTS.md. Defaults to the Spec's externalDocs URL.
 	DocsURL *string `json:"docs_url,omitempty"`
 	// Exact llms.txt URL when the documentation site does not publish it at docs_url + /llms.txt.
 	DocsIndexURL *string `json:"docs_index_url,omitempty"`
 }
 
-// TargetConfigResponsePaginationValue is one of PaginationRuleResponse, bool.
+// TargetConfigPaginationValue is one of PaginationRule, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: type-switch on AsAny(), or call the As* accessor you expect.
-type TargetConfigResponsePaginationValue struct {
+type TargetConfigPaginationValue struct {
 	union json.RawMessage
 }
 
 // MarshalJSON writes the value as it was set or received.
-func (u TargetConfigResponsePaginationValue) MarshalJSON() ([]byte, error) {
+func (u TargetConfigPaginationValue) MarshalJSON() ([]byte, error) {
 	if u.union == nil {
 		return []byte("null"), nil
 	}
@@ -2953,25 +2951,25 @@ func (u TargetConfigResponsePaginationValue) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *TargetConfigResponsePaginationValue) UnmarshalJSON(data []byte) error {
+func (u *TargetConfigPaginationValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
 	return nil
 }
 
 // Raw returns the JSON exactly as received.
-func (u TargetConfigResponsePaginationValue) Raw() json.RawMessage {
+func (u TargetConfigPaginationValue) Raw() json.RawMessage {
 	return u.union
 }
 
-// AsPaginationRuleResponse decodes the value as PaginationRuleResponse.
-func (u TargetConfigResponsePaginationValue) AsPaginationRuleResponse() (PaginationRuleResponse, error) {
-	var v PaginationRuleResponse
+// AsPaginationRule decodes the value as PaginationRule.
+func (u TargetConfigPaginationValue) AsPaginationRule() (PaginationRule, error) {
+	var v PaginationRule
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromPaginationRuleResponse sets the value to a PaginationRuleResponse.
-func (u *TargetConfigResponsePaginationValue) FromPaginationRuleResponse(v PaginationRuleResponse) error {
+// FromPaginationRule sets the value to a PaginationRule.
+func (u *TargetConfigPaginationValue) FromPaginationRule(v PaginationRule) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -2981,14 +2979,14 @@ func (u *TargetConfigResponsePaginationValue) FromPaginationRuleResponse(v Pagin
 }
 
 // AsBool decodes the value as bool.
-func (u TargetConfigResponsePaginationValue) AsBool() (bool, error) {
+func (u TargetConfigPaginationValue) AsBool() (bool, error) {
 	var v bool
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
 // FromBool sets the value to a bool.
-func (u *TargetConfigResponsePaginationValue) FromBool(v bool) error {
+func (u *TargetConfigPaginationValue) FromBool(v bool) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -2998,16 +2996,16 @@ func (u *TargetConfigResponsePaginationValue) FromBool(v bool) error {
 }
 
 // AsAny decodes the value as the variant its JSON kind names, for a type
-// switch: an object is PaginationRuleResponse, a boolean is Bool. An
+// switch: an object is PaginationRule, a boolean is Bool. An
 // unset value or null is nil; any other JSON comes back raw (a
 // json.RawMessage).
-func (u TargetConfigResponsePaginationValue) AsAny() (any, error) {
+func (u TargetConfigPaginationValue) AsAny() (any, error) {
 	if len(u.union) == 0 {
 		return nil, nil
 	}
 	switch jsonKind(u.union) {
 	case '{':
-		return u.AsPaginationRuleResponse()
+		return u.AsPaginationRule()
 	case 't', 'f':
 		return u.AsBool()
 	case 'n':
@@ -3016,21 +3014,21 @@ func (u TargetConfigResponsePaginationValue) AsAny() (any, error) {
 	return u.union, nil
 }
 
-// TargetAuthenticationConfigResponse is an API model. Selects a Project OAuth application for one Target. OAuth server metadata, applications, and identity policy remain Project-owned.
-type TargetAuthenticationConfigResponse struct {
+// TargetAuthenticationConfig is an API model. Selects a Project OAuth application for one Target. OAuth server metadata, applications, and identity policy remain Project-owned.
+type TargetAuthenticationConfig struct {
 	// Project OAuth application to use. Omit to inherit the Project default.
 	OauthApplication *string `json:"oauth_application,omitempty"`
 	// Project OAuth application selections keyed by API environment.
-	Environments map[string]TargetAuthenticationEnvironmentResponse `json:"environments,omitzero"`
+	Environments map[string]TargetAuthenticationEnvironment `json:"environments,omitzero"`
 }
 
-// TargetAuthenticationEnvironmentResponse is an API model.
-type TargetAuthenticationEnvironmentResponse struct {
+// TargetAuthenticationEnvironment is an API model.
+type TargetAuthenticationEnvironment struct {
 	OauthApplication *string `json:"oauth_application,omitempty"`
 }
 
-// TargetCLIBehaviorResponse is an API model. How the generated CLI behaves. Part of Config.
-type TargetCLIBehaviorResponse struct {
+// TargetCLIBehavior is an API model. How the generated CLI behaves. Part of Config.
+type TargetCLIBehavior struct {
 	// Command users run, independent of how the CLI is distributed.
 	CommandName *string `json:"command_name,omitempty"`
 	// Public HTTP(S) URL read by the optional changelog command in generated CLIs. Supports UTF-8 Markdown, plain text, and static HTML; embedded credentials are not allowed. Omit or clear to disable, then regenerate.
@@ -3262,25 +3260,24 @@ type Target struct {
 	// Read-only version of the Target's latest release, or null before its first release. Publishing status is separate; inspect the release for its results.
 	VersionCurrent *string `json:"version_current"`
 	// The Target's open Draft. After a merge it names the next Draft.
-	DraftID DraftID              `json:"draft_id"`
-	Checks  TargetChecksResponse `json:"checks"`
+	DraftID DraftID      `json:"draft_id"`
+	Checks  TargetChecks `json:"checks"`
 	// Target-specific overrides merged over Project.config. GraphQL settings are Spec-owned and never appear here.
-	Config *TargetConfigResponse `json:"config"`
+	Config *TargetConfig `json:"config"`
 	// At most one repository and one hosted MCP Delivery.
 	Deliveries []Delivery `json:"deliveries"`
 	CreatedAt  DateTime   `json:"created_at"`
 	UpdatedAt  DateTime   `json:"updated_at"`
-	RequestID  *RequestID `json:"request_id,omitempty"`
 }
 
 // TargetUpdateRequest is an API model.
 type TargetUpdateRequest struct {
-	Name           *string         `json:"name,omitempty"`
-	Status         *Status         `json:"status,omitempty"`
-	ReleaseChannel *ReleaseChannel `json:"release_channel,omitempty"`
-	Checks         *TargetChecks   `json:"checks,omitempty"`
+	Name           *string            `json:"name,omitempty"`
+	Status         *Status            `json:"status,omitempty"`
+	ReleaseChannel *ReleaseChannel    `json:"release_channel,omitempty"`
+	Checks         *TargetChecksInput `json:"checks,omitempty"`
 	// Replaces the complete stored override object. Send null or an empty object to resume Project inheritance. Effective values merge over Project.config; GraphQL settings belong to the Spec.
-	Config *Nullable[TargetConfig] `json:"config,omitempty"`
+	Config *Nullable[TargetConfigInput] `json:"config,omitempty"`
 }
 
 // UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
@@ -3295,7 +3292,7 @@ func (v *TargetUpdateRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if string(fields["config"]) == "null" {
-		decoded.Config = NullableNull[TargetConfig]()
+		decoded.Config = NullableNull[TargetConfigInput]()
 	}
 	*v = TargetUpdateRequest(decoded)
 	return nil
@@ -3328,9 +3325,9 @@ type ReleaseResponse struct {
 	// Immutable package version released from this Target.
 	Version string `json:"version"`
 	// The Target's release_channel when this version was released.
-	ReleaseChannel ReleaseChannel               `json:"release_channel"`
-	Repository     *RepositoryReferenceResponse `json:"repository"`
-	SpecRevisionID *SpecRevisionID              `json:"spec_revision_id"`
+	ReleaseChannel ReleaseChannel       `json:"release_channel"`
+	Repository     *RepositoryReference `json:"repository"`
+	SpecRevisionID *SpecRevisionID      `json:"spec_revision_id"`
 	// Git commit containing the accepted package. Compare it with the Delivery repository history or checked-out commit.
 	CommitSha GitSha                  `json:"commit_sha"`
 	Checks    []PackageCheck          `json:"checks"`
@@ -3356,8 +3353,8 @@ const (
 	ReleaseResponseOriginImported ReleaseResponseOrigin = "imported"
 )
 
-// RepositoryReferenceResponse is an API model.
-type RepositoryReferenceResponse struct {
+// RepositoryReference is an API model.
+type RepositoryReference struct {
 	Provider   RepositoryProvider   `json:"provider"`
 	Identifier RepositoryIdentifier `json:"identifier"`
 }
@@ -3580,29 +3577,117 @@ type HostedMCPDeliveryCreateRequest struct {
 	Type     string   `json:"type"`
 }
 
-// DeliveryResponse is an API model. repository is present for a repository Delivery, with issues, required_checks, and last_event; hosted_mcp is present for a hosted_mcp Delivery.
+// DeliveryResponse is one of RepositoryDeliveryResponse, HostedMCPDeliveryResponse.
+// Go has no sum types, so it holds the JSON as received and decodes on
+// request: try the As* accessors, or switch on Discriminator() when the
+// spec names one.
 type DeliveryResponse struct {
-	ID             DeliveryID                  `json:"id"`
-	Object         string                      `json:"object"`
-	TargetID       TargetID                    `json:"target_id"`
-	Type           Type                        `json:"type"`
-	Status         RepositoryDeliveryStatus    `json:"status"`
-	Repository     *RepositoryDeliverySettings `json:"repository,omitempty"`
-	Issues         []RepositoryDeliveryIssue   `json:"issues,omitzero"`
-	RequiredChecks []string                    `json:"required_checks,omitzero"`
-	LastEvent      *RepositoryDeliveryEvent    `json:"last_event,omitempty"`
-	HostedMCP      *HostedMCPDeliverySettings  `json:"hosted_mcp,omitempty"`
-	CreatedAt      DateTime                    `json:"created_at"`
-	UpdatedAt      DateTime                    `json:"updated_at"`
-	RequestID      RequestID                   `json:"request_id"`
+	union json.RawMessage
 }
 
-// Type is one of "repository", "hosted_mcp".
-type Type string
+// MarshalJSON writes the value as it was set or received.
+func (u DeliveryResponse) MarshalJSON() ([]byte, error) {
+	if u.union == nil {
+		return []byte("null"), nil
+	}
+	return u.union, nil
+}
+
+// UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
+func (u *DeliveryResponse) UnmarshalJSON(data []byte) error {
+	u.union = append(u.union[:0], data...)
+	return nil
+}
+
+// Raw returns the JSON exactly as received.
+func (u DeliveryResponse) Raw() json.RawMessage {
+	return u.union
+}
+
+// Discriminator returns the "type" field, which names the variant.
+func (u DeliveryResponse) Discriminator() (string, error) {
+	var probe struct {
+		Kind string `json:"type"`
+	}
+	if err := json.Unmarshal(u.union, &probe); err != nil {
+		return "", err
+	}
+	return probe.Kind, nil
+}
+
+// AsRepositoryDeliveryResponse decodes the value as RepositoryDeliveryResponse.
+func (u DeliveryResponse) AsRepositoryDeliveryResponse() (RepositoryDeliveryResponse, error) {
+	var v RepositoryDeliveryResponse
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromRepositoryDeliveryResponse sets the value to a RepositoryDeliveryResponse.
+func (u *DeliveryResponse) FromRepositoryDeliveryResponse(v RepositoryDeliveryResponse) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	return nil
+}
+
+// AsHostedMCPDeliveryResponse decodes the value as HostedMCPDeliveryResponse.
+func (u DeliveryResponse) AsHostedMCPDeliveryResponse() (HostedMCPDeliveryResponse, error) {
+	var v HostedMCPDeliveryResponse
+	err := json.Unmarshal(u.union, &v)
+	return v, err
+}
+
+// FromHostedMCPDeliveryResponse sets the value to a HostedMCPDeliveryResponse.
+func (u *DeliveryResponse) FromHostedMCPDeliveryResponse(v HostedMCPDeliveryResponse) error {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	u.union = encoded
+	return nil
+}
+
+// RepositoryDeliveryResponse is an API model.
+type RepositoryDeliveryResponse struct {
+	ID       DeliveryID `json:"id"`
+	Object   string     `json:"object"`
+	TargetID TargetID   `json:"target_id"`
+	Type     string     `json:"type"`
+	// active: the repository accepts generated changes. action_required: inspect issues for the correction. disabled: the Target is disabled and receives no changes.
+	Status     RepositoryDeliveryStatus   `json:"status"`
+	Repository RepositoryDeliverySettings `json:"repository"`
+	Issues     []RepositoryDeliveryIssue  `json:"issues"`
+	// Repository check names Typeship expects before accepting a Draft.
+	RequiredChecks []string `json:"required_checks"`
+	// Last observed repository event relevant to this Delivery, if available. A failed event adds an actionable issue.
+	LastEvent *RepositoryDeliveryEvent `json:"last_event"`
+	CreatedAt DateTime                 `json:"created_at"`
+	UpdatedAt DateTime                 `json:"updated_at"`
+	RequestID RequestID                `json:"request_id"`
+}
+
+// HostedMCPDeliveryResponse is an API model.
+type HostedMCPDeliveryResponse struct {
+	ID       DeliveryID `json:"id"`
+	Object   string     `json:"object"`
+	TargetID TargetID   `json:"target_id"`
+	Type     string     `json:"type"`
+	// active: the endpoint serves the Target's latest accepted package. disabled: the Target is disabled and the endpoint is paused.
+	Status    Status                    `json:"status"`
+	HostedMCP HostedMCPDeliverySettings `json:"hosted_mcp"`
+	CreatedAt DateTime                  `json:"created_at"`
+	UpdatedAt DateTime                  `json:"updated_at"`
+	RequestID RequestID                 `json:"request_id"`
+}
+
+// DeliveriesListParamsType is one of "repository", "hosted_mcp".
+type DeliveriesListParamsType string
 
 const (
-	TypeRepository Type = "repository"
-	TypeHostedMCP  Type = "hosted_mcp"
+	DeliveriesListParamsTypeRepository DeliveriesListParamsType = "repository"
+	DeliveriesListParamsTypeHostedMCP  DeliveriesListParamsType = "hosted_mcp"
 )
 
 // DeliveryList is an API model.
@@ -3755,7 +3840,6 @@ type Draft struct {
 	CustomizedFileCount *int64 `json:"customized_file_count"`
 	// Present only with include=history_recovery on getDraft. Null unless status is action_required and reason is history_rewritten.
 	HistoryRecovery *DraftHistoryRecovery `json:"history_recovery,omitempty"`
-	RequestID       *RequestID            `json:"request_id,omitempty"`
 	Checks          []PackageCheck        `json:"checks"`
 }
 
@@ -3901,8 +3985,8 @@ type DraftResponse struct {
 	CustomizedFileCount *int64 `json:"customized_file_count"`
 	// Present only with include=history_recovery on getDraft. Null unless status is action_required and reason is history_rewritten.
 	HistoryRecovery *DraftHistoryRecovery `json:"history_recovery,omitempty"`
-	RequestID       RequestID             `json:"request_id"`
 	Checks          []PackageCheck        `json:"checks"`
+	RequestID       RequestID             `json:"request_id"`
 }
 
 // DraftResponseChanges is an API model.
@@ -4196,9 +4280,9 @@ type Release struct {
 	// Immutable package version released from this Target.
 	Version string `json:"version"`
 	// The Target's release_channel when this version was released.
-	ReleaseChannel ReleaseChannel               `json:"release_channel"`
-	Repository     *RepositoryReferenceResponse `json:"repository"`
-	SpecRevisionID *SpecRevisionID              `json:"spec_revision_id"`
+	ReleaseChannel ReleaseChannel       `json:"release_channel"`
+	Repository     *RepositoryReference `json:"repository"`
+	SpecRevisionID *SpecRevisionID      `json:"spec_revision_id"`
 	// Git commit containing the accepted package. Compare it with the Delivery repository history or checked-out commit.
 	CommitSha GitSha                  `json:"commit_sha"`
 	Checks    []PackageCheck          `json:"checks"`
@@ -4209,8 +4293,7 @@ type Release struct {
 	Publications []Publication `json:"publications"`
 	CreatedAt    DateTime      `json:"created_at"`
 	// When a Publication of this release last changed. The version, commit, and checks never change after the release is created.
-	UpdatedAt DateTime   `json:"updated_at"`
-	RequestID *RequestID `json:"request_id,omitempty"`
+	UpdatedAt DateTime `json:"updated_at"`
 }
 
 // ReleaseImportProvenance is an API model. For an adopted Release, compare the tag and registry URL with the published package and its artifact digest. Null for a Release created by Typeship.
@@ -4273,24 +4356,24 @@ type Config struct {
 	// Generate only matching operations: tag names, or path globs such as `/zones/**` (`*` is one path segment, `**` any number), optionally after an HTTP method (`DELETE /zones/*`). Applied before the Spec size limit, with components nothing references any more removed, so a one-shot run can generate part of a Spec up to 64 MB. Selectors that match nothing are reported as generation warnings.
 	Include []string `json:"include,omitzero"`
 	// Leave out matching operations (tag names or path globs, as for `include`). Wins over `include`.
-	Exclude []string     `json:"exclude,omitzero"`
-	Retries *RetryTuning `json:"retries,omitempty"`
+	Exclude []string          `json:"exclude,omitzero"`
+	Retries *RetryTuningInput `json:"retries,omitempty"`
 	// Per-operation pagination control, keyed by operationId or "METHOD /path". Unmatched keys are reported as generation warnings.
 	Pagination map[string]ConfigPaginationValue `json:"pagination,omitzero"`
-	Naming     *NamingConfig2                   `json:"naming,omitempty"`
-	Graphql    *GraphqlSettings                 `json:"graphql,omitempty"`
-	Auth       *AuthenticationConfig2           `json:"auth,omitempty"`
-	CLI        *CLIBehavior2                    `json:"cli,omitempty"`
-	MCP        *MCPBehavior2                    `json:"mcp,omitempty"`
-	Readme     *ReadmeBehavior2                 `json:"readme,omitempty"`
-	Package    *PackageBehavior2                `json:"package,omitempty"`
+	Naming     *NamingConfigInput2              `json:"naming,omitempty"`
+	Graphql    *GraphqlSettingsInput            `json:"graphql,omitempty"`
+	Auth       *AuthenticationConfigInput2      `json:"auth,omitempty"`
+	CLI        *CLIBehaviorInput2               `json:"cli,omitempty"`
+	MCP        *MCPBehaviorInput2               `json:"mcp,omitempty"`
+	Readme     *ReadmeBehaviorInput2            `json:"readme,omitempty"`
+	Package    *PackageBehaviorInput2           `json:"package,omitempty"`
 	// The API's documentation site. Read through its llms.txt by the generated CLI's docs command, the MCP server's docs tools, and the package's AGENTS.md. Defaults to the Spec's externalDocs URL.
 	DocsURL *string `json:"docs_url,omitempty"`
 	// Exact llms.txt URL when the documentation site does not publish it at docs_url + /llms.txt.
 	DocsIndexURL *string `json:"docs_index_url,omitempty"`
 }
 
-// ConfigPaginationValue is one of PaginationRule, bool.
+// ConfigPaginationValue is one of PaginationRuleInput, bool.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: type-switch on AsAny(), or call the As* accessor you expect.
 type ConfigPaginationValue struct {
@@ -4298,8 +4381,8 @@ type ConfigPaginationValue struct {
 	err   error
 }
 
-// ConfigPaginationValueOfPaginationRule returns a ConfigPaginationValue holding a PaginationRule.
-func ConfigPaginationValueOfPaginationRule(v PaginationRule) ConfigPaginationValue {
+// ConfigPaginationValueOfPaginationRuleInput returns a ConfigPaginationValue holding a PaginationRuleInput.
+func ConfigPaginationValueOfPaginationRuleInput(v PaginationRuleInput) ConfigPaginationValue {
 	return ConfigPaginationValue(newUnion(v))
 }
 
@@ -4331,15 +4414,15 @@ func (u ConfigPaginationValue) Raw() json.RawMessage {
 	return u.union
 }
 
-// AsPaginationRule decodes the value as PaginationRule.
-func (u ConfigPaginationValue) AsPaginationRule() (PaginationRule, error) {
-	var v PaginationRule
+// AsPaginationRuleInput decodes the value as PaginationRuleInput.
+func (u ConfigPaginationValue) AsPaginationRuleInput() (PaginationRuleInput, error) {
+	var v PaginationRuleInput
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromPaginationRule sets the value to a PaginationRule.
-func (u *ConfigPaginationValue) FromPaginationRule(v PaginationRule) error {
+// FromPaginationRuleInput sets the value to a PaginationRuleInput.
+func (u *ConfigPaginationValue) FromPaginationRuleInput(v PaginationRuleInput) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -4368,7 +4451,7 @@ func (u *ConfigPaginationValue) FromBool(v bool) error {
 }
 
 // AsAny decodes the value as the variant its JSON kind names, for a type
-// switch: an object is PaginationRule, a boolean is Bool. An
+// switch: an object is PaginationRuleInput, a boolean is Bool. An
 // unset value or null is nil; any other JSON comes back raw (a
 // json.RawMessage).
 func (u ConfigPaginationValue) AsAny() (any, error) {
@@ -4377,7 +4460,7 @@ func (u ConfigPaginationValue) AsAny() (any, error) {
 	}
 	switch jsonKind(u.union) {
 	case '{':
-		return u.AsPaginationRule()
+		return u.AsPaginationRuleInput()
 	case 't', 'f':
 		return u.AsBool()
 	case 'n':
@@ -4386,8 +4469,8 @@ func (u ConfigPaginationValue) AsAny() (any, error) {
 	return u.union, nil
 }
 
-// NamingConfig2 is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
-type NamingConfig2 struct {
+// NamingConfigInput2 is an API model. Names to use instead of the ones generation derives, in every generated SDK, CLI, and MCP server. Applied after every naming rule, so a chosen name stays the same when the Spec's other names or Typeship's naming rules change. Each language writes a name in its own case: `customers.balance_transactions.list` is `client.customers.balanceTransactions.list()` in TypeScript and `client.customers.balance_transactions.list()` in Python. Keys that match nothing, and names that would give two operations the same method, are reported as generation warnings and leave the derived name in place. In a PATCH, a supplied object replaces the stored one whole.
+type NamingConfigInput2 struct {
 	// The resource path and method of each operation, keyed by operationId or "METHOD /path": `{"GET /v1/customers/{customer}/balance_transactions": "customers.balance_transactions.list"}`. Missing resources are created.
 	Operations map[string]string `json:"operations,omitzero"`
 	// New paths for generated resources, keyed by the generated path as the API reference shows it: `{"chatCompletions": "chat.completions"}`. A resource moves with its sub-resources and keeps its method names. Applied before operations.
@@ -4398,26 +4481,26 @@ type NamingConfig2 struct {
 	Client *string `json:"client,omitempty"`
 }
 
-// AuthenticationConfig2 is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.
-type AuthenticationConfig2 struct {
-	OauthServer *OAuthServer2 `json:"oauth_server,omitempty"`
+// AuthenticationConfigInput2 is an API model. Public authentication defaults for generated clients and tools. Stored Projects own the OAuth server, application catalog, and identity policy; one-shot generation accepts the same shape for one run. Runtime credentials and client secrets are never accepted.
+type AuthenticationConfigInput2 struct {
+	OauthServer *OAuthServerInput2 `json:"oauth_server,omitempty"`
 	// OAuth applications keyed by a stable name.
-	OauthApplications map[string]OAuthApplication2 `json:"oauth_applications,omitzero"`
+	OauthApplications map[string]OAuthApplicationInput2 `json:"oauth_applications,omitzero"`
 	// Default OAuth application used by generated products.
-	OauthApplication     *string                `json:"oauth_application,omitempty"`
-	IdentityVerification *IdentityVerification2 `json:"identity_verification,omitempty"`
+	OauthApplication     *string                     `json:"oauth_application,omitempty"`
+	IdentityVerification *IdentityVerificationInput2 `json:"identity_verification,omitempty"`
 	// Base URL of a custom browser-approval backend implementing the start, status, and revoke contract. Used only when OAuth is not configured.
 	ApprovalURL *string `json:"approval_url,omitempty"`
 	// Authentication selections keyed by generated API environment name.
-	Environments map[string]AuthenticationEnvironment2 `json:"environments,omitzero"`
+	Environments map[string]AuthenticationEnvironmentInput2 `json:"environments,omitzero"`
 	// Environment variables the generated CLI, MCP server, and SDK environment fallbacks read, keyed by security scheme name. A string names the token or key variable; a Basic scheme takes { username, password }. Wins over the scheme's x-typeship-env extension. Without either, names derive from the package and scheme.
-	CredentialVariables map[string]AuthenticationConfig2CredentialVariablesValue `json:"credential_variables,omitzero"`
+	CredentialVariables map[string]AuthenticationConfigInput2CredentialVariablesValue `json:"credential_variables,omitzero"`
 	// Whether a parameter carries the operation's credential, keyed by operationId, "METHOD /path", or "*" for every operation, then by the parameter's wire name. true leaves the parameter out of generated signatures, CLI flags, and MCP tool input, because the configured credential already reaches the API; false keeps it. Wins over the parameter's x-typeship-credential extension and the generator's inference.
 	CredentialParameters map[string]map[string]bool `json:"credential_parameters,omitzero"`
 }
 
-// OAuthServer2 is an API model. Authorization-server metadata used by generated OAuth flows. Secrets and runtime credentials are never accepted here.
-type OAuthServer2 struct {
+// OAuthServerInput2 is an API model. Authorization-server metadata used by generated OAuth flows. Secrets and runtime credentials are never accepted here.
+type OAuthServerInput2 struct {
 	// Exact authorization-server issuer, including any tenant path.
 	Issuer *string `json:"issuer,omitempty"`
 	// Exact metadata URL when it cannot be derived from the issuer.
@@ -4436,8 +4519,8 @@ type OAuthServer2 struct {
 	Resource *string `json:"resource,omitempty"`
 }
 
-// OAuthApplication2 is an API model. OAuth application available to generated products. Public clients support interactive login; confidential clients support runtime-supplied machine credentials. Client secrets are never stored.
-type OAuthApplication2 struct {
+// OAuthApplicationInput2 is an API model. OAuth application available to generated products. Public clients support interactive login; confidential clients support runtime-supplied machine credentials. Client secrets are never stored.
+type OAuthApplicationInput2 struct {
 	// OAuth client identifier.
 	ClientID string `json:"client_id"`
 	// Interactive login method. Browser login uses Authorization Code with PKCE.
@@ -4450,8 +4533,8 @@ type OAuthApplication2 struct {
 	OrganizationParameter *OrganizationParameter `json:"organization_parameter,omitempty"`
 }
 
-// IdentityVerification2 is an API model. Authenticated identity read used to verify a login before it is saved. Operation is auto-detected when omitted or null. At least one of subject_field, account_field, or organization_field must be a non-null JSON Pointer. Null clears an individual mapping while another remains. Set identity_verification itself to null to remove the whole policy.
-type IdentityVerification2 struct {
+// IdentityVerificationInput2 is an API model. Authenticated identity read used to verify a login before it is saved. Operation is auto-detected when omitted or null. At least one of subject_field, account_field, or organization_field must be a non-null JSON Pointer. Null clears an individual mapping while another remains. Set identity_verification itself to null to remove the whole policy.
+type IdentityVerificationInput2 struct {
 	// resource.method of a safe identity read with no required arguments.
 	Operation *string `json:"operation,omitempty"`
 	// JSON Pointer to the stable caller ID in the identity response.
@@ -4462,34 +4545,34 @@ type IdentityVerification2 struct {
 	OrganizationField *string `json:"organization_field,omitempty"`
 }
 
-// AuthenticationEnvironment2 is an API model. OAuth application and request-value overrides for one named API environment.
-type AuthenticationEnvironment2 struct {
+// AuthenticationEnvironmentInput2 is an API model. OAuth application and request-value overrides for one named API environment.
+type AuthenticationEnvironmentInput2 struct {
 	OauthApplication *string  `json:"oauth_application,omitempty"`
 	Scopes           []string `json:"scopes,omitzero"`
 	Audience         *string  `json:"audience,omitempty"`
 	Resource         *string  `json:"resource,omitempty"`
 }
 
-// AuthenticationConfig2CredentialVariablesValue is one of string, BasicCredentialVariables.
+// AuthenticationConfigInput2CredentialVariablesValue is one of string, BasicCredentialVariablesInput.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: type-switch on AsAny(), or call the As* accessor you expect.
-type AuthenticationConfig2CredentialVariablesValue struct {
+type AuthenticationConfigInput2CredentialVariablesValue struct {
 	union json.RawMessage
 	err   error
 }
 
-// AuthenticationConfig2CredentialVariablesValueOfString returns a AuthenticationConfig2CredentialVariablesValue holding a string.
-func AuthenticationConfig2CredentialVariablesValueOfString(v string) AuthenticationConfig2CredentialVariablesValue {
-	return AuthenticationConfig2CredentialVariablesValue(newUnion(v))
+// AuthenticationConfigInput2CredentialVariablesValueOfString returns a AuthenticationConfigInput2CredentialVariablesValue holding a string.
+func AuthenticationConfigInput2CredentialVariablesValueOfString(v string) AuthenticationConfigInput2CredentialVariablesValue {
+	return AuthenticationConfigInput2CredentialVariablesValue(newUnion(v))
 }
 
-// AuthenticationConfig2CredentialVariablesValueOfBasicCredentialVariables returns a AuthenticationConfig2CredentialVariablesValue holding a BasicCredentialVariables.
-func AuthenticationConfig2CredentialVariablesValueOfBasicCredentialVariables(v BasicCredentialVariables) AuthenticationConfig2CredentialVariablesValue {
-	return AuthenticationConfig2CredentialVariablesValue(newUnion(v))
+// AuthenticationConfigInput2CredentialVariablesValueOfBasicCredentialVariablesInput returns a AuthenticationConfigInput2CredentialVariablesValue holding a BasicCredentialVariablesInput.
+func AuthenticationConfigInput2CredentialVariablesValueOfBasicCredentialVariablesInput(v BasicCredentialVariablesInput) AuthenticationConfigInput2CredentialVariablesValue {
+	return AuthenticationConfigInput2CredentialVariablesValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
-func (u AuthenticationConfig2CredentialVariablesValue) MarshalJSON() ([]byte, error) {
+func (u AuthenticationConfigInput2CredentialVariablesValue) MarshalJSON() ([]byte, error) {
 	if u.err != nil {
 		return nil, u.err
 	}
@@ -4500,26 +4583,26 @@ func (u AuthenticationConfig2CredentialVariablesValue) MarshalJSON() ([]byte, er
 }
 
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *AuthenticationConfig2CredentialVariablesValue) UnmarshalJSON(data []byte) error {
+func (u *AuthenticationConfigInput2CredentialVariablesValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
 	u.err = nil
 	return nil
 }
 
 // Raw returns the JSON exactly as received.
-func (u AuthenticationConfig2CredentialVariablesValue) Raw() json.RawMessage {
+func (u AuthenticationConfigInput2CredentialVariablesValue) Raw() json.RawMessage {
 	return u.union
 }
 
 // AsString decodes the value as string.
-func (u AuthenticationConfig2CredentialVariablesValue) AsString() (string, error) {
+func (u AuthenticationConfigInput2CredentialVariablesValue) AsString() (string, error) {
 	var v string
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
 // FromString sets the value to a string.
-func (u *AuthenticationConfig2CredentialVariablesValue) FromString(v string) error {
+func (u *AuthenticationConfigInput2CredentialVariablesValue) FromString(v string) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -4529,15 +4612,15 @@ func (u *AuthenticationConfig2CredentialVariablesValue) FromString(v string) err
 	return nil
 }
 
-// AsBasicCredentialVariables decodes the value as BasicCredentialVariables.
-func (u AuthenticationConfig2CredentialVariablesValue) AsBasicCredentialVariables() (BasicCredentialVariables, error) {
-	var v BasicCredentialVariables
+// AsBasicCredentialVariablesInput decodes the value as BasicCredentialVariablesInput.
+func (u AuthenticationConfigInput2CredentialVariablesValue) AsBasicCredentialVariablesInput() (BasicCredentialVariablesInput, error) {
+	var v BasicCredentialVariablesInput
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromBasicCredentialVariables sets the value to a BasicCredentialVariables.
-func (u *AuthenticationConfig2CredentialVariablesValue) FromBasicCredentialVariables(v BasicCredentialVariables) error {
+// FromBasicCredentialVariablesInput sets the value to a BasicCredentialVariablesInput.
+func (u *AuthenticationConfigInput2CredentialVariablesValue) FromBasicCredentialVariablesInput(v BasicCredentialVariablesInput) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -4548,10 +4631,10 @@ func (u *AuthenticationConfig2CredentialVariablesValue) FromBasicCredentialVaria
 }
 
 // AsAny decodes the value as the variant its JSON kind names, for a type
-// switch: a string is String, an object is BasicCredentialVariables. An
+// switch: a string is String, an object is BasicCredentialVariablesInput. An
 // unset value or null is nil; any other JSON comes back raw (a
 // json.RawMessage).
-func (u AuthenticationConfig2CredentialVariablesValue) AsAny() (any, error) {
+func (u AuthenticationConfigInput2CredentialVariablesValue) AsAny() (any, error) {
 	if len(u.union) == 0 {
 		return nil, nil
 	}
@@ -4559,15 +4642,15 @@ func (u AuthenticationConfig2CredentialVariablesValue) AsAny() (any, error) {
 	case '"':
 		return u.AsString()
 	case '{':
-		return u.AsBasicCredentialVariables()
+		return u.AsBasicCredentialVariablesInput()
 	case 'n':
 		return nil, nil
 	}
 	return u.union, nil
 }
 
-// CLIBehavior2 is an API model. How the generated CLI behaves. Part of Config.
-type CLIBehavior2 struct {
+// CLIBehaviorInput2 is an API model. How the generated CLI behaves. Part of Config.
+type CLIBehaviorInput2 struct {
 	// Command users run, independent of how the CLI is distributed.
 	CommandName *string `json:"command_name,omitempty"`
 	// Public HTTP(S) URL read by the optional changelog command in generated CLIs. Supports UTF-8 Markdown, plain text, and static HTML; embedded credentials are not allowed. Omit or clear to disable, then regenerate.
@@ -4580,12 +4663,12 @@ type CLIBehavior2 struct {
 	SkillsRepo *string `json:"skills_repo,omitempty"`
 }
 
-// MCPBehavior2 is an API model. How generated MCP servers and the Typeship-hosted endpoint behave. Part of Config.
-type MCPBehavior2 struct {
+// MCPBehaviorInput2 is an API model. How generated MCP servers and the Typeship-hosted endpoint behave. Part of Config.
+type MCPBehaviorInput2 struct {
 	// Stable official MCP registry name, independent of the server runtime.
 	RegistryName *string `json:"registry_name,omitempty"`
 	// Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
-	Access *MCPBehavior2Access `json:"access,omitempty"`
+	Access *MCPBehaviorInput2Access `json:"access,omitempty"`
 	// MCP tool shape. meta collapses per-operation tools into search_docs, read_docs, and execute so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.
 	ToolMode *ToolMode `json:"tool_mode,omitempty"`
 	// Guidance appended to the MCP server's instructions, which agents read once when they connect (server/discover): what to call first, conventions the spec does not state, what not to do. Carried by the package's server and the hosted endpoint alike.
@@ -4593,11 +4676,11 @@ type MCPBehavior2 struct {
 	// Hand-written MCP tool descriptions keyed by operationId or "METHOD /path". Each replaces the text typeship derives for that operation (summary, first sentence, method and path, deprecation and auth notes). For flows the spec cannot describe, such as a multi-step upload. Keys that match no operation are reported as generation warnings.
 	ToolDescriptions map[string]string `json:"tool_descriptions,omitzero"`
 	// Exact name-or-ID resolver overrides keyed first by the target operationId or "METHOD /path", then by its wire argument name. A resolver names one read collection operation plus 1-4 item fields to match case-insensitively; false opts that argument out of strict inference.
-	ReferenceResolvers map[string]map[string]MCPBehavior2ReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
+	ReferenceResolvers map[string]map[string]MCPBehaviorInput2ReferenceResolversValueValue `json:"reference_resolvers,omitzero"`
 }
 
-// MCPBehavior2Access is an API model. Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
-type MCPBehavior2Access struct {
+// MCPBehaviorInput2Access is an API model. Authorization for callers connecting to a generated MCP server deployed over HTTP. The hosting application resolves upstream API credentials separately at runtime. This setting does not apply to the Typeship-hosted endpoint.
+type MCPBehaviorInput2Access struct {
 	// Exact issuer allowed to sign MCP connection tokens.
 	Issuer string `json:"issuer"`
 	// Canonical public URL of the self-hosted MCP endpoint that connection tokens must target.
@@ -4608,27 +4691,27 @@ type MCPBehavior2Access struct {
 	Scopes []string `json:"scopes,omitzero"`
 }
 
-// MCPBehavior2ReferenceResolversValueValue is one of bool, ReferenceResolver.
+// MCPBehaviorInput2ReferenceResolversValueValue is one of bool, ReferenceResolverInput.
 // Go has no sum types, so it holds the JSON as received and decodes on
 // request: try the As* accessors, or switch on Discriminator() when the
 // spec names one.
-type MCPBehavior2ReferenceResolversValueValue struct {
+type MCPBehaviorInput2ReferenceResolversValueValue struct {
 	union json.RawMessage
 	err   error
 }
 
-// MCPBehavior2ReferenceResolversValueValueOfBool returns a MCPBehavior2ReferenceResolversValueValue holding a bool.
-func MCPBehavior2ReferenceResolversValueValueOfBool(v bool) MCPBehavior2ReferenceResolversValueValue {
-	return MCPBehavior2ReferenceResolversValueValue(newUnion(v))
+// MCPBehaviorInput2ReferenceResolversValueValueOfBool returns a MCPBehaviorInput2ReferenceResolversValueValue holding a bool.
+func MCPBehaviorInput2ReferenceResolversValueValueOfBool(v bool) MCPBehaviorInput2ReferenceResolversValueValue {
+	return MCPBehaviorInput2ReferenceResolversValueValue(newUnion(v))
 }
 
-// MCPBehavior2ReferenceResolversValueValueOfReferenceResolver returns a MCPBehavior2ReferenceResolversValueValue holding a ReferenceResolver.
-func MCPBehavior2ReferenceResolversValueValueOfReferenceResolver(v ReferenceResolver) MCPBehavior2ReferenceResolversValueValue {
-	return MCPBehavior2ReferenceResolversValueValue(newUnion(v))
+// MCPBehaviorInput2ReferenceResolversValueValueOfReferenceResolverInput returns a MCPBehaviorInput2ReferenceResolversValueValue holding a ReferenceResolverInput.
+func MCPBehaviorInput2ReferenceResolversValueValueOfReferenceResolverInput(v ReferenceResolverInput) MCPBehaviorInput2ReferenceResolversValueValue {
+	return MCPBehaviorInput2ReferenceResolversValueValue(newUnion(v))
 }
 
 // MarshalJSON writes the value as it was set or received.
-func (u MCPBehavior2ReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
+func (u MCPBehaviorInput2ReferenceResolversValueValue) MarshalJSON() ([]byte, error) {
 	if u.err != nil {
 		return nil, u.err
 	}
@@ -4639,26 +4722,26 @@ func (u MCPBehavior2ReferenceResolversValueValue) MarshalJSON() ([]byte, error) 
 }
 
 // UnmarshalJSON keeps the raw JSON so any variant can be decoded later.
-func (u *MCPBehavior2ReferenceResolversValueValue) UnmarshalJSON(data []byte) error {
+func (u *MCPBehaviorInput2ReferenceResolversValueValue) UnmarshalJSON(data []byte) error {
 	u.union = append(u.union[:0], data...)
 	u.err = nil
 	return nil
 }
 
 // Raw returns the JSON exactly as received.
-func (u MCPBehavior2ReferenceResolversValueValue) Raw() json.RawMessage {
+func (u MCPBehaviorInput2ReferenceResolversValueValue) Raw() json.RawMessage {
 	return u.union
 }
 
 // AsBool decodes the value as bool.
-func (u MCPBehavior2ReferenceResolversValueValue) AsBool() (bool, error) {
+func (u MCPBehaviorInput2ReferenceResolversValueValue) AsBool() (bool, error) {
 	var v bool
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
 // FromBool sets the value to a bool.
-func (u *MCPBehavior2ReferenceResolversValueValue) FromBool(v bool) error {
+func (u *MCPBehaviorInput2ReferenceResolversValueValue) FromBool(v bool) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -4668,15 +4751,15 @@ func (u *MCPBehavior2ReferenceResolversValueValue) FromBool(v bool) error {
 	return nil
 }
 
-// AsReferenceResolver decodes the value as ReferenceResolver.
-func (u MCPBehavior2ReferenceResolversValueValue) AsReferenceResolver() (ReferenceResolver, error) {
-	var v ReferenceResolver
+// AsReferenceResolverInput decodes the value as ReferenceResolverInput.
+func (u MCPBehaviorInput2ReferenceResolversValueValue) AsReferenceResolverInput() (ReferenceResolverInput, error) {
+	var v ReferenceResolverInput
 	err := json.Unmarshal(u.union, &v)
 	return v, err
 }
 
-// FromReferenceResolver sets the value to a ReferenceResolver.
-func (u *MCPBehavior2ReferenceResolversValueValue) FromReferenceResolver(v ReferenceResolver) error {
+// FromReferenceResolverInput sets the value to a ReferenceResolverInput.
+func (u *MCPBehaviorInput2ReferenceResolversValueValue) FromReferenceResolverInput(v ReferenceResolverInput) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -4686,14 +4769,14 @@ func (u *MCPBehavior2ReferenceResolversValueValue) FromReferenceResolver(v Refer
 	return nil
 }
 
-// ReadmeBehavior2 is an API model. Generated README behavior. Part of Config.
-type ReadmeBehavior2 struct {
+// ReadmeBehaviorInput2 is an API model. Generated README behavior. Part of Config.
+type ReadmeBehaviorInput2 struct {
 	// operationId or "METHOD /path" to feature as the README's first API call. It must be present in the generated package and callable with no required input beyond path placeholders. Missing or unsuitable choices produce a warning and use the automatic example.
 	QuickstartOperation *string `json:"quickstart_operation,omitempty"`
 }
 
-// PackageBehavior2 is an API model. Published-package metadata the API spec does not own. Repository is derived from each destination.
-type PackageBehavior2 struct {
+// PackageBehaviorInput2 is an API model. Published-package metadata the API spec does not own. Repository is derived from each destination.
+type PackageBehaviorInput2 struct {
 	// The API's name as generated READMEs, AGENTS.md, package descriptions, and help text show it, such as "Parcel" for a Spec titled "Parcel - Public API". Display only: package, client, and command names still come from the Spec. Defaults to the Spec title with common noise removed ("Parcel - API" shows as Parcel).
 	Title *string `json:"title,omitempty"`
 	// Homepage written into registry metadata.
@@ -4806,26 +4889,26 @@ type PackageResponse struct {
 	RequestID RequestID `json:"request_id"`
 }
 
-// Organization is an API model. The organization an API key belongs to. Members share its projects, keys, and plan; sign-in identity is not part of the API.
-type Organization struct {
+// OrganizationResponse is an API model.
+type OrganizationResponse struct {
 	// Unique identifier for the organization. Typeship issues it; it is never an authentication provider's organization ID.
 	ID     string `json:"id"`
 	Object string `json:"object"`
 	// The organization's display name.
-	Name      string           `json:"name"`
-	Plan      OrganizationPlan `json:"plan"`
-	CreatedAt DateTime         `json:"created_at"`
-	UpdatedAt DateTime         `json:"updated_at"`
-	RequestID RequestID        `json:"request_id"`
+	Name      string                   `json:"name"`
+	Plan      OrganizationResponsePlan `json:"plan"`
+	CreatedAt DateTime                 `json:"created_at"`
+	UpdatedAt DateTime                 `json:"updated_at"`
+	RequestID RequestID                `json:"request_id"`
 }
 
-// OrganizationPlan is one of "free", "pro", "enterprise".
-type OrganizationPlan string
+// OrganizationResponsePlan is one of "free", "pro", "enterprise".
+type OrganizationResponsePlan string
 
 const (
-	OrganizationPlanFree       OrganizationPlan = "free"
-	OrganizationPlanPro        OrganizationPlan = "pro"
-	OrganizationPlanEnterprise OrganizationPlan = "enterprise"
+	OrganizationResponsePlanFree       OrganizationResponsePlan = "free"
+	OrganizationResponsePlanPro        OrganizationResponsePlan = "pro"
+	OrganizationResponsePlanEnterprise OrganizationResponsePlan = "enterprise"
 )
 
 // APIKeysListParamsStatus is one of "active", "revoked".
@@ -4859,8 +4942,7 @@ type APIKey struct {
 	LastUsedAt *DateTime               `json:"last_used_at"`
 	CreatedAt  DateTime                `json:"created_at"`
 	// When the key last changed, such as its revocation.
-	UpdatedAt DateTime   `json:"updated_at"`
-	RequestID *RequestID `json:"request_id,omitempty"`
+	UpdatedAt DateTime `json:"updated_at"`
 }
 
 // APIKeyResponse is an API model.

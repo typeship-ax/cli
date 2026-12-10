@@ -32,7 +32,7 @@ type DeliveriesListParams struct {
 	// Status Only Deliveries with this status.
 	Status *RepositoryDeliveryStatus `json:"-"`
 	// Type Only Deliveries of this type.
-	Type *Type `json:"-"`
+	Type *DeliveriesListParamsType `json:"-"`
 	// TargetID Only Deliveries of this Target.
 	TargetID *TargetID `json:"-"`
 }
@@ -73,7 +73,7 @@ func (s *DeliveriesService) Create(ctx context.Context, body DeliveryCreateReque
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "deliveries.create",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -119,7 +119,7 @@ func (s *DeliveriesService) List(ctx context.Context, params *DeliveriesListPara
 		Method:     "GET",
 		Path:       "/deliveries",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "deliveries.list",
 		Idempotent: true,
 	}
@@ -142,7 +142,7 @@ func (s *DeliveriesService) Get(ctx context.Context, deliveryID string, opts ...
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/deliveries/%s", url.PathEscape(deliveryID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "deliveries.get",
 		Idempotent: true,
 	}
@@ -182,7 +182,7 @@ func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, body 
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "deliveries.update",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -215,7 +215,7 @@ func (s *DeliveriesService) Delete(ctx context.Context, deliveryID string, param
 		Path:       fmt.Sprintf("/deliveries/%s", url.PathEscape(deliveryID)),
 		Headers:    headers,
 		Errors:     map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "deliveries.delete",
 		Idempotent: true,
 	}

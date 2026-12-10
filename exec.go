@@ -228,9 +228,9 @@ func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []strin
 		}
 		if raw, ok := fields["config"]; ok {
 			if string(raw) == "null" {
-				body.Config = sdk.NullableNull[sdk.ProjectConfig]()
+				body.Config = sdk.NullableNull[sdk.ProjectConfigInput]()
 			} else {
-				var value sdk.ProjectConfig
+				var value sdk.ProjectConfigInput
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -282,9 +282,9 @@ func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []strin
 	}
 	if v, ok := values["config"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Config = sdk.NullableNull[sdk.ProjectConfig]()
+			body.Config = sdk.NullableNull[sdk.ProjectConfigInput]()
 		} else {
-			var fv sdk.ProjectConfig
+			var fv sdk.ProjectConfigInput
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--config: invalid JSON: %w", err)
 			}
@@ -347,9 +347,9 @@ func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []strin
 		}
 		if raw, ok := fields["config"]; ok {
 			if string(raw) == "null" {
-				body.Config = sdk.NullableNull[sdk.ProjectConfig]()
+				body.Config = sdk.NullableNull[sdk.ProjectConfigInput]()
 			} else {
-				var value sdk.ProjectConfig
+				var value sdk.ProjectConfigInput
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -379,9 +379,9 @@ func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []strin
 	}
 	if v, ok := values["config"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Config = sdk.NullableNull[sdk.ProjectConfig]()
+			body.Config = sdk.NullableNull[sdk.ProjectConfigInput]()
 		} else {
-			var fv sdk.ProjectConfig
+			var fv sdk.ProjectConfigInput
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--config: invalid JSON: %w", err)
 			}
@@ -529,9 +529,9 @@ func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, 
 		}
 		if raw, ok := fields["graphql"]; ok {
 			if string(raw) == "null" {
-				body.Graphql = sdk.NullableNull[sdk.GraphqlSettings]()
+				body.Graphql = sdk.NullableNull[sdk.GraphqlSettingsInput]()
 			} else {
-				var value sdk.GraphqlSettings
+				var value sdk.GraphqlSettingsInput
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -559,9 +559,9 @@ func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, 
 		if !v.isList && v.scalar != "" {
 			list = []string{v.scalar}
 		}
-		items := make([]sdk.SpecPatch, 0, len(list))
+		items := make([]sdk.SpecPatchInput, 0, len(list))
 		for _, raw := range list {
-			var iv sdk.SpecPatch
+			var iv sdk.SpecPatchInput
 			if err := json.Unmarshal([]byte(raw), &iv); err != nil {
 				return nil, usageErrorf("--patches: invalid JSON: %w", err)
 			}
@@ -571,9 +571,9 @@ func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, 
 	}
 	if v, ok := values["graphql"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Graphql = sdk.NullableNull[sdk.GraphqlSettings]()
+			body.Graphql = sdk.NullableNull[sdk.GraphqlSettingsInput]()
 		} else {
-			var fv sdk.GraphqlSettings
+			var fv sdk.GraphqlSettingsInput
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--graphql: invalid JSON: %w", err)
 			}
@@ -685,9 +685,9 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 		}
 		if raw, ok := fields["config"]; ok {
 			if string(raw) == "null" {
-				body.Config = sdk.NullableNull[sdk.TargetConfig]()
+				body.Config = sdk.NullableNull[sdk.TargetConfigInput]()
 			} else {
-				var value sdk.TargetConfig
+				var value sdk.TargetConfigInput
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -733,7 +733,7 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 		body.ReleaseChannel = &fv
 	}
 	if v, ok := values["checks"]; ok {
-		var fv sdk.TargetChecks
+		var fv sdk.TargetChecksInput
 		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 			return nil, usageErrorf("--checks: invalid JSON: %w", err)
 		}
@@ -741,9 +741,9 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 	}
 	if v, ok := values["config"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Config = sdk.NullableNull[sdk.TargetConfig]()
+			body.Config = sdk.NullableNull[sdk.TargetConfigInput]()
 		} else {
-			var fv sdk.TargetConfig
+			var fv sdk.TargetConfigInput
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--config: invalid JSON: %w", err)
 			}
@@ -839,9 +839,9 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 		}
 		if raw, ok := fields["config"]; ok {
 			if string(raw) == "null" {
-				body.Config = sdk.NullableNull[sdk.TargetConfig]()
+				body.Config = sdk.NullableNull[sdk.TargetConfigInput]()
 			} else {
-				var value sdk.TargetConfig
+				var value sdk.TargetConfigInput
 				if err := json.Unmarshal(raw, &value); err != nil {
 					return nil, usageErrorf("--data: invalid JSON: %w", err)
 				}
@@ -876,7 +876,7 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 		body.ReleaseChannel = &fv
 	}
 	if v, ok := values["checks"]; ok {
-		var fv sdk.TargetChecks
+		var fv sdk.TargetChecksInput
 		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 			return nil, usageErrorf("--checks: invalid JSON: %w", err)
 		}
@@ -884,9 +884,9 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 	}
 	if v, ok := values["config"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.Config = sdk.NullableNull[sdk.TargetConfig]()
+			body.Config = sdk.NullableNull[sdk.TargetConfigInput]()
 		} else {
-			var fv sdk.TargetConfig
+			var fv sdk.TargetConfigInput
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 				return nil, usageErrorf("--config: invalid JSON: %w", err)
 			}
@@ -1010,7 +1010,7 @@ func run_Deliveries_List(c *sdk.Client, ctx context.Context, positionals []strin
 		if !containsStr([]string{"repository", "hosted_mcp"}, v.scalar) {
 			return nil, usageErrorf("--type: expected one of repository, hosted_mcp, got %q", v.scalar)
 		}
-		fv := sdk.Type(v.scalar)
+		fv := sdk.DeliveriesListParamsType(v.scalar)
 		params.Type = &fv
 	}
 	if v, ok := values["target-id"]; ok {

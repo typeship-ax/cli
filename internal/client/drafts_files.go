@@ -55,7 +55,7 @@ func (s *DraftsFilesService) List(ctx context.Context, draftID string, params *D
 		Method:     "GET",
 		Path:       fmt.Sprintf("/drafts/%s/files", url.PathEscape(draftID)),
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "drafts.files.list",
 		Idempotent: true,
 	}

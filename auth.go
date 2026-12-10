@@ -37,7 +37,7 @@ var authScalarFlags = []string{"token"}
 
 const namedCredentialsEnv = "TYPESHIP_CREDENTIALS"
 
-var namedCredentialSchemes = map[string]namedCredentialScheme{"apiKey": {Kind: "bearer", Options: []string{"bearerToken"}}}
+var namedCredentialSchemes = map[string]namedCredentialScheme{"bearerAuth": {Kind: "bearer", Options: []string{"bearerToken"}}}
 
 type namedCredentialScheme struct {
 	Kind    string

@@ -48,7 +48,7 @@ func (s *FilesService) Get(ctx context.Context, fileID string, params *FilesGetP
 		Path:       fmt.Sprintf("/files/%s", url.PathEscape(fileID)),
 		Query:      query,
 		Headers:    headers,
-		Security:   []map[string][]string{{}, {"apiKey": {}}},
+		Security:   []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:  "files.get",
 		Idempotent: true,
 	}

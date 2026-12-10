@@ -156,7 +156,7 @@ func WithCredentialFuncContext(name string, fn func(ctx context.Context) (string
 func schemeCredential(name string, value authValue) Option {
 	return func(c *core) {
 		switch name {
-		case "apiKey":
+		case "bearerAuth":
 			c.credentials[name] = securityCredential{Headers: map[string]authValue{"Authorization": value.withPrefix("Bearer ")}}
 		default:
 			c.configurationError = errors.New("unknown token/API-key security scheme: " + name)
@@ -262,9 +262,9 @@ func newClient(c *core) *Client {
 // API key, client credentials) under the security scheme each one
 // unambiguously identifies. A credential named explicitly wins.
 func (c *core) nameCredentials() {
-	if _, named := c.credentials["apiKey"]; !named {
+	if _, named := c.credentials["bearerAuth"]; !named {
 		if value := firstCredential(c.bearerCredential, c.oauthCredential); value != nil {
-			c.credentials["apiKey"] = securityCredential{Headers: map[string]authValue{"Authorization": *value}}
+			c.credentials["bearerAuth"] = securityCredential{Headers: map[string]authValue{"Authorization": *value}}
 		}
 	}
 }
@@ -391,11 +391,11 @@ var rawAPIMethods = map[string]bool{
 
 // rawDefaultSecurity is the API's default security requirement; a
 // raw request authenticates with it when the caller does not choose.
-var rawDefaultSecurity = []map[string][]string{{"apiKey": {}}}
+var rawDefaultSecurity = []map[string][]string{{"bearerAuth": {}}}
 
 // rawSchemeSecurity maps each generated scheme name to the security
 // requirement that selects exactly that scheme's credential.
-var rawSchemeSecurity = map[string][]map[string][]string{"apiKey": {{"apiKey": {}}}}
+var rawSchemeSecurity = map[string][]map[string][]string{"bearerAuth": {{"bearerAuth": {}}}}
 
 // rawCredentialHeaders are the header names a raw caller may set only on
 // an unauthenticated request, lowercased for comparison: standard

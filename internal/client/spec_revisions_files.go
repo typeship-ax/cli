@@ -48,7 +48,7 @@ func (s *SpecRevisionsFilesService) List(ctx context.Context, specRevisionID str
 		Method:     "GET",
 		Path:       fmt.Sprintf("/spec-revisions/%s/files", url.PathEscape(specRevisionID)),
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "specRevisions.files.list",
 		Idempotent: true,
 	}

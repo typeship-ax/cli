@@ -67,7 +67,7 @@ func (s *ReleasesService) List(ctx context.Context, params *ReleasesListParams, 
 		Method:     "GET",
 		Path:       "/releases",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "releases.list",
 		Idempotent: true,
 	}
@@ -88,7 +88,7 @@ func (s *ReleasesService) Get(ctx context.Context, releaseID string, opts ...Req
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/releases/%s", url.PathEscape(releaseID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "releases.get",
 		Idempotent: true,
 	}
@@ -119,7 +119,7 @@ func (s *ReleasesService) Retry(ctx context.Context, releaseID string, params *R
 		Method:            "POST",
 		Path:              fmt.Sprintf("/releases/%s/retry", url.PathEscape(releaseID)),
 		Headers:           headers,
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "releases.retry",
 		IdempotencyHeader: "Idempotency-Key",
 	}

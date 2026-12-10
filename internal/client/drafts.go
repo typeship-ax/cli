@@ -79,7 +79,7 @@ func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts
 		Method:     "GET",
 		Path:       "/drafts",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "drafts.list",
 		Idempotent: true,
 	}
@@ -109,7 +109,7 @@ func (s *DraftsService) Get(ctx context.Context, draftID string, params *DraftsG
 		Method:     "GET",
 		Path:       fmt.Sprintf("/drafts/%s", url.PathEscape(draftID)),
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "drafts.get",
 		Idempotent: true,
 	}
@@ -149,7 +149,7 @@ func (s *DraftsService) Update(ctx context.Context, draftID string, body DraftUp
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "drafts.update",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -172,7 +172,7 @@ func (s *DraftsService) Resolve(ctx context.Context, draftID string, body DraftR
 		Method:    "POST",
 		Path:      fmt.Sprintf("/drafts/%s/resolve", url.PathEscape(draftID)),
 		Body:      body,
-		Security:  []map[string][]string{{"apiKey": {}}},
+		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "drafts.resolve",
 	}
 	var out DraftResponse
@@ -192,7 +192,7 @@ func (s *DraftsService) Recover(ctx context.Context, draftID string, body DraftR
 		Method:    "POST",
 		Path:      fmt.Sprintf("/drafts/%s/recover", url.PathEscape(draftID)),
 		Body:      body,
-		Security:  []map[string][]string{{"apiKey": {}}},
+		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "drafts.recover",
 	}
 	var out DraftResponse

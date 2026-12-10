@@ -67,7 +67,7 @@ func (s *SpecsService) List(ctx context.Context, params *SpecsListParams, opts .
 		Method:     "GET",
 		Path:       "/specs",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "specs.list",
 		Idempotent: true,
 	}
@@ -88,7 +88,7 @@ func (s *SpecsService) Get(ctx context.Context, specID string, opts ...RequestOp
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/specs/%s", url.PathEscape(specID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "specs.get",
 		Idempotent: true,
 	}
@@ -130,7 +130,7 @@ func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdat
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError, "413": newPayloadTooLargeError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "specs.update",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -158,7 +158,7 @@ func (s *SpecsService) Refresh(ctx context.Context, specID string, params *Specs
 		Path:              fmt.Sprintf("/specs/%s/refresh", url.PathEscape(specID)),
 		Headers:           headers,
 		Errors:            map[string]func(int, []byte, string) error{"413": newPayloadTooLargeError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "specs.refresh",
 		IdempotencyHeader: "Idempotency-Key",
 	}

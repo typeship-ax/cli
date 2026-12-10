@@ -65,7 +65,7 @@ func (s *PackagesService) Create(ctx context.Context, body CreatePackageRequest,
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"413": newPayloadTooLargeError},
-		Security:          []map[string][]string{{}, {"apiKey": {}}},
+		Security:          []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:         "packages.create",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -92,7 +92,7 @@ func (s *PackagesService) Get(ctx context.Context, packageID string, params *Pac
 		Method:     "GET",
 		Path:       fmt.Sprintf("/packages/%s", url.PathEscape(packageID)),
 		Headers:    headers,
-		Security:   []map[string][]string{{}, {"apiKey": {}}},
+		Security:   []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:  "packages.get",
 		Idempotent: true,
 	}
@@ -119,7 +119,7 @@ func (s *PackagesService) Download(ctx context.Context, packageID string, params
 		Method:     "GET",
 		Path:       fmt.Sprintf("/packages/%s/download", url.PathEscape(packageID)),
 		Headers:    headers,
-		Security:   []map[string][]string{{}, {"apiKey": {}}},
+		Security:   []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:  "packages.download",
 		Idempotent: true,
 	}

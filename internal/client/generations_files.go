@@ -48,7 +48,7 @@ func (s *GenerationsFilesService) List(ctx context.Context, generationID string,
 		Method:     "GET",
 		Path:       fmt.Sprintf("/generations/%s/files", url.PathEscape(generationID)),
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "generations.files.list",
 		Idempotent: true,
 	}

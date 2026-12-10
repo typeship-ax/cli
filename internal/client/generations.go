@@ -43,7 +43,7 @@ func (s *GenerationsService) Get(ctx context.Context, generationID string, opts 
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/generations/%s", url.PathEscape(generationID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "generations.get",
 		Idempotent: true,
 	}
@@ -89,7 +89,7 @@ func (s *GenerationsService) List(ctx context.Context, params *GenerationsListPa
 		Method:     "GET",
 		Path:       "/generations",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "generations.list",
 		Idempotent: true,
 	}

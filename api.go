@@ -24,7 +24,7 @@ import (
 // name: only schemes with an unambiguous scalar credential
 // mapping are advertised. The SDK's Raw capability still accepts
 // every scheme for callers that supply named credentials directly.
-var rawAuthSchemes = []string{"apiKey"}
+var rawAuthSchemes = []string{"bearerAuth"}
 
 // rawAPIDeniedHeaders are the header names a raw caller may never
 // inject, lowercased for comparison: standard credentials and

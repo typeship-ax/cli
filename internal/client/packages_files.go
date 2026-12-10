@@ -57,7 +57,7 @@ func (s *PackagesFilesService) List(ctx context.Context, packageID string, param
 		Path:       fmt.Sprintf("/packages/%s/files", url.PathEscape(packageID)),
 		Query:      query,
 		Headers:    headers,
-		Security:   []map[string][]string{{}, {"apiKey": {}}},
+		Security:   []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:  "packages.files.list",
 		Idempotent: true,
 	}

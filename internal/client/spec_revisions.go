@@ -60,7 +60,7 @@ func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsLi
 		Method:     "GET",
 		Path:       "/spec-revisions",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "specRevisions.list",
 		Idempotent: true,
 	}
@@ -83,7 +83,7 @@ func (s *SpecRevisionsService) Get(ctx context.Context, specRevisionID string, o
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/spec-revisions/%s", url.PathEscape(specRevisionID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "specRevisions.get",
 		Idempotent: true,
 	}

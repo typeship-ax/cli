@@ -20,7 +20,7 @@ import (
 	sdk "github.com/typeship-ax/cli/internal/client"
 )
 
-const consoleIdentityMetadata = "{\"operation\":\"organization.get\",\"requirements\":[{\"apiKey\":[]}],\"accessTokenScheme\":\"apiKey\",\"request\":{\"method\":\"GET\",\"path\":\"/organization\",\"graphqlField\":null,\"graphqlQuery\":null}}"
+const consoleIdentityMetadata = "{\"operation\":\"organization.get\",\"requirements\":[{\"bearerAuth\":[]}],\"accessTokenScheme\":\"bearerAuth\",\"request\":{\"method\":\"GET\",\"path\":\"/organization\",\"graphqlField\":null,\"graphqlQuery\":null}}"
 
 type consoleExpectation struct {
 	Kind     string `json:"kind"`

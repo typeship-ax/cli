@@ -72,7 +72,7 @@ func (s *ProjectsService) Create(ctx context.Context, body CreateProjectRequest,
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "413": newPayloadTooLargeError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.create",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -106,7 +106,7 @@ func (s *ProjectsService) List(ctx context.Context, params *ProjectsListParams, 
 		Method:     "GET",
 		Path:       "/projects",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "projects.list",
 		Idempotent: true,
 	}
@@ -129,7 +129,7 @@ func (s *ProjectsService) Get(ctx context.Context, projectID string, opts ...Req
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "projects.get",
 		Idempotent: true,
 	}
@@ -169,7 +169,7 @@ func (s *ProjectsService) Update(ctx context.Context, projectID string, body Upd
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.update",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -200,7 +200,7 @@ func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *
 		Path:       fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
 		Headers:    headers,
 		Errors:     map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "projects.delete",
 		Idempotent: true,
 	}
@@ -231,7 +231,7 @@ func (s *ProjectsService) Generate(ctx context.Context, projectID string, body G
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "413": newPayloadTooLargeError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.generate",
 		IdempotencyHeader: "Idempotency-Key",
 	}

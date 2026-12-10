@@ -73,7 +73,7 @@ func (s *TargetsService) Create(ctx context.Context, body TargetCreateRequest, p
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.create",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -116,7 +116,7 @@ func (s *TargetsService) List(ctx context.Context, params *TargetsListParams, op
 		Method:     "GET",
 		Path:       "/targets",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "targets.list",
 		Idempotent: true,
 	}
@@ -137,7 +137,7 @@ func (s *TargetsService) Get(ctx context.Context, targetID string, opts ...Reque
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "targets.get",
 		Idempotent: true,
 	}
@@ -178,7 +178,7 @@ func (s *TargetsService) Update(ctx context.Context, targetID string, body Targe
 		Headers:           headers,
 		Body:              body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.update",
 		IdempotencyHeader: "Idempotency-Key",
 	}
@@ -210,7 +210,7 @@ func (s *TargetsService) Delete(ctx context.Context, targetID string, params *Ta
 		Path:       fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
 		Headers:    headers,
 		Errors:     map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "targets.delete",
 		Idempotent: true,
 	}
@@ -238,7 +238,7 @@ func (s *TargetsService) Adopt(ctx context.Context, targetID string, body Target
 		Path:              fmt.Sprintf("/targets/%s/adopt", url.PathEscape(targetID)),
 		Headers:           headers,
 		Body:              body,
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.adopt",
 		IdempotencyHeader: "Idempotency-Key",
 	}

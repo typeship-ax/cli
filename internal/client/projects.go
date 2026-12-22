@@ -147,7 +147,7 @@ func (s *ProjectsService) Get(ctx context.Context, projectID string, opts ...Req
 // Omitting If-Match applies the update to the current resource; with If-Match, a stale ETag returns 412 precondition_failed without saving.
 //
 // A `409 target_busy` means a Target is publishing. Retrieve the Project, wait for publishing to finish, reconcile your update, and retry.
-// A `502 follow_up_failed` means the Project was saved, but an obsolete Draft pull request could not be retired. Retrieve the Project and retry the same update to finish retiring reviews if that update is still desired.
+// A `502 follow_up_failed` means the Project was saved, but an open Draft pull request could not be updated. Retrieve the Project and retry the same update to finish if that update is still desired. The retry does not queue Generations, so call projects generate for Targets whose Draft is idle.
 // See [conditional writes] for ETag and If-Match.
 //
 // PATCH /projects/{project_id}
@@ -182,7 +182,9 @@ func (s *ProjectsService) Update(ctx context.Context, projectID string, body Upd
 
 // Delete a Project.
 //
-// A `502 repository_unavailable` means the Project was not deleted because its Draft pull requests could not be retired. Retry deletion to finish retiring the remaining reviews. Repeating a completed deletion returns `404`.
+// Permanently deletes the Project with its Spec, Targets, Deliveries, Generations, Releases, and Drafts. Typeship closes the open Draft pull requests and stops serving the Project's hosted MCP URLs. Packages already published to a registry and code already in the repositories are not changed.
+//
+// A `409 target_busy` means a Generation of one of the Project's Targets is queued or running, or another operation, such as a publication, is updating one. The Project was not deleted, but some Draft pull requests may already be closed; retry after it finishes. If a Draft's repository was deleted or the GitHub App can no longer reach it, there is no pull request left to close, so the Draft is deleted with the Project. A `502 repository_unavailable` means GitHub failed while the repository still exists, or Typeship could not confirm it is gone. The Project was not deleted, but some Draft pull requests may already be closed; retry to close the rest and delete it. Repeating a completed deletion returns `404`.
 // See [conditional writes] for ETag and If-Match.
 //
 // DELETE /projects/{project_id}
@@ -213,7 +215,7 @@ func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *
 
 // Generate a Project's Targets.
 //
-// Queues one Generation per active Target and returns their IDs. Retrieve each Generation until its status moves from `queued` to `running` and then `completed` or `failed`. `completed` means generated files are saved; check Delivery and Draft status separately for repository delivery and pull requests. A Target already queued or running is returned without starting another Generation. A `409 targets_inactive` means the Project has no active Target to generate. A matching Idempotency-Key replay returns the same Generations with their current statuses.
+// Queues one Generation per active Target and returns their IDs. Retrieve each Generation until its status moves from `queued` to `running` and then `completed` or `failed`. `completed` means generated files are saved; `build` then reports whether the package compiles. Check Delivery and Draft status separately for repository delivery and pull requests. A Target already queued or running is returned without starting another Generation. A `409 targets_inactive` means the Project has no active Target to generate. A matching Idempotency-Key replay returns the same Generations with their current statuses.
 //
 // If the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.
 //

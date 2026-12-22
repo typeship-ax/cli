@@ -96,6 +96,12 @@ func validateValue(value any, schema any, path string, out *[]Violation, defs ma
 		return
 	}
 
+	// Nullable covers the whole schema: a reference, allOf or union beside
+	// it does not have to accept null itself.
+	if nullable, _ := s["nullable"].(bool); nullable && value == nil {
+		return
+	}
+
 	// Named components are deduplicated into defs; recursion is bounded by
 	// the data's own depth, so cyclic schemas terminate.
 	if ref, ok := s["$ref"].(string); ok {

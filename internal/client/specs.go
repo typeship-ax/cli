@@ -120,10 +120,10 @@ func (s *SpecsService) Get(ctx context.Context, specID string, params *SpecsGetP
 //
 // Resolves the source files before saving the update and records a new Spec Revision when the source changes.
 // Omitted fields remain unchanged; supplied objects and arrays replace the whole field.
-// With Project auto_generate enabled, saving changed patches queues a Generation for each active Target. A queued or running Target reuses that Generation. An unchanged patch list does not queue generation.
-// The response is the saved Spec, not a generation result. List Generations with project_id to observe automatic runs. With auto_generate disabled, call projects generate after saving patches.
-// Patch-only changes keep the existing source revision. A `502 follow_up_failed` means the patches were saved but generation could not be queued. This failure is not retryable: the same Idempotency-Key replays the failure for 24 hours, and re-saving unchanged patches does not queue generation. Retrieve the Spec and call projects generate with a new Idempotency-Key.
-// A GraphQL settings change also retires obsolete Draft pull requests; a `502 follow_up_failed` after one means the Spec was saved but a pull request could not be closed. Retrieve the Spec and retry the same update to finish.
+// With Project auto_generate enabled, saving changed patches or GraphQL settings, or a source whose resolved files or their locations differ from the Spec the Project last generated from, queues a Generation for each active Target. A queued or running Target reuses that Generation; a change saved while it runs is generated right after it. Unchanged values do not queue generation, and new source credentials alone do not count as a difference.
+// The response is the saved Spec, not a generation result. List Generations with project_id to observe automatic runs. With auto_generate disabled, call projects generate after saving.
+// Patch-only changes keep the existing source revision. A `502 follow_up_failed` means the Spec was saved but generation could not be queued. This failure is not retryable: the same Idempotency-Key replays the failure for 24 hours, and re-saving unchanged patches does not queue generation. Retrieve the Spec and call projects generate with a new Idempotency-Key.
+// A GraphQL settings change also marks open Draft pull requests as needing a new Generation; a `502 follow_up_failed` after one means the Spec was saved but a pull request could not be updated. Retrieve the Spec and retry the same update to finish, then call projects generate.
 // If the Spec or its Project configuration changes during validation, returns 409 resource_changed without saving the rejected update. Retrieve the current Spec and Project, reconcile your changes,
 // and submit a new request with a new Idempotency-Key if using one.
 //

@@ -603,6 +603,8 @@ func TestMissingArguments(t *testing.T) {
 				required = append(required, "--"+p.Flag)
 			}
 		}
+		// A body the CLI refuses to leave out is missing too.
+		needsBody := op.EmptyBody != "" || (op.BodyStyle == "data" && op.BodyRequired)
 		if len(pathParams(op)) > 0 {
 			credentialPathsOnly := true
 			for _, p := range pathParams(op) {
@@ -610,14 +612,14 @@ func TestMissingArguments(t *testing.T) {
 					credentialPathsOnly = false
 				}
 			}
-			if credentialPathsOnly && op.Auth == "required" && len(required) == 0 && !(op.BodyStyle == "data" && op.BodyRequired) {
+			if credentialPathsOnly && op.Auth == "required" && len(required) == 0 && !needsBody {
 				expectFailure(t, 1, "NO_AUTH", commandLine(op, "--yes")...)
 			} else {
 				expectFailure(t, 2, "MISSING_ARGUMENT", commandLine(op, "--yes")...)
 			}
 		}
 		expectFailure(t, 2, "MISSING_ARGUMENT", commandLine(op, append(samplePositionals(op), "sample-test-extra", "--yes")...)...)
-		if len(required) == 0 && !(op.BodyStyle == "data" && op.BodyRequired) {
+		if len(required) == 0 && !needsBody {
 			continue
 		}
 		message := expectFailure(t, 2, "MISSING_ARGUMENT", commandLine(op, append(samplePositionals(op), "--yes")...)...)

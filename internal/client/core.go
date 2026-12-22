@@ -790,6 +790,10 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		// error, rather than holding the caller.
 		limit := rateLimitInfo(resp.StatusCode, resp.Header, time.Now())
 		retryable := containsInt(statuses, resp.StatusCode) || (limit != nil && resp.StatusCode == http.StatusForbidden)
+		// The API's own answer wins: a failure it calls not retryable is final.
+		if stated := statedRetryable(body); stated != nil && !*stated {
+			retryable = false
+		}
 		wait, requested := retryAfter(resp.Header.Get("Retry-After"))
 		if limit != nil && limit.RetryAfter != nil {
 			wait, requested = *limit.RetryAfter, true
@@ -1370,6 +1374,24 @@ func mergeRetry(base, override RetryPolicy) RetryPolicy {
 		base.RetryNonIdempotent = true
 	}
 	return base
+}
+
+// statedRetryable is the API's own retryable flag, from the first error that
+// states one: an entry of errors, a nested error object, or the body itself.
+// The generated CLI and MCP server report the same flag.
+func statedRetryable(body []byte) *bool {
+	var probe map[string]any
+	if json.Unmarshal(body, &probe) != nil {
+		return nil
+	}
+	items, _ := probe["errors"].([]any)
+	for _, item := range append(items, probe["error"], probe) {
+		entry, _ := item.(map[string]any)
+		if retryable, ok := entry["retryable"].(bool); ok {
+			return &retryable
+		}
+	}
+	return nil
 }
 
 func backoff(attempt int, policy RetryPolicy) time.Duration {

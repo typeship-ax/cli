@@ -40,7 +40,7 @@ const bin = "typeship"
 // version is the version the CLI reports. Release builds stamp version and
 // builtBy at link time with -X (see .goreleaser.yml); builtBy marks the
 // production channel for `upgrade`'s install-channel detection.
-var version = "0.29.0"
+var version = "0.30.0"
 var builtBy = ""
 var authFlags = []string{"base-url", "credentials", "token"}
 
@@ -1875,6 +1875,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return writeFailure(args, stdout, stderr, "MISSING_ARGUMENT", "Missing required: --file <path> (this operation's request body is required)", nil, []string{fmt.Sprintf("Run '%s %s %s --help' for the flags this command takes.", bin, args[0], args[1])}, 2)
 		}
 		return writeFailure(args, stdout, stderr, "MISSING_ARGUMENT", "Missing required: --data '<json>' (this operation's request body is required)", nil, []string{fmt.Sprintf("Run '%s %s %s --help' for the flags this command takes.", bin, args[0], args[1])}, 2)
+	}
+	if message, next := emptyBodyProblem(*op, values, data); message != "" {
+		return writeFailure(args, stdout, stderr, "MISSING_ARGUMENT", message, nil, append(next, fmt.Sprintf("Run '%s %s %s --help' for the flags this command takes.", bin, args[0], args[1])), 2)
 	}
 	data, err = validateOperationInput(*op, positionals, values, data)
 	if err != nil {

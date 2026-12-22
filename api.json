@@ -3072,7 +3072,7 @@
       "method": "PATCH",
       "path": "/projects/{project_id}",
       "summary": "Update a Project",
-      "description": "Omitted fields keep their current values. A supplied config replaces the entire stored object; null or an empty object clears it.\nWith auto_generate enabled, changing shared config queues a Generation for each Target whose effective config changes. A queued or running Target reuses that Generation.\nOmitting If-Match applies the update to the current resource; with If-Match, a stale ETag returns 412 precondition_failed without saving.\n\nA `409 target_busy` means a Target is publishing. Retrieve the Project, wait for publishing to finish, reconcile your update, and retry.\nA `502 follow_up_failed` means the Project was saved, but an obsolete Draft pull request could not be retired. Retrieve the Project and retry the same update to finish retiring reviews if that update is still desired.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
+      "description": "Omitted fields keep their current values. A supplied config replaces the entire stored object; null or an empty object clears it.\nWith auto_generate enabled, changing shared config queues a Generation for each Target whose effective config changes. A queued or running Target reuses that Generation.\nOmitting If-Match applies the update to the current resource; with If-Match, a stale ETag returns 412 precondition_failed without saving.\n\nA `409 target_busy` means a Target is publishing. Retrieve the Project, wait for publishing to finish, reconcile your update, and retry.\nA `502 follow_up_failed` means the Project was saved, but an open Draft pull request could not be updated. Retrieve the Project and retry the same update to finish if that update is still desired. The retry does not queue Generations, so call projects generate for Targets whose Draft is idle.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "destructive",
       "confirmation_required": true,
       "auth": "required",
@@ -3743,7 +3743,7 @@
       "method": "DELETE",
       "path": "/projects/{project_id}",
       "summary": "Delete a Project",
-      "description": "A `502 repository_unavailable` means the Project was not deleted because its Draft pull requests could not be retired. Retry deletion to finish retiring the remaining reviews. Repeating a completed deletion returns `404`.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
+      "description": "Permanently deletes the Project with its Spec, Targets, Deliveries, Generations, Releases, and Drafts. Typeship closes the open Draft pull requests and stops serving the Project's hosted MCP URLs. Packages already published to a registry and code already in the repositories are not changed.\n\nA `409 target_busy` means a Generation of one of the Project's Targets is queued or running, or another operation, such as a publication, is updating one. The Project was not deleted, but some Draft pull requests may already be closed; retry after it finishes. If a Draft's repository was deleted or the GitHub App can no longer reach it, there is no pull request left to close, so the Draft is deleted with the Project. A `502 repository_unavailable` means GitHub failed while the repository still exists, or Typeship could not confirm it is gone. The Project was not deleted, but some Draft pull requests may already be closed; retry to close the rest and delete it. Repeating a completed deletion returns `404`.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "destructive",
       "confirmation_required": true,
       "auth": "required",
@@ -3843,7 +3843,7 @@
       "method": "POST",
       "path": "/projects/{project_id}/generate",
       "summary": "Generate a Project's Targets",
-      "description": "Queues one Generation per active Target and returns their IDs. Retrieve each Generation until its status moves from `queued` to `running` and then `completed` or `failed`. `completed` means generated files are saved; check Delivery and Draft status separately for repository delivery and pull requests. A Target already queued or running is returned without starting another Generation. A `409 targets_inactive` means the Project has no active Target to generate. A matching Idempotency-Key replay returns the same Generations with their current statuses.\n\nIf the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.",
+      "description": "Queues one Generation per active Target and returns their IDs. Retrieve each Generation until its status moves from `queued` to `running` and then `completed` or `failed`. `completed` means generated files are saved; `build` then reports whether the package compiles. Check Delivery and Draft status separately for repository delivery and pull requests. A Target already queued or running is returned without starting another Generation. A `409 targets_inactive` means the Project has no active Target to generate. A matching Idempotency-Key replay returns the same Generations with their current statuses.\n\nIf the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.",
       "safety": "write",
       "confirmation_required": true,
       "auth": "required",
@@ -3936,8 +3936,20 @@
                     "completed",
                     "failed"
                   ],
-                  "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Delivery and Draft status are separate.",
+                  "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Whether the package compiles is in build. Delivery and Draft status are separate.",
                   "type": "string"
+                },
+                "build": {
+                  "description": "Whether the generated files compile; null until they are saved, and for Generations made before Typeship built packages.",
+                  "anyOf": [
+                    {
+                      "description": "Whether the generated files compile. Typeship builds each package on its own after saving the files, so the result arrives shortly after generation completes. The files stay readable whatever the result.",
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "trigger": {
                   "enum": [
@@ -4783,7 +4795,7 @@
       "method": "PATCH",
       "path": "/specs/{spec_id}",
       "summary": "Update a Spec",
-      "description": "Resolves the source files before saving the update and records a new Spec Revision when the source changes.\nOmitted fields remain unchanged; supplied objects and arrays replace the whole field.\nWith Project auto_generate enabled, saving changed patches queues a Generation for each active Target. A queued or running Target reuses that Generation. An unchanged patch list does not queue generation.\nThe response is the saved Spec, not a generation result. List Generations with project_id to observe automatic runs. With auto_generate disabled, call projects generate after saving patches.\nPatch-only changes keep the existing source revision. A `502 follow_up_failed` means the patches were saved but generation could not be queued. This failure is not retryable: the same Idempotency-Key replays the failure for 24 hours, and re-saving unchanged patches does not queue generation. Retrieve the Spec and call projects generate with a new Idempotency-Key.\nA GraphQL settings change also retires obsolete Draft pull requests; a `502 follow_up_failed` after one means the Spec was saved but a pull request could not be closed. Retrieve the Spec and retry the same update to finish.\nIf the Spec or its Project configuration changes during validation, returns 409 resource_changed without saving the rejected update. Retrieve the current Spec and Project, reconcile your changes,\nand submit a new request with a new Idempotency-Key if using one.\n\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
+      "description": "Resolves the source files before saving the update and records a new Spec Revision when the source changes.\nOmitted fields remain unchanged; supplied objects and arrays replace the whole field.\nWith Project auto_generate enabled, saving changed patches or GraphQL settings, or a source whose resolved files or their locations differ from the Spec the Project last generated from, queues a Generation for each active Target. A queued or running Target reuses that Generation; a change saved while it runs is generated right after it. Unchanged values do not queue generation, and new source credentials alone do not count as a difference.\nThe response is the saved Spec, not a generation result. List Generations with project_id to observe automatic runs. With auto_generate disabled, call projects generate after saving.\nPatch-only changes keep the existing source revision. A `502 follow_up_failed` means the Spec was saved but generation could not be queued. This failure is not retryable: the same Idempotency-Key replays the failure for 24 hours, and re-saving unchanged patches does not queue generation. Retrieve the Spec and call projects generate with a new Idempotency-Key.\nA GraphQL settings change also marks open Draft pull requests as needing a new Generation; a `502 follow_up_failed` after one means the Spec was saved but a pull request could not be updated. Retrieve the Spec and retry the same update to finish, then call projects generate.\nIf the Spec or its Project configuration changes during validation, returns 409 resource_changed without saving the rejected update. Retrieve the current Spec and Project, reconcile your changes,\nand submit a new request with a new Idempotency-Key if using one.\n\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "write",
       "auth": "required",
       "security": [
@@ -8016,7 +8028,7 @@
       "method": "PATCH",
       "path": "/targets/{target_id}",
       "summary": "Update a Target",
-      "description": "Omitted fields keep their current values. Supplied config and checks replace their complete stored values. Change Deliveries with createDelivery, updateDelivery, and deleteDelivery.\nWith Project auto_generate enabled, changing Target config or checks queues that Target's Generation. A queued or running Target reuses that Generation.\nOmitting If-Match applies the update to the current resource; with If-Match, a stale ETag returns 412 precondition_failed without saving.\nSelect the next version through PATCH /drafts/{draft_id} on the Target's draft_id.\n\nA `409 target_busy` means the Target is publishing; wait for it to finish. A `409 delivery_conflict` means another Target owns the requested repository directory; get both Targets, choose a free destination, and retry.\nA `502 follow_up_failed` means the update was saved, but retiring an obsolete review or regenerating the Target failed. Retrieve the Target and follow the error's retryable and suggested_action fields.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
+      "description": "Omitted fields keep their current values. Supplied config and checks replace their complete stored values. Change Deliveries with createDelivery, updateDelivery, and deleteDelivery.\nWith Project auto_generate enabled, changing Target config or checks queues that Target's Generation. A queued or running Target reuses that Generation.\nOmitting If-Match applies the update to the current resource; with If-Match, a stale ETag returns 412 precondition_failed without saving.\nSelect the next version through PATCH /drafts/{draft_id} on the Target's draft_id.\n\nA `409 target_busy` means the Target is publishing; wait for it to finish. A `409 delivery_conflict` means another Target owns the requested repository directory; get both Targets, choose a free destination, and retry.\nA `502 follow_up_failed` means the update was saved, but updating its Draft pull request or regenerating the Target failed. Retrieve the Target and follow the error's retryable and suggested_action fields.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "write",
       "auth": "required",
       "security": [
@@ -9356,7 +9368,7 @@
       "method": "POST",
       "path": "/deliveries",
       "summary": "Create a Delivery",
-      "description": "Adds a repository or hosted MCP Delivery to a Target. A Target has at most one Delivery of each type; a `409 delivery_exists` means it already has one, so update that Delivery instead.\nWith Project auto_generate enabled, adding a Delivery queues the Target's Generation. A queued or running Target reuses that Generation.\n\nA `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.\nA `502 follow_up_failed` means the Delivery was saved, but retiring an obsolete review or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.",
+      "description": "Adds a repository or hosted MCP Delivery to a Target. A Target has at most one Delivery of each type; a `409 delivery_exists` means it already has one, so update that Delivery instead.\nWith Project auto_generate enabled, adding a Delivery queues the Target's Generation. A queued or running Target reuses that Generation.\n\nA `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.\nA `502 follow_up_failed` means the Delivery was saved, but updating its Draft pull request or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.",
       "safety": "write",
       "auth": "required",
       "security": [
@@ -10361,7 +10373,7 @@
       "method": "PATCH",
       "path": "/deliveries/{delivery_id}",
       "summary": "Update a Delivery",
-      "description": "Replaces a repository Delivery's settings. Omitted optional settings reset to their defaults. Hosted MCP Deliveries have no settings to update.\nWith Project auto_generate enabled, changing a Delivery queues the Target's Generation. A queued or running Target reuses that Generation.\nOmitting If-Match applies the update to the current Delivery; with If-Match, a stale ETag returns 412 precondition_failed without saving.\n\nA `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.\nA `502 follow_up_failed` means the Delivery was saved, but retiring an obsolete review or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
+      "description": "Replaces a repository Delivery's settings. Omitted optional settings reset to their defaults. Hosted MCP Deliveries have no settings to update.\nWith Project auto_generate enabled, changing a Delivery queues the Target's Generation. A queued or running Target reuses that Generation.\nOmitting If-Match applies the update to the current Delivery; with If-Match, a stale ETag returns 412 precondition_failed without saving.\n\nA `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.\nA `502 follow_up_failed` means the Delivery was saved, but updating its Draft pull request or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "write",
       "auth": "required",
       "security": [
@@ -10720,7 +10732,7 @@
       "method": "DELETE",
       "path": "/deliveries/{delivery_id}",
       "summary": "Delete a Delivery",
-      "description": "Removes a Delivery from its Target. Removing a repository Delivery retires the Target's open Draft pull request; removing a hosted MCP Delivery stops serving its URL. Recreating the type later allocates a new ID and, for hosted MCP, a new URL.\n\nA `409 target_busy` means the Target is publishing; wait for it to finish. A `502 follow_up_failed` means the Delivery was removed, but retiring an obsolete review or regenerating the Target failed.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
+      "description": "Removes a Delivery from its Target. Removing a repository Delivery retires the Target's open Draft pull request; removing a hosted MCP Delivery stops serving its URL. Recreating the type later allocates a new ID and, for hosted MCP, a new URL.\n\nA `409 target_busy` means the Target is publishing; wait for it to finish. A `502 follow_up_failed` means the Delivery was removed, but updating its Draft pull request or regenerating the Target failed.\nSee [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.",
       "safety": "destructive",
       "confirmation_required": true,
       "auth": "required",
@@ -10804,7 +10816,7 @@
       "method": "GET",
       "path": "/generations/{generation_id}",
       "summary": "Get a Generation",
-      "description": "Returns the status of that Generation. `queued` and `running` mean generation is still in progress. `completed` means generated files are saved, not that repository delivery or a Draft is complete. List its files with listGenerationFiles and read each with getFile.",
+      "description": "Returns the status of that Generation. `queued` and `running` mean generation is still in progress. `completed` means generated files are saved, not that repository delivery or a Draft is complete. `build` reports whether the package compiles; read the Generation again while `build.status` is `queued` or `running`. List its files with listGenerationFiles and read each with getFile.",
       "safety": "read",
       "auth": "required",
       "security": [
@@ -10875,6 +10887,18 @@
             ],
             "description": "A Generation moves from queued to running, then completes when its files are saved or fails.",
             "type": "string"
+          },
+          "build": {
+            "description": "Whether the generated files compile; null until they are saved, and for Generations made before Typ…",
+            "anyOf": [
+              {
+                "description": "Whether the generated files compile.",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "trigger": {
             "enum": [
@@ -11114,7 +11138,7 @@
               "completed",
               "failed"
             ],
-            "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Delivery and Draft status are separate.",
+            "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Whether the package compiles is in build. Delivery and Draft status are separate.",
             "type": "string"
           },
           "type": {
@@ -11191,6 +11215,18 @@
                   ],
                   "description": "A Generation moves from queued to running, then completes when its files are saved or fails.",
                   "type": "string"
+                },
+                "build": {
+                  "description": "Whether the generated files compile; null until they are saved, and for Generations made before Typ…",
+                  "anyOf": [
+                    {
+                      "description": "Whether the generated files compile.",
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "trigger": {
                   "enum": [
@@ -12919,7 +12955,7 @@
               "ready",
               "merged"
             ],
-            "description": "idle: the open Draft has no pending change; generate the Target to start one. running: Typeship is generating, carrying repository edits forward, applying decisions, or checking the Draft; retrieve it again. action_required: use the typed reason to find the customer's next action. ready: required checks passed on head_sha; merge the pull request. merged: the pull request merged and the Draft is final; retrieve the Target for the draft_id of its next Draft.",
+            "description": "idle: nothing is in progress; generate the Target to start or update its Draft. It has no generated change yet, or settings changed after it was generated and its pull request is still open. running: Typeship is generating, carrying repository edits forward, applying decisions, or checking the Draft; retrieve it again. action_required: use the typed reason to find the customer's next action. ready: required checks passed on head_sha; merge the pull request. merged: the pull request merged and the Draft is final; retrieve the Target for the draft_id of its next Draft.",
             "type": "string"
           }
         }
@@ -12968,7 +13004,7 @@
                     "ready",
                     "merged"
                   ],
-                  "description": "idle: the open Draft has no pending change; generate the Target to start one.",
+                  "description": "idle: nothing is in progress; generate the Target to start or update its Draft.",
                   "type": "string"
                 },
                 "reason": {
@@ -13325,7 +13361,7 @@
               "ready",
               "merged"
             ],
-            "description": "idle: the open Draft has no pending change; generate the Target to start one.",
+            "description": "idle: nothing is in progress; generate the Target to start or update its Draft.",
             "type": "string"
           },
           "reason": {
@@ -13695,7 +13731,7 @@
               "ready",
               "merged"
             ],
-            "description": "idle: the open Draft has no pending change; generate the Target to start one.",
+            "description": "idle: nothing is in progress; generate the Target to start or update its Draft.",
             "type": "string"
           },
           "reason": {
@@ -14157,7 +14193,7 @@
               "ready",
               "merged"
             ],
-            "description": "idle: the open Draft has no pending change; generate the Target to start one.",
+            "description": "idle: nothing is in progress; generate the Target to start or update its Draft.",
             "type": "string"
           },
           "reason": {
@@ -14536,7 +14572,7 @@
               "ready",
               "merged"
             ],
-            "description": "idle: the open Draft has no pending change; generate the Target to start one.",
+            "description": "idle: nothing is in progress; generate the Target to start or update its Draft.",
             "type": "string"
           },
           "reason": {
@@ -16548,7 +16584,7 @@
       "method": "POST",
       "path": "/packages",
       "summary": "Create a Package",
-      "description": "Generates one package from a Spec without creating a Project and keeps it for 24 hours. Works without an API key.\n\nThe response includes `token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.\n\nDownload the complete ZIP with downloadPackage, verify it against `archive.sha256`, and extract it into an empty directory. Create the Package again only to change its inputs, not to read its files again.\n\nAnonymous and Free requests include the first 25 operations. Paid plans include all operations. Anonymous requests are rate limited by IP address. Check `coverage` for omitted operations; an invalid API key returns `401`.\n\nAn anonymous request for a public URL Spec without source headers returns `claim.url`. Sign in through that link within seven days to save the Spec, type, and config as a Project.\n\nSupports [idempotent retries](https://typeship.dev/docs/typeship-api/idempotency).",
+      "description": "Generates one package from a Spec without creating a Project and keeps it for 24 hours. Works without an API key.\n\nThe response includes `token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.\n\nThe response does not wait for the package to be built. Read it with getPackage until `build.status` is `passed`, `failed`, or `not_assessed`; the files are readable meanwhile.\n\nDownload the complete ZIP with downloadPackage, verify it against `archive.sha256`, and extract it into an empty directory. Create the Package again only to change its inputs, not to read its files again.\n\nAnonymous and Free requests include the first 25 operations. Paid plans include all operations. Anonymous requests are rate limited by IP address. Check `coverage` for omitted operations; an invalid API key returns `401`.\n\nAn anonymous request for a public URL Spec without source headers returns `claim.url`. Sign in through that link within seven days to save the Spec, type, and config as a Project.\n\nSupports [idempotent retries](https://typeship.dev/docs/typeship-api/idempotency).",
       "safety": "write",
       "auth": "optional",
       "security": [
@@ -17541,8 +17577,40 @@
             "enum": [
               "completed"
             ],
-            "description": "Generation finished; a Package is created only when it succeeds.",
+            "description": "Generation finished; a Package is created only when it succeeds. build says whether the package compiles.",
             "type": "string"
+          },
+          "build": {
+            "description": "Whether the generated files compile. Typeship builds each package on its own after saving the files, so the result arrives shortly after generation completes. The files stay readable whatever the result.",
+            "properties": {
+              "status": {
+                "enum": [
+                  "queued",
+                  "running",
+                  "passed",
+                  "failed",
+                  "not_assessed"
+                ],
+                "description": "queued and running: the build has not finished; read the resource again. passed: the package compiled. failed: it did not, and compiler_output says why. not_assessed: Typeship could not run the build, which says nothing about the package.",
+                "type": "string"
+              },
+              "compiler_output": {
+                "description": "The start of what the compiler printed, when status is failed; null otherwise.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "format": "date-time",
+                "description": "When the build finished; null while queued or running.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
           },
           "identity": {
             "description": "Registry identity the package was generated with, with the same field names as a repository Delivery.",
@@ -17723,7 +17791,7 @@
           },
           "updated_at": {
             "format": "date-time",
-            "description": "Equal to created_at; a Package does not change after it is created.",
+            "description": "When build last changed. Nothing else about a Package changes after it is created.",
             "type": "string"
           },
           "request_id": {
@@ -17780,7 +17848,7 @@
       "method": "GET",
       "path": "/packages/{package_id}",
       "summary": "Get a Package",
-      "description": "Returns one Package until it expires. Send the Package's token in `Package-Token`, or an API key from the organization that created it.",
+      "description": "Returns one Package until it expires. `build` reports whether the package compiles; read the Package again while `build.status` is `queued` or `running`. Send the Package's token in `Package-Token`, or an API key from the organization that created it.",
       "safety": "read",
       "auth": "optional",
       "security": [
@@ -17840,8 +17908,40 @@
             "enum": [
               "completed"
             ],
-            "description": "Generation finished; a Package is created only when it succeeds.",
+            "description": "Generation finished; a Package is created only when it succeeds. build says whether the package compiles.",
             "type": "string"
+          },
+          "build": {
+            "description": "Whether the generated files compile. Typeship builds each package on its own after saving the files, so the result arrives shortly after generation completes. The files stay readable whatever the result.",
+            "properties": {
+              "status": {
+                "enum": [
+                  "queued",
+                  "running",
+                  "passed",
+                  "failed",
+                  "not_assessed"
+                ],
+                "description": "queued and running: the build has not finished; read the resource again. passed: the package compiled. failed: it did not, and compiler_output says why. not_assessed: Typeship could not run the build, which says nothing about the package.",
+                "type": "string"
+              },
+              "compiler_output": {
+                "description": "The start of what the compiler printed, when status is failed; null otherwise.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "format": "date-time",
+                "description": "When the build finished; null while queued or running.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
           },
           "identity": {
             "description": "Registry identity the package was generated with, with the same field names as a repository Delivery.",
@@ -18022,7 +18122,7 @@
           },
           "updated_at": {
             "format": "date-time",
-            "description": "Equal to created_at; a Package does not change after it is created.",
+            "description": "When build last changed. Nothing else about a Package changes after it is created.",
             "type": "string"
           },
           "request_id": {
@@ -18679,7 +18779,7 @@
       "method": "POST",
       "path": "/api-keys",
       "summary": "Create an API key",
-      "description": "Creates an organization API key and returns its secret once, in `secret`. Typeship keeps only the last four characters, so store the secret before you discard the response.\n\nOnly a signed-in organization admin can create keys, through the Console or an OAuth grant that belongs to an admin and holds every Typeship scope. A member gets `403 role_insufficient`, even with every scope. A key has every capability and keeps working after a grant is revoked, so a narrower grant gets `403 insufficient_scope`. An organization API key cannot create another key, so a leaked key cannot mint more; it gets `403 credential_unsupported`.\n\nIt takes no `Idempotency-Key`, because a replay would have to keep the secret. Repeating it creates another key; revoke a key you don't need with `revokeApiKey`.",
+      "description": "Creates an organization API key and returns its secret once, in `secret`. Typeship keeps only the last four characters, so store the secret before you discard the response.\n\nOnly a signed-in organization admin can create keys, through the Console or an OAuth grant that belongs to an admin and holds every Typeship scope. A member gets `403 role_insufficient`, even with every scope. A key has every capability and keeps working after a grant is revoked, so a narrower grant gets `403 insufficient_scope`. An organization API key cannot create another key, so a leaked key cannot mint more; it gets `403 credential_unsupported`.\n\nA name that another key in the organization already has gets `409 name_taken`, and no key is created. Revoked keys keep their names.\n\nIt takes no `Idempotency-Key`, because a replay would have to keep the secret. If you lose the response, the key may exist without its secret: find it by name with `listApiKeys`, and revoke it with `revokeApiKey` only if its `created_at` matches your request, because an older key may be in use. Then create a key with a different name.",
       "safety": "write",
       "confirmation_required": true,
       "auth": "required",
@@ -18693,7 +18793,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "description": "Where the key will be used. Leading and trailing spaces are removed.",
+            "description": "Where the key will be used. It must differ from the names of the organization's other keys, including revoked ones. Leading and trailing spaces are removed.",
             "minLength": 1,
             "maxLength": 80,
             "type": "string",

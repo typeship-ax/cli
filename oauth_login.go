@@ -385,6 +385,18 @@ func oauthBrowserLogin(ctx context.Context, clientID string, cfg authEnvironment
 	results := make(chan callbackResult, 1)
 	var acceptedMu sync.Mutex
 	accepted := false
+	// answer sends the browser its whole page before it reports the result:
+	// login closes the server, or exits, as soon as it has one, and a page
+	// still being written would be lost. The length lets the browser know the
+	// page is complete when the connection closes.
+	answer := func(w http.ResponseWriter, status int, page string, result callbackResult) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Length", strconv.Itoa(len(page)))
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, page)
+		_ = http.NewResponseController(w).Flush()
+		results <- result
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -423,19 +435,15 @@ func oauthBrowserLogin(ctx context.Context, clientID string, cfg authEnvironment
 		accepted = true
 		acceptedMu.Unlock()
 		if len(values["error"]) > 0 {
-			http.Error(w, "Login was not approved. Return to the terminal.", http.StatusBadRequest)
-			results <- callbackResult{err: errors.New("OAuth authorization was denied or cancelled. Run login again to retry.")}
+			answer(w, http.StatusBadRequest, "Login was not approved. Return to the terminal.", callbackResult{err: errors.New("OAuth authorization was denied or cancelled. Run login again to retry.")})
 			return
 		}
 		codes := values["code"]
 		if len(codes) != 1 || codes[0] == "" {
-			http.Error(w, "The provider returned no authorization code.", http.StatusBadRequest)
-			results <- callbackResult{err: errors.New("OAuth callback did not contain one authorization code.")}
+			answer(w, http.StatusBadRequest, "The provider returned no authorization code.", callbackResult{err: errors.New("OAuth callback did not contain one authorization code.")})
 			return
 		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("Authorization received. Return to the terminal to finish signing in."))
-		results <- callbackResult{code: codes[0]}
+		answer(w, http.StatusOK, "Authorization received. Return to the terminal to finish signing in.", callbackResult{code: codes[0]})
 	})
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Second}
 	go func() {

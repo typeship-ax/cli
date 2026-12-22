@@ -2169,14 +2169,16 @@ type GenerationList struct {
 
 // Generation is an API model.
 type Generation struct {
-	ID             GenerationID      `json:"id"`
-	Object         string            `json:"object"`
-	ProjectID      ProjectID         `json:"project_id"`
-	SpecRevisionID *SpecRevisionID   `json:"spec_revision_id"`
-	Status         GenerationStatus  `json:"status"`
-	Trigger        GenerationTrigger `json:"trigger"`
-	TargetID       *TargetID         `json:"target_id"`
-	Type           TargetType        `json:"type"`
+	ID             GenerationID     `json:"id"`
+	Object         string           `json:"object"`
+	ProjectID      ProjectID        `json:"project_id"`
+	SpecRevisionID *SpecRevisionID  `json:"spec_revision_id"`
+	Status         GenerationStatus `json:"status"`
+	// Whether the generated files compile; null until they are saved, and for Generations made before Typeship built packages.
+	Build    *PackageBuild     `json:"build"`
+	Trigger  GenerationTrigger `json:"trigger"`
+	TargetID *TargetID         `json:"target_id"`
+	Type     TargetType        `json:"type"`
 	// Package name; null until known.
 	Name *string `json:"name"`
 	// The class or constructor a customer imports from the generated package; null until generation has finished.
@@ -2203,7 +2205,7 @@ type GenerationID string
 // SpecRevisionID is a generated API type.
 type SpecRevisionID string
 
-// GenerationStatus is one of "queued", "running", "completed", "failed". A Generation moves from queued to running, then completes when its files are saved or fails. Delivery and Draft status are separate.
+// GenerationStatus is one of "queued", "running", "completed", "failed". A Generation moves from queued to running, then completes when its files are saved or fails. Whether the package compiles is in build. Delivery and Draft status are separate.
 type GenerationStatus string
 
 const (
@@ -2211,6 +2213,27 @@ const (
 	GenerationStatusRunning   GenerationStatus = "running"
 	GenerationStatusCompleted GenerationStatus = "completed"
 	GenerationStatusFailed    GenerationStatus = "failed"
+)
+
+// PackageBuild is an API model. Whether the generated files compile. Typeship builds each package on its own after saving the files, so the result arrives shortly after generation completes. The files stay readable whatever the result.
+type PackageBuild struct {
+	// queued and running: the build has not finished; read the resource again. passed: the package compiled. failed: it did not, and compiler_output says why. not_assessed: Typeship could not run the build, which says nothing about the package.
+	Status PackageBuildStatus `json:"status"`
+	// The start of what the compiler printed, when status is failed; null otherwise.
+	CompilerOutput *string `json:"compiler_output"`
+	// When the build finished; null while queued or running.
+	CompletedAt *DateTime `json:"completed_at"`
+}
+
+// PackageBuildStatus is one of "queued", "running", "passed", "failed", "not_assessed". queued and running: the build has not finished; read the resource again. passed: the package compiled. failed: it did not, and compiler_output says why. not_assessed: Typeship could not run the build, which says nothing about the package.
+type PackageBuildStatus string
+
+const (
+	PackageBuildStatusQueued      PackageBuildStatus = "queued"
+	PackageBuildStatusRunning     PackageBuildStatus = "running"
+	PackageBuildStatusPassed      PackageBuildStatus = "passed"
+	PackageBuildStatusFailed      PackageBuildStatus = "failed"
+	PackageBuildStatusNotAssessed PackageBuildStatus = "not_assessed"
 )
 
 // GenerationTrigger is one of "manual", "spec_changed", "config_changed", "preview".
@@ -2324,7 +2347,7 @@ const (
 	ErrorTypeAPI          ErrorType = "api"
 )
 
-// ErrorCode is one of "input_invalid", "input_missing", "input_type_invalid", "input_format_invalid", "input_too_long", "input_too_short", "input_duplicate", "input_unknown", "query_param_invalid", "cursor_invalid", "method_not_allowed", "resource_not_found", "idempotency_key_invalid", "idempotency_key_reused", "idempotency_key_in_use", "auth_required", "api_key_invalid", "token_invalid", "organization_required", "insufficient_scope", "role_insufficient", "credential_unsupported", "rate_limit_exceeded", "feature_not_available", "quota_exceeded", "spec_invalid", "spec_too_large", "spec_unreachable", "repository_provider_unsupported", "repository_disconnected", "repository_unavailable", "origin_unreachable", "target_busy", "targets_inactive", "no_draft", "draft_merged", "resource_changed", "precondition_failed", "version_invalid", "version_occupied", "version_too_low", "target_already_released", "adoption_unverified", "publication_disabled", "publication_not_retryable", "publication_recovery_unavailable", "publication_failed", "delivery_conflict", "delivery_exists", "relay_session_full", "customization_conflict", "checks_failed", "draft_title_invalid", "history_recovery_required", "checks_unavailable", "regeneration_failed", "follow_up_failed", "api_error". Stable programmatic identifier. Do not branch on message.
+// ErrorCode is one of "input_invalid", "input_missing", "input_type_invalid", "input_format_invalid", "input_too_long", "input_too_short", "input_duplicate", "input_unknown", "query_param_invalid", "cursor_invalid", "method_not_allowed", "resource_not_found", "idempotency_key_invalid", "idempotency_key_reused", "idempotency_key_in_use", "auth_required", "api_key_invalid", "token_invalid", "organization_required", "insufficient_scope", "role_insufficient", "credential_unsupported", "rate_limit_exceeded", "feature_not_available", "quota_exceeded", "spec_invalid", "spec_too_large", "spec_unreachable", "repository_provider_unsupported", "repository_disconnected", "repository_unavailable", "origin_unreachable", "target_busy", "targets_inactive", "no_draft", "draft_merged", "resource_changed", "precondition_failed", "version_invalid", "version_occupied", "version_too_low", "target_already_released", "adoption_unverified", "publication_disabled", "publication_not_retryable", "publication_recovery_unavailable", "publication_failed", "delivery_conflict", "delivery_exists", "name_taken", "relay_session_full", "customization_conflict", "checks_failed", "draft_title_invalid", "history_recovery_required", "checks_unavailable", "regeneration_failed", "follow_up_failed", "api_error". Stable programmatic identifier. Do not branch on message.
 type ErrorCode string
 
 const (
@@ -2377,6 +2400,7 @@ const (
 	ErrorCodePublicationFailed              ErrorCode = "publication_failed"
 	ErrorCodeDeliveryConflict               ErrorCode = "delivery_conflict"
 	ErrorCodeDeliveryExists                 ErrorCode = "delivery_exists"
+	ErrorCodeNameTaken                      ErrorCode = "name_taken"
 	ErrorCodeRelaySessionFull               ErrorCode = "relay_session_full"
 	ErrorCodeCustomizationConflict          ErrorCode = "customization_conflict"
 	ErrorCodeChecksFailed                   ErrorCode = "checks_failed"
@@ -3885,14 +3909,16 @@ type DeletedDelivery struct {
 
 // GenerationResponse is an API model.
 type GenerationResponse struct {
-	ID             GenerationID      `json:"id"`
-	Object         string            `json:"object"`
-	ProjectID      ProjectID         `json:"project_id"`
-	SpecRevisionID *SpecRevisionID   `json:"spec_revision_id"`
-	Status         GenerationStatus  `json:"status"`
-	Trigger        GenerationTrigger `json:"trigger"`
-	TargetID       *TargetID         `json:"target_id"`
-	Type           TargetType        `json:"type"`
+	ID             GenerationID     `json:"id"`
+	Object         string           `json:"object"`
+	ProjectID      ProjectID        `json:"project_id"`
+	SpecRevisionID *SpecRevisionID  `json:"spec_revision_id"`
+	Status         GenerationStatus `json:"status"`
+	// Whether the generated files compile; null until they are saved, and for Generations made before Typeship built packages.
+	Build    *PackageBuild     `json:"build"`
+	Trigger  GenerationTrigger `json:"trigger"`
+	TargetID *TargetID         `json:"target_id"`
+	Type     TargetType        `json:"type"`
 	// Package name; null until known.
 	Name *string `json:"name"`
 	// The class or constructor a customer imports from the generated package; null until generation has finished.
@@ -4342,7 +4368,7 @@ type HostedOriginResponseVerificationFile struct {
 	Content string `json:"content"`
 }
 
-// DraftStatus is one of "idle", "running", "action_required", "ready", "merged". idle: the open Draft has no pending change; generate the Target to start one. running: Typeship is generating, carrying repository edits forward, applying decisions, or checking the Draft; retrieve it again. action_required: use the typed reason to find the customer's next action. ready: required checks passed on head_sha; merge the pull request. merged: the pull request merged and the Draft is final; retrieve the Target for the draft_id of its next Draft.
+// DraftStatus is one of "idle", "running", "action_required", "ready", "merged". idle: nothing is in progress; generate the Target to start or update its Draft. It has no generated change yet, or settings changed after it was generated and its pull request is still open. running: Typeship is generating, carrying repository edits forward, applying decisions, or checking the Draft; retrieve it again. action_required: use the typed reason to find the customer's next action. ready: required checks passed on head_sha; merge the pull request. merged: the pull request merged and the Draft is final; retrieve the Target for the draft_id of its next Draft.
 type DraftStatus string
 
 const (
@@ -4414,7 +4440,7 @@ type Draft struct {
 	Checks          []PackageCheck        `json:"checks"`
 }
 
-// DraftActionReason is one of "conflict", "checks_failed", "review_failed", "checks_unavailable", "history_rewritten". conflict: resolve the listed files. checks_failed: correct failed package checks. review_failed: correct the Draft title or version. checks_unavailable: restore a required check. history_rewritten: review the affected files and approve recovery.
+// DraftActionReason is one of "conflict", "checks_failed", "review_failed", "checks_unavailable", "history_rewritten". conflict: resolve the listed files. checks_failed: correct failed package checks. review_failed: correct the Draft title or version, or what stopped Typeship from opening or updating the pull request; errors names it. checks_unavailable: restore a required check. history_rewritten: review the affected files and approve recovery.
 type DraftActionReason string
 
 const (
@@ -5414,8 +5440,9 @@ type PackageCreateResponse struct {
 	ID     PackageID  `json:"id"`
 	Object string     `json:"object"`
 	Type   TargetType `json:"type"`
-	// Generation finished; a Package is created only when it succeeds.
+	// Generation finished; a Package is created only when it succeeds. build says whether the package compiles.
 	Status   string          `json:"status"`
+	Build    PackageBuild    `json:"build"`
 	Identity PackageIdentity `json:"identity"`
 	Spec     SpecSummary     `json:"spec"`
 	// Files in the package.
@@ -5428,7 +5455,7 @@ type PackageCreateResponse struct {
 	// When the Package and its files stop being readable.
 	ExpiresAt DateTime `json:"expires_at"`
 	CreatedAt DateTime `json:"created_at"`
-	// Equal to created_at; a Package does not change after it is created.
+	// When build last changed. Nothing else about a Package changes after it is created.
 	UpdatedAt DateTime  `json:"updated_at"`
 	RequestID RequestID `json:"request_id"`
 	// Reads this Package, and only this Package, until expires_at. Send it in the Package-Token header. Returned only by createPackage and its replays; keep it private.
@@ -5465,8 +5492,9 @@ type PackageResponse struct {
 	ID     PackageID  `json:"id"`
 	Object string     `json:"object"`
 	Type   TargetType `json:"type"`
-	// Generation finished; a Package is created only when it succeeds.
+	// Generation finished; a Package is created only when it succeeds. build says whether the package compiles.
 	Status   string          `json:"status"`
+	Build    PackageBuild    `json:"build"`
 	Identity PackageIdentity `json:"identity"`
 	Spec     SpecSummary     `json:"spec"`
 	// Files in the package.
@@ -5479,7 +5507,7 @@ type PackageResponse struct {
 	// When the Package and its files stop being readable.
 	ExpiresAt DateTime `json:"expires_at"`
 	CreatedAt DateTime `json:"created_at"`
-	// Equal to created_at; a Package does not change after it is created.
+	// When build last changed. Nothing else about a Package changes after it is created.
 	UpdatedAt DateTime  `json:"updated_at"`
 	RequestID RequestID `json:"request_id"`
 }
@@ -5586,7 +5614,7 @@ type APIKey struct {
 
 // APIKeyCreateRequest is an API model.
 type APIKeyCreateRequest struct {
-	// Where the key will be used. Leading and trailing spaces are removed.
+	// Where the key will be used. It must differ from the names of the organization's other keys, including revoked ones. Leading and trailing spaces are removed.
 	Name string `json:"name"`
 }
 

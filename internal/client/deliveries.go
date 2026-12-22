@@ -57,7 +57,7 @@ type DeliveriesDeleteParams struct {
 // With Project auto_generate enabled, adding a Delivery queues the Target's Generation. A queued or running Target reuses that Generation.
 //
 // A `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.
-// A `502 follow_up_failed` means the Delivery was saved, but retiring an obsolete review or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
+// A `502 follow_up_failed` means the Delivery was saved, but updating its Draft pull request or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
 //
 // POST /deliveries
 func (s *DeliveriesService) Create(ctx context.Context, body DeliveryCreateRequest, params *DeliveriesCreateParams, opts ...RequestOption) (*DeliveryResponse, error) {
@@ -160,7 +160,7 @@ func (s *DeliveriesService) Get(ctx context.Context, deliveryID string, opts ...
 // Omitting If-Match applies the update to the current Delivery; with If-Match, a stale ETag returns 412 precondition_failed without saving.
 //
 // A `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.
-// A `502 follow_up_failed` means the Delivery was saved, but retiring an obsolete review or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
+// A `502 follow_up_failed` means the Delivery was saved, but updating its Draft pull request or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
 // See [conditional writes] for ETag and If-Match.
 //
 // PATCH /deliveries/{delivery_id}
@@ -197,7 +197,7 @@ func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, body 
 //
 // Removes a Delivery from its Target. Removing a repository Delivery retires the Target's open Draft pull request; removing a hosted MCP Delivery stops serving its URL. Recreating the type later allocates a new ID and, for hosted MCP, a new URL.
 //
-// A `409 target_busy` means the Target is publishing; wait for it to finish. A `502 follow_up_failed` means the Delivery was removed, but retiring an obsolete review or regenerating the Target failed.
+// A `409 target_busy` means the Target is publishing; wait for it to finish. A `502 follow_up_failed` means the Delivery was removed, but updating its Draft pull request or regenerating the Target failed.
 // See [conditional writes] for ETag and If-Match.
 //
 // DELETE /deliveries/{delivery_id}

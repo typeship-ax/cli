@@ -20,6 +20,7 @@ type paramDef struct {
 	CredentialEnv    string
 	Env              string
 	Nullable         bool
+	NoEmptyList      bool
 	Enum             []string
 	ItemType         string
 	ItemEnum         []string

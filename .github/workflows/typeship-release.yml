@@ -164,7 +164,16 @@ jobs:
           // Older accepted manifests have no stored notes. They remain republishable.
           const notes = manifest.release_notes ?? ('Release ' + manifest.version + '.');
           if (typeof notes !== 'string') throw new Error('Invalid release notes');
-          fs.writeFileSync(process.env.RUNNER_TEMP + '/typeship-release-notes.md', notes.trim() + String.fromCharCode(10));
+          const newline = String.fromCharCode(10);
+          let body = notes.trim();
+          // GitHub rejects release notes longer than 125,000 characters.
+          if (body.length >= 125000) {
+            const changelog = 'https://github.com/' + process.env.GITHUB_REPOSITORY + '/blob/' + manifest.canonical_tag + '/' + (manifest.directory ? manifest.directory + '/' : '') + 'CHANGELOG.md';
+            const more = newline + newline + 'These notes are shortened to fit GitHub. [Read the full changelog](' + changelog + ').';
+            const kept = body.slice(0, 124999 - more.length);
+            body = kept.slice(0, kept.lastIndexOf(newline)).trimEnd() + more;
+          }
+          fs.writeFileSync(process.env.RUNNER_TEMP + '/typeship-release-notes.md', body + newline);
           NODE
           if gh release view "$CANONICAL_TAG" >/dev/null 2>&1; then
             test "$(gh release view "$CANONICAL_TAG" --json tagName --jq .tagName)" = "$CANONICAL_TAG"
@@ -209,13 +218,15 @@ jobs:
             fi
           done
           echo "ARTIFACT_DIGEST=git:$(git rev-parse HEAD)+sha256:$(sha256sum dist/checksums.txt | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        if: matrix.destination == 'npm'
+        with: { node-version: "24.22.1" }
       - name: Build and publish npm package
         if: matrix.destination == 'npm'
         working-directory: ${{ matrix.directory || '.' }}
         env: { VERSION: "${{ matrix.version }}" }
         run: |
-          npm install --global npm@11.5.1
-          npm ci
+          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then npm ci; else npm install --no-audit --no-fund; fi
           npm test --if-present
           npm run build --if-present
           package_name=$(node -p 'require("./package.json").name')
@@ -310,7 +321,7 @@ jobs:
       - name: Publish MCP registry entry
         if: matrix.destination == 'mcp'
         working-directory: ${{ matrix.directory || '.' }}
-        env: { PACKAGE_NAME: "${{ matrix.package_name }}", VERSION: "${{ matrix.version }}" }
+        env: { PACKAGE_NAME: "${{ matrix.package_name }}", VERSION: "${{ matrix.version }}", MCP_REGISTRY_PRIVATE_KEY: "${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}" }
         run: |
           test "$(node -p 'require("./server.json").version')" = "$VERSION"
           for attempt in $(seq 1 24); do
@@ -324,7 +335,14 @@ jobs:
           if curl -fsSL "https://registry.modelcontextprotocol.io/v0.1/servers/$encoded_name/versions/$encoded_version" >/dev/null; then
             echo "MCP Registry already contains $server_name $VERSION"
           else
-            "$GITHUB_WORKSPACE/mcp-publisher" login github-oidc
+            case "$server_name" in
+              io.github.*) "$GITHUB_WORKSPACE/mcp-publisher" login github-oidc ;;
+              *)
+                [ -n "$MCP_REGISTRY_PRIVATE_KEY" ] || { echo "Add the MCP_REGISTRY_PRIVATE_KEY secret to the typeship-release environment to publish $server_name" >&2; exit 1; }
+                domain=$(node -p 'process.argv[1].split("/")[0].split(".").reverse().join(".")' "$server_name")
+                "$GITHUB_WORKSPACE/mcp-publisher" login http --domain "$domain" --private-key "$MCP_REGISTRY_PRIVATE_KEY"
+                ;;
+            esac
             "$GITHUB_WORKSPACE/mcp-publisher" publish server.json
           fi
           server_digest=$(sha256sum server.json | cut -d' ' -f1)

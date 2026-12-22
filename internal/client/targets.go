@@ -64,6 +64,9 @@ type TargetsAdoptParams struct {
 // Create a Target.
 //
 // Creates a Target with its own configuration, Deliveries, and release history. Multiple Targets can use the same type.
+// With Project auto_generate enabled, creating an active Target queues its first Generation. List it with listGenerations and target_id. A Delivery added while that Generation runs is generated right after it.
+//
+// A `502 follow_up_failed` means the Target was created, but its Generation could not be queued. Do not create it again; call generateProject with the target_id.
 //
 // POST /targets
 func (s *TargetsService) Create(ctx context.Context, body TargetCreateRequest, params *TargetsCreateParams, opts ...RequestOption) (*TargetResponse, error) {

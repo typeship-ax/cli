@@ -263,6 +263,202 @@ func decodeInputJSON(data []byte, into any) error {
 	return nil
 }
 
+// switchValues are the values of the CLI's own switches that take one of a
+// few words.
+var switchValues = map[string][]string{
+	"--mode":   {"agent", "human"},
+	"--format": {"json", "human"},
+	"--color":  {"auto", "always", "never"},
+}
+
+// checkSwitchValue rejects a value one of the CLI's own switches does not
+// have. An API field of the same name has another flag (--body-color), so the
+// value was likely meant for it and would otherwise be lost.
+func checkSwitchValue(op opDef, name, value string) error {
+	allowed, ok := switchValues[name]
+	if !ok || containsStr(allowed, value) {
+		return nil
+	}
+	message := fmt.Sprintf("%s: expected one of %s, got %q", name, strings.Join(allowed, ", "), value)
+	for _, p := range op.Params {
+		if p.Kind != "path" && p.Flag == p.Kind+"-"+name[2:] {
+			message += fmt.Sprintf("; the API's %s is --%s", p.Name, p.Flag)
+		}
+	}
+	return fmt.Errorf("%s", message)
+}
+
+// checkGlobalPrefix checks the switches typed before the command, which
+// stripGlobalPrefix removes from args to leave command.
+func checkGlobalPrefix(args, command []string) error {
+	prefix := args[:len(args)-len(command)]
+	for i, a := range prefix {
+		name, value, joined := strings.Cut(a, "=")
+		if !joined {
+			if i+1 >= len(prefix) {
+				break
+			}
+			value = prefix[i+1]
+		}
+		if err := checkSwitchValue(opDef{}, name, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// flagInputValue is a supplied flag as the JSON value its type names.
+func flagInputValue(p paramDef, v opFlagValue, field string) (any, error) {
+	var value any = v.scalar
+	switch p.Type {
+	case "number":
+		return json.Number(v.scalar), nil
+	case "boolean":
+		parsed, err := strconv.ParseBool(v.scalar)
+		if err != nil {
+			return nil, fmt.Errorf("%s: expected a boolean", field)
+		}
+		return parsed, nil
+	case "object", "json":
+		if err := decodeInputJSON([]byte(v.scalar), &value); err != nil {
+			if p.Type == "object" {
+				return nil, fmt.Errorf("%s: invalid JSON: %w", field, err)
+			}
+			return v.scalar, nil
+		}
+	case "array":
+		items := make([]any, 0, len(v.list))
+		for _, raw := range v.list {
+			var item any = raw
+			if p.ItemType == "number" {
+				item = json.Number(raw)
+			} else if p.ItemType == "boolean" {
+				parsed, err := strconv.ParseBool(raw)
+				if err != nil {
+					return nil, fmt.Errorf("%s: expected a boolean", field)
+				}
+				item = parsed
+			} else if p.ItemType == "object" || p.ItemType == "json" {
+				if err := decodeInputJSON([]byte(raw), &item); err != nil {
+					if err == errMultipleJSONValues && (p.ItemType == "object" || looksLikeJSON(strings.TrimSpace(raw))) {
+						return nil, fmt.Errorf("%s: invalid JSON: %w; repeat %s once per item or pass a JSON array", field, err, field)
+					}
+					if p.ItemType == "object" {
+						return nil, fmt.Errorf("%s: invalid JSON: %w", field, err)
+					}
+					item = raw
+				}
+			}
+			items = append(items, item)
+		}
+		return items, nil
+	}
+	return value, nil
+}
+
+// bodyDocument is the request body as typed: --data with each body flag set
+// over it. It is nil when neither was given. File flags are left out; they
+// have no JSON form.
+func bodyDocument(op opDef, values map[string]opFlagValue, data []byte) (map[string]any, error) {
+	var document map[string]any
+	if len(data) > 0 {
+		if err := decodeInputJSON(data, &document); err != nil {
+			return nil, usageErrorf("--data: invalid JSON: %w", err)
+		}
+	}
+	for _, p := range op.Params {
+		v, supplied := values[p.Flag]
+		if !supplied || p.Kind != "body" || p.Type == "file" {
+			continue
+		}
+		field := "--" + p.Flag
+		var value any
+		if !p.Nullable || v.isList || v.scalar != "null" {
+			var err error
+			if value, err = flagInputValue(p, v, field); err != nil {
+				return nil, usageErrorf("%w", err)
+			}
+			if err := checkFlagScalars(p, v, field); err != nil {
+				return nil, err
+			}
+		}
+		if document == nil {
+			document = map[string]any{}
+		}
+		document[p.Name] = value
+	}
+	if op.BodyKind == "form" || op.BodyKind == "multipart" {
+		for name, value := range document {
+			if items, ok := value.([]any); ok && len(items) == 0 && takesEmptyList(op, name) {
+				continue
+			}
+			if problem := formProblem(value, op.BodyKind == "form"); problem != "" {
+				return nil, usageErrorf("%s: a %s body cannot carry %s; leave the field out", name, op.BodyKind, problem)
+			}
+		}
+	}
+	return document, nil
+}
+
+// takesEmptyList reports whether a form body has a spelling for the field's
+// empty list: one joined into a single value is sent as name=.
+func takesEmptyList(op opDef, name string) bool {
+	for _, p := range op.Params {
+		if p.Kind == "body" && p.Name == name {
+			return p.Type == "array" && !p.NoEmptyList
+		}
+	}
+	return false
+}
+
+// checkFlagScalars rejects a number or enum value the flag does not accept.
+func checkFlagScalars(p paramDef, v opFlagValue, field string) error {
+	kind, enum, raws := p.Type, p.Enum, []string{v.scalar}
+	if kind == "array" {
+		kind, enum, raws = p.ItemType, p.ItemEnum, v.list
+	}
+	for _, raw := range raws {
+		if kind == "number" && !json.Valid([]byte(raw)) {
+			return usageErrorf("%s: expected a number, got %q", field, raw)
+		}
+		if kind == "string" && len(enum) > 0 && !containsStr(enum, raw) {
+			return usageErrorf("%s: expected one of %s, got %q", field, strings.Join(enum, ", "), raw)
+		}
+	}
+	return nil
+}
+
+// formProblem names a value a form body has no spelling for, so it is
+// refused instead of being left out of the request. nested also looks inside
+// objects and lists, which a urlencoded body flattens into pairs.
+func formProblem(value any, nested bool) string {
+	switch typed := value.(type) {
+	case nil:
+		return "null"
+	case []any:
+		if len(typed) == 0 {
+			return "an empty list"
+		}
+		for _, item := range typed {
+			if problem := formProblem(item, nested); problem != "" && (nested || item == nil) {
+				return problem
+			}
+		}
+	case map[string]any:
+		if len(typed) == 0 && nested {
+			return "an empty object"
+		}
+		if nested {
+			for _, item := range typed {
+				if problem := formProblem(item, nested); problem != "" {
+					return problem
+				}
+			}
+		}
+	}
+	return ""
+}
+
 // validateOperationInput checks supplied values, not Go zero values, before
 // authentication can resolve credentials or make a request.
 func validateOperationInput(op opDef, positionals []string, values map[string]opFlagValue, data []byte) ([]byte, error) {
@@ -333,52 +529,12 @@ func validateOperationInput(op opDef, positionals []string, values map[string]op
 		if !supplied || schema == nil || p.Type == "file" {
 			continue
 		}
-		var value any = v.scalar
 		if p.Nullable && v.scalar == "null" {
 			continue
 		}
-		switch p.Type {
-		case "number":
-			value = json.Number(v.scalar)
-		case "boolean":
-			parsed, err := strconv.ParseBool(v.scalar)
-			if err != nil {
-				return nil, fmt.Errorf("%s: expected a boolean", field)
-			}
-			value = parsed
-		case "object", "json":
-			if err := decodeInputJSON([]byte(v.scalar), &value); err != nil {
-				if p.Type == "object" {
-					return nil, fmt.Errorf("%s: invalid JSON: %w", field, err)
-				}
-				value = v.scalar
-			}
-		case "array":
-			items := make([]any, 0, len(v.list))
-			for _, raw := range v.list {
-				var item any = raw
-				if p.ItemType == "number" {
-					item = json.Number(raw)
-				} else if p.ItemType == "boolean" {
-					parsed, err := strconv.ParseBool(raw)
-					if err != nil {
-						return nil, fmt.Errorf("%s: expected a boolean", field)
-					}
-					item = parsed
-				} else if p.ItemType == "object" || p.ItemType == "json" {
-					if err := decodeInputJSON([]byte(raw), &item); err != nil {
-						if err == errMultipleJSONValues && (p.ItemType == "object" || looksLikeJSON(strings.TrimSpace(raw))) {
-							return nil, fmt.Errorf("%s: invalid JSON: %w; repeat %s once per item or pass a JSON array", field, err, field)
-						}
-						if p.ItemType == "object" {
-							return nil, fmt.Errorf("%s: invalid JSON: %w", field, err)
-						}
-						item = raw
-					}
-				}
-				items = append(items, item)
-			}
-			value = items
+		value, err := flagInputValue(p, v, field)
+		if err != nil {
+			return nil, err
 		}
 		if err := checkInputValue(value, schema, field, defs); err != nil {
 			return nil, err
@@ -513,8 +669,14 @@ func parseOpArgs(op opDef, args []string) (positionals []string, values map[stri
 				return nil, nil, nil, false, fmt.Errorf("%s requires a value", a)
 			}
 			i++
+			if err := checkSwitchValue(op, a, args[i]); err != nil {
+				return nil, nil, nil, false, err
+			}
 		case strings.HasPrefix(a, "--mode=") || strings.HasPrefix(a, "--format=") || strings.HasPrefix(a, "--color=") || strings.HasPrefix(a, "--timeout="):
-			continue
+			name, value, _ := strings.Cut(a, "=")
+			if err := checkSwitchValue(op, name, value); err != nil {
+				return nil, nil, nil, false, err
+			}
 		case strings.HasPrefix(a, "--"):
 			name := a[2:]
 			var val string
@@ -622,6 +784,16 @@ func parseOpArgs(op opDef, args []string) (positionals []string, values map[stri
 			}
 		default:
 			positionals = append(positionals, a)
+		}
+	}
+	for _, p := range op.Params {
+		v, ok := values[p.Flag]
+		if ok && p.NoEmptyList && v.isList && len(v.list) == 0 {
+			return nil, nil, nil, false, fmt.Errorf("--%s: the request cannot carry an empty list; leave the flag out", p.Flag)
+		}
+		// The Go SDK leaves out a header with no value.
+		if ok && p.Kind == "header" && v.scalar == "" && strings.Join(v.list, ",") == "" {
+			return nil, nil, nil, false, fmt.Errorf("--%s: the request cannot carry an empty header; leave the flag out", p.Flag)
 		}
 	}
 	// A flag left out falls back to its environment variable, so a secret

@@ -23,16 +23,26 @@ type DraftsListParams struct {
 	Limit *int64 `json:"-"`
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
+	// ProjectID Only Drafts of Targets in this Project.
+	ProjectID *ProjectID `json:"-"`
 	// TargetID Only Drafts of this Target.
 	TargetID *TargetID `json:"-"`
 	// Status Only Drafts with this status.
 	Status *DraftStatus `json:"-"`
 }
 
+// DraftsGetParams are the inputs for DraftsService.Get.
+type DraftsGetParams struct {
+	// Include Add related data to the response, comma-separated. changelog adds changes.changelog. history_recovery adds history_recovery, the inputs for recoverDraft.
+	Include []DraftsGetParamsInclude `json:"-"`
+}
+
 // DraftsUpdateParams are the inputs for DraftsService.Update.
 type DraftsUpdateParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
+	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
+	IdempotencyKey *string `json:"-"`
 }
 
 // List Drafts.
@@ -43,11 +53,9 @@ type DraftsUpdateParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Drafts.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Drafts.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts ...RequestOption) *Iter[Draft] {
 	query := map[string]any{}
 	if params != nil {
@@ -56,6 +64,9 @@ func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts
 		}
 		if params.Cursor != nil {
 			query["cursor"] = *params.Cursor
+		}
+		if params.ProjectID != nil {
+			query["project_id"] = *params.ProjectID
 		}
 		if params.TargetID != nil {
 			query["target_id"] = *params.TargetID
@@ -68,7 +79,7 @@ func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts
 		Method:     "GET",
 		Path:       "/drafts",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "drafts.list",
 		Idempotent: true,
 	}
@@ -84,14 +95,21 @@ func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts
 
 // Get a Draft.
 //
-// Returns the Draft's status. An open Draft also reports its typed reason when action is required, next version and its source, compatibility and version assessment, blocking errors, checks, and conflict counts. The response carries an `ETag`; send it in `If-Match` when updating the Draft to avoid changing a newer version selection.
+// Returns the Draft's status. An open Draft also reports its typed reason when action is required, next version and its source, compatibility and version assessment, blocking errors, checks, and conflict counts. Request the cumulative changelog with `include=changelog`, and the recovery inputs for a rewritten default branch with `include=history_recovery`. The response carries an `ETag`; send it in `If-Match` when updating the Draft to avoid changing a newer version selection.
 //
 // GET /drafts/{draft_id}
-func (s *DraftsService) Get(ctx context.Context, draftID string, opts ...RequestOption) (*DraftResponse, error) {
+func (s *DraftsService) Get(ctx context.Context, draftID string, params *DraftsGetParams, opts ...RequestOption) (*DraftResponse, error) {
+	query := map[string]any{}
+	if params != nil {
+		if params.Include != nil {
+			query["include"] = delimited(params.Include, ",")
+		}
+	}
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/drafts/%s", url.PathEscape(draftID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Query:      query,
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "drafts.get",
 		Idempotent: true,
 	}
@@ -121,15 +139,19 @@ func (s *DraftsService) Update(ctx context.Context, draftID string, body DraftUp
 		if params.IfMatch != nil {
 			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
 		}
+		if params.IdempotencyKey != nil {
+			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+		}
 	}
 	req := request{
-		Method:    "PATCH",
-		Path:      fmt.Sprintf("/drafts/%s", url.PathEscape(draftID)),
-		Headers:   headers,
-		Body:      body,
-		Errors:    map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
-		Security:  []map[string][]string{{"apiKey": {}}},
-		SchemaKey: "drafts.update",
+		Method:            "PATCH",
+		Path:              fmt.Sprintf("/drafts/%s", url.PathEscape(draftID)),
+		Headers:           headers,
+		Body:              body,
+		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
+		SchemaKey:         "drafts.update",
+		IdempotencyHeader: "Idempotency-Key",
 	}
 	var out DraftResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
@@ -140,9 +162,9 @@ func (s *DraftsService) Update(ctx context.Context, draftID string, body DraftUp
 
 // Resolve Draft conflicts.
 //
-// Resolves conflicts on the Draft's head_sha: keep yours or generated, or supply final content as text or, for binary files, base64. Choosing generated for a customized path replaces it with the generated file, or deletes a Draft-only file.
+// Resolves conflicts on the Draft's head_sha: keep yours or generated, or supply final content as text or, with encoding base64, as binary bytes. Choosing generated for a customized path replaces it with the generated file, or deletes a Draft-only file.
 //
-// Conflict decisions are saved together and can be replaced until applied. Choosing generated for customized paths commits those changes together on the Draft branch. Returns the Draft. When every conflict has a decision, `conflicts.decided` equals `conflicts.total` and Typeship continues the Draft and runs checks. Paths that already match the Draft change nothing.
+// Conflict decisions are saved together and can be replaced until applied. Choosing generated for customized paths commits those changes together on the Draft branch. Returns the Draft. When every conflict has a decision, `conflict_decided_count` equals `conflict_count` and Typeship continues the Draft and runs checks. Paths that already match the Draft change nothing.
 //
 // POST /drafts/{draft_id}/resolve
 func (s *DraftsService) Resolve(ctx context.Context, draftID string, body DraftResolveRequest, opts ...RequestOption) (*DraftResponse, error) {
@@ -150,7 +172,7 @@ func (s *DraftsService) Resolve(ctx context.Context, draftID string, body DraftR
 		Method:    "POST",
 		Path:      fmt.Sprintf("/drafts/%s/resolve", url.PathEscape(draftID)),
 		Body:      body,
-		Security:  []map[string][]string{{"apiKey": {}}},
+		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "drafts.resolve",
 	}
 	var out DraftResponse
@@ -162,7 +184,7 @@ func (s *DraftsService) Resolve(ctx context.Context, draftID string, body DraftR
 
 // Recover a Draft's history.
 //
-// When the Draft has status `action_required` and reason `history_rewritten`, review affected files with `listDraftFiles` and `filter=history`, then approve with the Draft's `history_recovery` revisions. Approval saves the recovery without changing Git and returns the Draft; the next generation rebuilds it from the rewritten default branch. The previous Draft branch stays available, and overlapping code comes back as conflicts to resolve. A rewritten Draft branch alone needs no approval.
+// When the Draft has status `action_required` and reason `history_rewritten`, review affected files with `listDraftFiles` and `filter=history`, then approve with the revisions in the Draft's `history_recovery`, which `getDraft` returns with `include=history_recovery`. Approval saves the recovery without changing Git and returns the Draft; the next generation rebuilds it from the rewritten default branch. The previous Draft branch stays available, and overlapping code comes back as conflicts to resolve. A rewritten Draft branch alone needs no approval.
 //
 // POST /drafts/{draft_id}/recover
 func (s *DraftsService) Recover(ctx context.Context, draftID string, body DraftRecoverRequest, opts ...RequestOption) (*DraftResponse, error) {
@@ -170,7 +192,7 @@ func (s *DraftsService) Recover(ctx context.Context, draftID string, body DraftR
 		Method:    "POST",
 		Path:      fmt.Sprintf("/drafts/%s/recover", url.PathEscape(draftID)),
 		Body:      body,
-		Security:  []map[string][]string{{"apiKey": {}}},
+		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "drafts.recover",
 	}
 	var out DraftResponse

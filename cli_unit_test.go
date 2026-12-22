@@ -511,9 +511,14 @@ func TestAPIErrorGuidance(t *testing.T) {
 			t.Errorf("%s: got %s, want %s", name, got, c[1])
 		}
 	}
-	for code, want := range map[string]string{"UNAUTHENTICATED": "AUTH_INVALID", "invalid_auth": "AUTH_INVALID", "NOT_FOUND": "NOT_FOUND", "GRAPHQL_VALIDATION_FAILED": "INVALID_REQUEST", "RATELIMITED": "RATE_LIMITED", "WORKSPACE_ARCHIVED": "CALL_FAILED"} {
-		if got := inBandFailureCode(code); got != want {
-			t.Errorf("inBandFailureCode(%q) = %s, want %s", code, got, want)
+	for code, want := range map[string]string{"invalid_auth": "AUTH_INVALID", "missing_scope": "PERMISSION_DENIED", "RATELIMITED": "RATE_LIMITED", "not_found": "CALL_FAILED"} {
+		if got := payloadFailureCategory(code); got != want {
+			t.Errorf("payloadFailureCategory(%q) = %s, want %s", code, got, want)
+		}
+	}
+	for code, want := range map[string]string{"UNAUTHENTICATED": "AUTH_INVALID", "NOT_FOUND": "NOT_FOUND", "GRAPHQL_VALIDATION_FAILED": "INVALID_REQUEST", "RATELIMITED": "RATE_LIMITED", "missing_scope": "CALL_FAILED", "WORKSPACE_ARCHIVED": "CALL_FAILED"} {
+		if got := graphqlFailureCategory(code); got != want {
+			t.Errorf("graphqlFailureCategory(%q) = %s, want %s", code, got, want)
 		}
 	}
 }

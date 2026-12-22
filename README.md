@@ -2,7 +2,7 @@
 
 CLI for the Typeship API. [Command reference](./api.md)
 
-Resolve an OpenAPI or GraphQL Spec, diagnose it, and keep every selected CLI, MCP, and SDK Target current.
+Resolve an OpenAPI or GraphQL Spec and keep every selected CLI, MCP, and SDK Target current.
 
 ## Installation
 
@@ -39,7 +39,7 @@ typeship --help
 typeship help --json
 ```
 
-This CLI has 42 commands across 15 resources.
+This CLI has 53 commands across 19 resources.
 Use `typeship <resource> <command> --help` to discover the inputs
 for an operation. Commands print JSON to stdout; errors use stderr and a nonzero exit code.
 Exit codes are 0 for success, 1 for API or runtime failures, and 2 for invalid usage.

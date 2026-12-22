@@ -429,6 +429,36 @@ func pathArgumentOffset(op opDef, positionals []string) int {
 	return len(pathParams(op)) - len(positionals)
 }
 
+// joinGroup reads the words of a nested group as one resource, so
+// "spec-revisions files list" routes to the "spec-revisions files" group.
+func joinGroup(args []string) []string {
+	for len(args) > 1 {
+		if _, ok := resourceHelp[args[0]+" "+args[1]]; !ok {
+			break
+		}
+		args = append([]string{args[0] + " " + args[1]}, args[2:]...)
+	}
+	return args
+}
+
+// childGroups returns the direct child groups of resource, as the words
+// typed after it ("files" for "spec-revisions"), in sorted order; for ""
+// it returns the top-level groups.
+func childGroups(resource string) []string {
+	groups := []string{}
+	for group := range resourceHelp {
+		child, ok := strings.CutPrefix(group, resource+" ")
+		if resource == "" {
+			child, ok = group, true
+		}
+		if ok && !strings.Contains(child, " ") {
+			groups = append(groups, child)
+		}
+	}
+	sort.Strings(groups)
+	return groups
+}
+
 // findOp resolves a resource+command pair to its operation, accepting
 // either the short command name or (when it was shortened) the full,
 // still-routable alias.
@@ -584,7 +614,7 @@ func parseOpArgs(op opDef, args []string) (positionals []string, values map[stri
 				} else if p.ItemType == "object" || p.ItemType == "json" {
 					fv.list = append(fv.list, jsonListItems(p.ItemType, val)...)
 				} else {
-					fv.list = append(fv.list, splitList(val)...)
+					fv.list = append(fv.list, scalarListItems(val)...)
 				}
 				values[name] = fv
 			} else {
@@ -592,6 +622,15 @@ func parseOpArgs(op opDef, args []string) (positionals []string, values map[stri
 			}
 		default:
 			positionals = append(positionals, a)
+		}
+	}
+	// A flag left out falls back to its environment variable, so a secret
+	// need not appear on the command line.
+	for _, p := range op.Params {
+		if _, supplied := values[p.Flag]; !supplied && p.Env != "" {
+			if v := os.Getenv(p.Env); v != "" {
+				values[p.Flag] = opFlagValue{scalar: v}
+			}
 		}
 	}
 	if dataRaw != nil {
@@ -638,6 +677,31 @@ func jsonListItems(itemType, val string) []string {
 		return []string{val}
 	}
 	return splitList(val)
+}
+
+// scalarListItems returns the items one value of a string, number, or boolean
+// array flag supplies: the elements of a JSON array, with strings unquoted,
+// or a comma-separated list.
+func scalarListItems(val string) []string {
+	if trimmed := strings.TrimSpace(val); strings.HasPrefix(trimmed, "[") {
+		var elements []json.RawMessage
+		if json.Unmarshal([]byte(trimmed), &elements) == nil {
+			out := make([]string, len(elements))
+			for i, element := range elements {
+				if json.Unmarshal(element, &out[i]) != nil {
+					out[i] = string(element)
+				}
+			}
+			return out
+		}
+	}
+	return splitList(val)
+}
+
+// looksLikeJSONText reports whether a flag value, ignoring surrounding
+// space, starts like a JSON object, array, or string.
+func looksLikeJSONText(v string) bool {
+	return looksLikeJSON(strings.TrimSpace(v))
 }
 
 func looksLikeJSON(v string) bool {

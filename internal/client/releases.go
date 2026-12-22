@@ -21,6 +21,10 @@ type ReleasesListParams struct {
 	Limit *int64 `json:"-"`
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
+	// ProjectID Only Releases of Targets in this Project.
+	ProjectID *ProjectID `json:"-"`
+	// ReleaseChannel Only Releases on this channel.
+	ReleaseChannel *ReleaseChannel `json:"-"`
 	// TargetID Only releases of this Target.
 	TargetID *TargetID `json:"-"`
 }
@@ -37,11 +41,9 @@ type ReleasesRetryParams struct {
 //
 // Returns an iterator that fetches pages lazily:
 //
-//	it := client.Releases.List(ctx, nil)
-//	for it.Next() {
-//		item := it.Value()
+//	for item, err := range client.Releases.List(ctx, nil).All() {
+//		if err != nil { ... }
 //	}
-//	if err := it.Err(); err != nil { ... }
 func (s *ReleasesService) List(ctx context.Context, params *ReleasesListParams, opts ...RequestOption) *Iter[Release] {
 	query := map[string]any{}
 	if params != nil {
@@ -51,6 +53,12 @@ func (s *ReleasesService) List(ctx context.Context, params *ReleasesListParams, 
 		if params.Cursor != nil {
 			query["cursor"] = *params.Cursor
 		}
+		if params.ProjectID != nil {
+			query["project_id"] = *params.ProjectID
+		}
+		if params.ReleaseChannel != nil {
+			query["release_channel"] = *params.ReleaseChannel
+		}
 		if params.TargetID != nil {
 			query["target_id"] = *params.TargetID
 		}
@@ -59,7 +67,7 @@ func (s *ReleasesService) List(ctx context.Context, params *ReleasesListParams, 
 		Method:     "GET",
 		Path:       "/releases",
 		Query:      query,
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "releases.list",
 		Idempotent: true,
 	}
@@ -80,7 +88,7 @@ func (s *ReleasesService) Get(ctx context.Context, releaseID string, opts ...Req
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/releases/%s", url.PathEscape(releaseID)),
-		Security:   []map[string][]string{{"apiKey": {}}},
+		Security:   []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:  "releases.get",
 		Idempotent: true,
 	}
@@ -111,7 +119,7 @@ func (s *ReleasesService) Retry(ctx context.Context, releaseID string, params *R
 		Method:            "POST",
 		Path:              fmt.Sprintf("/releases/%s/retry", url.PathEscape(releaseID)),
 		Headers:           headers,
-		Security:          []map[string][]string{{"apiKey": {}}},
+		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "releases.retry",
 		IdempotencyHeader: "Idempotency-Key",
 	}

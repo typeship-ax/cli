@@ -20,7 +20,7 @@ import (
 	sdk "github.com/typeship-ax/cli/internal/client"
 )
 
-const consoleIdentityMetadata = "{\"operation\":\"organization.get\",\"requirements\":[{\"apiKey\":[]}],\"accessTokenScheme\":\"apiKey\",\"request\":{\"method\":\"GET\",\"path\":\"/organization\",\"graphqlField\":null,\"graphqlQuery\":null}}"
+const consoleIdentityMetadata = "{\"operation\":\"organization.get\",\"requirements\":[{\"bearerAuth\":[]}],\"accessTokenScheme\":\"bearerAuth\",\"request\":{\"method\":\"GET\",\"path\":\"/organization\",\"graphqlField\":null,\"graphqlQuery\":null}}"
 
 type consoleExpectation struct {
 	Kind     string `json:"kind"`
@@ -233,7 +233,7 @@ func readConsoleCheck(path string, configuration map[string]any, trustedOrigin s
 		return nil, time.Time{}, errConsoleCheck
 	}
 	endpoint, err := url.Parse(check.Endpoint)
-	if err != nil || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || endpoint.Path != "/api/authentication/browser" {
+	if err != nil || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || endpoint.Path != "/api/v1/authentication/browser" {
 		return nil, time.Time{}, errConsoleCheck
 	}
 	local := endpoint.Scheme == "http" && (endpoint.Hostname() == "127.0.0.1" || endpoint.Hostname() == "::1")

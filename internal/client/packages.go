@@ -7,41 +7,52 @@ package apiclient
 import (
 	"context"
 	"fmt"
+	"net/url"
 )
 
 // PackagesService accesses the packages endpoints.
 type PackagesService struct {
 	core *core
+
+	Files *PackagesFilesService
 }
 
-// PackagesGenerateParams are the inputs for PackagesService.Generate.
-type PackagesGenerateParams struct {
+// PackagesCreateParams are the inputs for PackagesService.Create.
+type PackagesCreateParams struct {
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
 }
 
-// PackagesDownloadParams are the inputs for PackagesService.Download.
-type PackagesDownloadParams struct {
-	// Token Private download token from download.url in the generation result.
-	Token string `json:"-"`
+// PackagesGetParams are the inputs for PackagesService.Get.
+type PackagesGetParams struct {
+	// PackageToken The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
+	PackageToken *string `json:"-"`
 }
 
-// Generate a package.
+// PackagesDownloadParams are the inputs for PackagesService.Download.
+type PackagesDownloadParams struct {
+	// PackageToken The token createPackage returned. Reads that one Package and its files without an API key until the Package expires. Not needed with an API key from the organization that created it.
+	PackageToken *string `json:"-"`
+}
+
+// Create a Package.
 //
-// Returns one generated package without creating a Project.
+// Generates one package from a Spec without creating a Project and keeps it for 24 hours. Works without an API key.
 //
-// Supports [idempotent retries]; keyed responses include generated files in the replay cache.
+// The response includes `token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.
 //
-// Use `download.url` to save the complete ZIP, verify `download.sha256`, and extract it into an empty directory. The link expires at `download.expires_at` and grants access to anyone who has it. Generated clients supply an idempotency key automatically. `files` can be large; request `fields=["download","coverage","warnings","claim"]` for a compact response and download the ZIP instead of repeating generation to retrieve omitted files.
+// Download the complete ZIP with downloadPackage, verify it against `archive.sha256`, and extract it into an empty directory. Create the Package again only to change its inputs, not to read its files again.
 //
 // Anonymous and Free requests include the first 25 operations. Paid plans include all operations. Anonymous requests are rate limited by IP address. Check `coverage` for omitted operations; an invalid API key returns `401`.
 //
-// An anonymous URL request without source headers may return `claim.url`. Sign in through that link within seven days to save the recipe as a Project.
+// An anonymous request for a public URL Spec without source headers returns `claim.url`. Sign in through that link within seven days to save the Spec, type, and config as a Project.
 //
-// POST /generate
+// Supports [idempotent retries].
+//
+// POST /packages
 //
 // [idempotent retries]: https://typeship.dev/docs/typeship-api/idempotency
-func (s *PackagesService) Generate(ctx context.Context, body GenerateRequest, params *PackagesGenerateParams, opts ...RequestOption) (*GenerationResult, error) {
+func (s *PackagesService) Create(ctx context.Context, body CreatePackageRequest, params *PackagesCreateParams, opts ...RequestOption) (*PackageCreateResponse, error) {
 	headers := map[string]string{}
 	if params != nil {
 		if params.IdempotencyKey != nil {
@@ -50,36 +61,65 @@ func (s *PackagesService) Generate(ctx context.Context, body GenerateRequest, pa
 	}
 	req := request{
 		Method:            "POST",
-		Path:              "/generate",
+		Path:              "/packages",
 		Headers:           headers,
 		Body:              body,
-		Errors:            map[string]func(int, []byte, string) error{"413": newPayloadTooLargeError, "default": newAPIResponseError},
-		Security:          []map[string][]string{{}, {"apiKey": {}}},
-		SchemaKey:         "packages.generate",
+		Errors:            map[string]func(int, []byte, string) error{"413": newPayloadTooLargeError},
+		Security:          []map[string][]string{{}, {"bearerAuth": {}}},
+		SchemaKey:         "packages.create",
 		IdempotencyHeader: "Idempotency-Key",
 	}
-	var out GenerationResult
+	var out PackageCreateResponse
 	if err := s.core.do(ctx, req, &out, opts...); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-// Download a generated package.
+// Get a Package.
 //
-// Download the complete ZIP referenced by the `download.url` that `generatePackage` returns. Pass the token from that URL. No API key is needed; the token grants access only to that exact package until its replay window expires. Keep the token private.
+// Returns one Package until it expires. Send the Package's token in `Package-Token`, or an API key from the organization that created it.
 //
-// The response is the ZIP's binary bytes; save them to a file. Verify the ZIP against `download.sha256` before extracting it into an empty directory. Expired or invalid tokens return `404`; a new generation creates a new download.
-//
-// GET /generate/download
-func (s *PackagesService) Download(ctx context.Context, params PackagesDownloadParams, opts ...RequestOption) ([]byte, error) {
-	query := map[string]any{}
-	query["token"] = params.Token
+// GET /packages/{package_id}
+func (s *PackagesService) Get(ctx context.Context, packageID string, params *PackagesGetParams, opts ...RequestOption) (*PackageResponse, error) {
+	headers := map[string]string{}
+	if params != nil {
+		if params.PackageToken != nil {
+			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
+		}
+	}
 	req := request{
 		Method:     "GET",
-		Path:       "/generate/download",
-		Query:      query,
-		Security:   []map[string][]string{{}},
+		Path:       fmt.Sprintf("/packages/%s", url.PathEscape(packageID)),
+		Headers:    headers,
+		Security:   []map[string][]string{{}, {"bearerAuth": {}}},
+		SchemaKey:  "packages.get",
+		Idempotent: true,
+	}
+	var out PackageResponse
+	if err := s.core.do(ctx, req, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Download a Package.
+//
+// Returns the Package's files as one ZIP with package-relative paths. Save the bytes to a file, verify them against `archive.sha256`, and extract into an empty directory. Reading does not generate again or extend `expires_at`.
+//
+// GET /packages/{package_id}/download
+func (s *PackagesService) Download(ctx context.Context, packageID string, params *PackagesDownloadParams, opts ...RequestOption) ([]byte, error) {
+	headers := map[string]string{}
+	if params != nil {
+		if params.PackageToken != nil {
+			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
+		}
+	}
+	req := request{
+		Method:     "GET",
+		Path:       fmt.Sprintf("/packages/%s/download", url.PathEscape(packageID)),
+		Headers:    headers,
+		Security:   []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:  "packages.download",
 		Idempotent: true,
 	}

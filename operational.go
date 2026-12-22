@@ -261,7 +261,7 @@ func runDoctorCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		mcpFix = "Run '" + bin + " mcp install --all'."
 	}
 	checks = append(checks, doctorCheck("mcp_clients", len(detected) == 0 || len(configured) > 0, mcpDetail, mcpFix))
-	generated, total := 42, 42
+	generated, total := 53, 53
 	capabilityDetail := fmt.Sprintf("generated: %d; total: %d", generated, total)
 	checks = append(checks, doctorCheck("capabilities", generated == total, capabilityDetail, ""))
 	next := []string{}
@@ -1388,8 +1388,8 @@ func operationalResourceNames() []string {
 	return resources
 }
 
-const generatedOperationCount = 42
-const totalOperationCount = 42
+const generatedOperationCount = 53
+const totalOperationCount = 53
 
 func operationResource(entry map[string]any) string {
 	value, _ := entry["resource"].(string)
@@ -1464,10 +1464,20 @@ func operationalHelpResourceJSON(resource string) (map[string]any, bool) {
 			commands = append(commands, operation)
 		}
 	}
-	if len(commands) == 0 {
+	// A nested group ("spec-revisions files") is listed under its parent,
+	// which may have no commands of its own.
+	groups := []map[string]string{}
+	for _, child := range childGroups(resource) {
+		groups = append(groups, map[string]string{"group": child, "description": groupDescriptions[resource+" "+child]})
+	}
+	if len(commands) == 0 && len(groups) == 0 {
 		return nil, false
 	}
-	return map[string]any{"schema_version": "3", "detail": "resource", "name": bin, "resource": resource, "command_count": len(commands), "commands": commands}, true
+	result := map[string]any{"schema_version": "3", "detail": "resource", "name": bin, "resource": resource, "command_count": len(commands), "commands": commands}
+	if len(groups) > 0 {
+		result["groups"] = groups
+	}
+	return result, true
 }
 
 func operationalHelpOperationJSON(resource, command string) (map[string]any, bool) {
@@ -3064,6 +3074,7 @@ func runOperationalCommand(ctx context.Context, args, surfaceArgs []string, stdo
 				positionals = append(positionals, args[i])
 			}
 		}
+		positionals = joinGroup(positionals)
 		if hasFlag(args[1:], "--all") {
 			_ = json.NewEncoder(stdout).Encode(operationalHelpAllJSON())
 			return 0, true

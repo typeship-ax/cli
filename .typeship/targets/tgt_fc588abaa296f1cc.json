@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "target_id": "tgt_fc588abaa296f1cc",
-  "generation_id": "gen_fr4ck1pvj811dchu",
-  "spec_revision_id": "srev_0m97jk8cdqtehez9",
+  "generation_id": "gen_nmxdd5uyk023nirn",
+  "spec_revision_id": "srev_9gmih1z6yxlmg0j8",
   "output": "cli",
   "version": "0.30.0",
   "directory": "",
@@ -10,7 +10,7 @@
   "module_path": "github.com/typeship-ax/cli",
   "canonical_tag": "v0.30.0",
   "release_notes": "## 0.30.0 (2026-12-22)\n\n### Changed\n- `projects.update()`\n  - `documentation-changed`: summary or description changed\n- `projects.generate()`\n  - `return-type-changed`: response.data\\[\\].build added: PackageBuild \\| null \\(required\\)\n  - `documentation-changed`: summary or description changed\n- `specs.update()`\n  - `documentation-changed`: summary or description changed\n- `targets.update()`\n  - `documentation-changed`: summary or description changed\n- `deliveries.create()`\n  - `documentation-changed`: summary or description changed\n- `deliveries.update()`\n  - `documentation-changed`: summary or description changed\n- `deliveries.delete()`\n  - `documentation-changed`: summary or description changed\n- `generations.get()`\n  - `return-type-changed`: response.build added: PackageBuild \\| null \\(required\\)\n  - `documentation-changed`: summary or description changed\n- `generations.list()`\n  - `return-type-changed`: response.data\\[\\].build added: PackageBuild \\| null \\(required\\)\n- `packages.create()`\n  - `return-type-changed`: response.build added: PackageBuild \\(required\\)\n  - `documentation-changed`: summary or description changed\n- `packages.get()`\n  - `return-type-changed`: response.build added: PackageBuild \\(required\\)\n  - `documentation-changed`: summary or description changed",
-  "source_digest": "c42361845befa234291476d57500b2d0fec99e38e5ef99d92adca4a4a6593ca0",
+  "source_digest": "56a5dec0a94c9e101c41c93cd2286af5a05178ac27fcc4156a99d099938a209b",
   "source_files": {
     ".github/dependabot.yml": "fbdaf09b0a6c019dc5c96006b474b33710912346e15cd63e80a4ca2365960b02",
     ".github/workflows/typeship-release.yml": "c4026e4eed7bd3afdaf7d8bd66666de35e4ced748ecccb4fdb6a51838816f00d",
@@ -55,7 +55,7 @@
     "internal/client/generations.go": "9b864e122caba2bd807fb5026e26275db631e5fd3875e0cf8bf367e28ddf304b",
     "internal/client/generations_files.go": "6b0b2c6f8ab59a99f5f71827cee244981824944ab8f54299a4f96d7290eaced7",
     "internal/client/hosted_origins.go": "df33363b9036d726db03d810d7cc9d567c018ea2ec39c99d431e39b77c3e3e83",
-    "internal/client/models.go": "e96ff1b1f034e91f648c3a88dd300f69673a43cec29e36050bb260037e03f1cc",
+    "internal/client/models.go": "724efe1b4ff893de619e7464de01c270587781c60f67af9be8f4621007e2ac7f",
     "internal/client/organization.go": "65772b7ae1e5789291138ebb4a7fd0cd14cd8b697df39357bbfb6183ac3f4046",
     "internal/client/packages.go": "2da2209b078a6cda495d19a95d2783bea3464d5f17d75ef8f5ff490c1ceb2f80",
     "internal/client/packages_files.go": "d41fcb2d8ff07825bf238695b5fb192cb61b91fca6382e8c47eb30e7624f6a8b",

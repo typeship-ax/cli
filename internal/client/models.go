@@ -4439,7 +4439,7 @@ type Draft struct {
 	Checks          []PackageCheck        `json:"checks"`
 }
 
-// DraftActionReason is one of "conflict", "checks_failed", "review_failed", "checks_unavailable", "history_rewritten". conflict: resolve the listed files. checks_failed: correct failed package checks. review_failed: correct the Draft title or version. checks_unavailable: restore a required check. history_rewritten: review the affected files and approve recovery.
+// DraftActionReason is one of "conflict", "checks_failed", "review_failed", "checks_unavailable", "history_rewritten". conflict: resolve the listed files. checks_failed: correct failed package checks. review_failed: correct the Draft title or version, or what stopped Typeship from opening or updating the pull request; errors names it. checks_unavailable: restore a required check. history_rewritten: review the affected files and approve recovery.
 type DraftActionReason string
 
 const (

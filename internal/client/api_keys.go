@@ -79,7 +79,9 @@ func (s *APIKeysService) List(ctx context.Context, params *APIKeysListParams, op
 //
 // Only a signed-in organization admin can create keys, through the Console or an OAuth grant that belongs to an admin and holds every Typeship scope. A member gets `403 role_insufficient`, even with every scope. A key has every capability and keeps working after a grant is revoked, so a narrower grant gets `403 insufficient_scope`. An organization API key cannot create another key, so a leaked key cannot mint more; it gets `403 credential_unsupported`.
 //
-// It takes no `Idempotency-Key`, because a replay would have to keep the secret. Repeating it creates another key; revoke a key you don't need with `revokeApiKey`.
+// A name that another key in the organization already has gets `409 name_taken`, and no key is created. Revoked keys keep their names.
+//
+// It takes no `Idempotency-Key`, because a replay would have to keep the secret. If you lose the response, the key may exist without its secret: find it by name with `listApiKeys`, and revoke it with `revokeApiKey` only if its `created_at` matches your request, because an older key may be in use. Then create a key with a different name.
 //
 // POST /api-keys
 func (s *APIKeysService) Create(ctx context.Context, body APIKeyCreateRequest, opts ...RequestOption) (*APIKeyCreateResponse, error) {

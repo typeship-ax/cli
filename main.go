@@ -1876,6 +1876,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return writeFailure(args, stdout, stderr, "MISSING_ARGUMENT", "Missing required: --data '<json>' (this operation's request body is required)", nil, []string{fmt.Sprintf("Run '%s %s %s --help' for the flags this command takes.", bin, args[0], args[1])}, 2)
 	}
+	if message, next := emptyBodyProblem(*op, values, data); message != "" {
+		return writeFailure(args, stdout, stderr, "MISSING_ARGUMENT", message, nil, append(next, fmt.Sprintf("Run '%s %s %s --help' for the flags this command takes.", bin, args[0], args[1])), 2)
+	}
 	data, err = validateOperationInput(*op, positionals, values, data)
 	if err != nil {
 		message := err.Error()

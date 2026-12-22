@@ -356,6 +356,44 @@ func flagInputValue(p paramDef, v opFlagValue, field string) (any, error) {
 	return value, nil
 }
 
+// emptyBodyProblem explains why op cannot run with the body left out, and how
+// to go on, or returns "" when the call may be sent. An optional query flag
+// counts as the change an update makes; --data '{}' sends an empty body as
+// typed.
+func emptyBodyProblem(op opDef, values map[string]opFlagValue, data []byte) (string, []string) {
+	if op.EmptyBody == "" || len(data) > 0 {
+		return "", nil
+	}
+	flags := []string{}
+	for _, p := range op.Params {
+		_, supplied := values[p.Flag]
+		if supplied && (p.Kind == "body" || (p.Kind == "query" && !p.Required && op.EmptyBody == "unchanged")) {
+			return "", nil
+		}
+		if p.Kind == "body" && (len(op.EmptyBodyFlags) == 0 || containsStr(op.EmptyBodyFlags, p.Flag)) {
+			flags = append(flags, "--"+p.Flag)
+		}
+	}
+	if len(flags) > 5 {
+		flags = append(flags[:5], "another body flag")
+	}
+	input := "--data '<json>'"
+	if op.BodyKind == "binary" {
+		input = "--file <path>"
+	}
+	if len(flags) > 0 {
+		input = "at least one of " + strings.Join(flags, ", ") + ", or --data"
+	}
+	if op.EmptyBody == "invalid" {
+		return "This operation needs a request body: pass " + input + ".", nil
+	}
+	message := "Nothing to change: pass " + input + "."
+	if _, err := validateOperationInput(op, nil, nil, []byte("{}")); err != nil || op.BodyKind == "binary" || op.BodyKind == "text" {
+		return message, nil
+	}
+	return message, []string{"To send an empty update on purpose, pass --data '{}'."}
+}
+
 // bodyDocument is the request body as typed: --data with each body flag set
 // over it. It is nil when neither was given. File flags are left out; they
 // have no JSON form.

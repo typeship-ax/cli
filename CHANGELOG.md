@@ -9,11 +9,14 @@
 
 
 
-## 0.30.0 (2026-12-22)
+## 0.30.0 (2026-12-22) (1 breaking)
 
 ### Changed
 - `projects.update()`
   - `documentation-changed`: summary or description changed
+- `projects.delete()`
+  - `documentation-changed`: summary or description changed
+  - **breaking** `error-added`: 409: ConflictError
 - `projects.generate()`
   - `return-type-changed`: response.data\[\].build added: PackageBuild \| null \(required\)
   - `documentation-changed`: summary or description changed

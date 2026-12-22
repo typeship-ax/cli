@@ -3843,7 +3843,7 @@
       "method": "POST",
       "path": "/projects/{project_id}/generate",
       "summary": "Generate a Project's Targets",
-      "description": "Queues one Generation per active Target and returns their IDs. Retrieve each Generation until its status moves from `queued` to `running` and then `completed` or `failed`. `completed` means generated files are saved; check Delivery and Draft status separately for repository delivery and pull requests. A Target already queued or running is returned without starting another Generation. A `409 targets_inactive` means the Project has no active Target to generate. A matching Idempotency-Key replay returns the same Generations with their current statuses.\n\nIf the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.",
+      "description": "Queues one Generation per active Target and returns their IDs. Retrieve each Generation until its status moves from `queued` to `running` and then `completed` or `failed`. `completed` means generated files are saved; `build` then reports whether the package compiles. Check Delivery and Draft status separately for repository delivery and pull requests. A Target already queued or running is returned without starting another Generation. A `409 targets_inactive` means the Project has no active Target to generate. A matching Idempotency-Key replay returns the same Generations with their current statuses.\n\nIf the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.",
       "safety": "write",
       "confirmation_required": true,
       "auth": "required",
@@ -3936,8 +3936,20 @@
                     "completed",
                     "failed"
                   ],
-                  "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Delivery and Draft status are separate.",
+                  "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Whether the package compiles is in build. Delivery and Draft status are separate.",
                   "type": "string"
+                },
+                "build": {
+                  "description": "Whether the generated files compile; null until they are saved, and for Generations made before Typeship built packages.",
+                  "anyOf": [
+                    {
+                      "description": "Whether the generated files compile. Typeship builds each package on its own after saving the files, so the result arrives shortly after generation completes. The files stay readable whatever the result.",
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "trigger": {
                   "enum": [
@@ -10804,7 +10816,7 @@
       "method": "GET",
       "path": "/generations/{generation_id}",
       "summary": "Get a Generation",
-      "description": "Returns the status of that Generation. `queued` and `running` mean generation is still in progress. `completed` means generated files are saved, not that repository delivery or a Draft is complete. List its files with listGenerationFiles and read each with getFile.",
+      "description": "Returns the status of that Generation. `queued` and `running` mean generation is still in progress. `completed` means generated files are saved, not that repository delivery or a Draft is complete. `build` reports whether the package compiles; read the Generation again while `build.status` is `queued` or `running`. List its files with listGenerationFiles and read each with getFile.",
       "safety": "read",
       "auth": "required",
       "security": [
@@ -10875,6 +10887,18 @@
             ],
             "description": "A Generation moves from queued to running, then completes when its files are saved or fails.",
             "type": "string"
+          },
+          "build": {
+            "description": "Whether the generated files compile; null until they are saved, and for Generations made before Typ…",
+            "anyOf": [
+              {
+                "description": "Whether the generated files compile.",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "trigger": {
             "enum": [
@@ -11114,7 +11138,7 @@
               "completed",
               "failed"
             ],
-            "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Delivery and Draft status are separate.",
+            "description": "A Generation moves from queued to running, then completes when its files are saved or fails. Whether the package compiles is in build. Delivery and Draft status are separate.",
             "type": "string"
           },
           "type": {
@@ -11191,6 +11215,18 @@
                   ],
                   "description": "A Generation moves from queued to running, then completes when its files are saved or fails.",
                   "type": "string"
+                },
+                "build": {
+                  "description": "Whether the generated files compile; null until they are saved, and for Generations made before Typ…",
+                  "anyOf": [
+                    {
+                      "description": "Whether the generated files compile.",
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "trigger": {
                   "enum": [
@@ -16548,7 +16584,7 @@
       "method": "POST",
       "path": "/packages",
       "summary": "Create a Package",
-      "description": "Generates one package from a Spec without creating a Project and keeps it for 24 hours. Works without an API key.\n\nThe response includes `token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.\n\nDownload the complete ZIP with downloadPackage, verify it against `archive.sha256`, and extract it into an empty directory. Create the Package again only to change its inputs, not to read its files again.\n\nAnonymous and Free requests include the first 25 operations. Paid plans include all operations. Anonymous requests are rate limited by IP address. Check `coverage` for omitted operations; an invalid API key returns `401`.\n\nAn anonymous request for a public URL Spec without source headers returns `claim.url`. Sign in through that link within seven days to save the Spec, type, and config as a Project.\n\nSupports [idempotent retries](https://typeship.dev/docs/typeship-api/idempotency).",
+      "description": "Generates one package from a Spec without creating a Project and keeps it for 24 hours. Works without an API key.\n\nThe response includes `token`, which reads this Package and nothing else: send it in the `Package-Token` header to getPackage, listPackageFiles, downloadPackage, and getFile. An API key from the same organization works as well. Nothing is readable after `expires_at`.\n\nThe response does not wait for the package to be built. Read it with getPackage until `build.status` is `passed`, `failed`, or `not_assessed`; the files are readable meanwhile.\n\nDownload the complete ZIP with downloadPackage, verify it against `archive.sha256`, and extract it into an empty directory. Create the Package again only to change its inputs, not to read its files again.\n\nAnonymous and Free requests include the first 25 operations. Paid plans include all operations. Anonymous requests are rate limited by IP address. Check `coverage` for omitted operations; an invalid API key returns `401`.\n\nAn anonymous request for a public URL Spec without source headers returns `claim.url`. Sign in through that link within seven days to save the Spec, type, and config as a Project.\n\nSupports [idempotent retries](https://typeship.dev/docs/typeship-api/idempotency).",
       "safety": "write",
       "auth": "optional",
       "security": [
@@ -17541,8 +17577,40 @@
             "enum": [
               "completed"
             ],
-            "description": "Generation finished; a Package is created only when it succeeds.",
+            "description": "Generation finished; a Package is created only when it succeeds. build says whether the package compiles.",
             "type": "string"
+          },
+          "build": {
+            "description": "Whether the generated files compile. Typeship builds each package on its own after saving the files, so the result arrives shortly after generation completes. The files stay readable whatever the result.",
+            "properties": {
+              "status": {
+                "enum": [
+                  "queued",
+                  "running",
+                  "passed",
+                  "failed",
+                  "not_assessed"
+                ],
+                "description": "queued and running: the build has not finished; read the resource again. passed: the package compiled. failed: it did not, and compiler_output says why. not_assessed: Typeship could not run the build, which says nothing about the package.",
+                "type": "string"
+              },
+              "compiler_output": {
+                "description": "The start of what the compiler printed, when status is failed; null otherwise.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "format": "date-time",
+                "description": "When the build finished; null while queued or running.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
           },
           "identity": {
             "description": "Registry identity the package was generated with, with the same field names as a repository Delivery.",
@@ -17723,7 +17791,7 @@
           },
           "updated_at": {
             "format": "date-time",
-            "description": "Equal to created_at; a Package does not change after it is created.",
+            "description": "When build last changed. Nothing else about a Package changes after it is created.",
             "type": "string"
           },
           "request_id": {
@@ -17780,7 +17848,7 @@
       "method": "GET",
       "path": "/packages/{package_id}",
       "summary": "Get a Package",
-      "description": "Returns one Package until it expires. Send the Package's token in `Package-Token`, or an API key from the organization that created it.",
+      "description": "Returns one Package until it expires. `build` reports whether the package compiles; read the Package again while `build.status` is `queued` or `running`. Send the Package's token in `Package-Token`, or an API key from the organization that created it.",
       "safety": "read",
       "auth": "optional",
       "security": [
@@ -17840,8 +17908,40 @@
             "enum": [
               "completed"
             ],
-            "description": "Generation finished; a Package is created only when it succeeds.",
+            "description": "Generation finished; a Package is created only when it succeeds. build says whether the package compiles.",
             "type": "string"
+          },
+          "build": {
+            "description": "Whether the generated files compile. Typeship builds each package on its own after saving the files, so the result arrives shortly after generation completes. The files stay readable whatever the result.",
+            "properties": {
+              "status": {
+                "enum": [
+                  "queued",
+                  "running",
+                  "passed",
+                  "failed",
+                  "not_assessed"
+                ],
+                "description": "queued and running: the build has not finished; read the resource again. passed: the package compiled. failed: it did not, and compiler_output says why. not_assessed: Typeship could not run the build, which says nothing about the package.",
+                "type": "string"
+              },
+              "compiler_output": {
+                "description": "The start of what the compiler printed, when status is failed; null otherwise.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "format": "date-time",
+                "description": "When the build finished; null while queued or running.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
           },
           "identity": {
             "description": "Registry identity the package was generated with, with the same field names as a repository Delivery.",
@@ -18022,7 +18122,7 @@
           },
           "updated_at": {
             "format": "date-time",
-            "description": "Equal to created_at; a Package does not change after it is created.",
+            "description": "When build last changed. Nothing else about a Package changes after it is created.",
             "type": "string"
           },
           "request_id": {

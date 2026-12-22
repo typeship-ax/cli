@@ -40,7 +40,7 @@ const bin = "typeship"
 // version is the version the CLI reports. Release builds stamp version and
 // builtBy at link time with -X (see .goreleaser.yml); builtBy marks the
 // production channel for `upgrade`'s install-channel detection.
-var version = "0.29.0"
+var version = "0.30.0"
 var builtBy = ""
 var authFlags = []string{"base-url", "credentials", "token"}
 

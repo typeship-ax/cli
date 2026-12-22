@@ -38,7 +38,7 @@ type GenerationsListParams struct {
 
 // Get a Generation.
 //
-// Returns the status of that Generation. `queued` and `running` mean generation is still in progress. `completed` means generated files are saved, not that repository delivery or a Draft is complete. List its files with listGenerationFiles and read each with getFile.
+// Returns the status of that Generation. `queued` and `running` mean generation is still in progress. `completed` means generated files are saved, not that repository delivery or a Draft is complete. `build` reports whether the package compiles; read the Generation again while `build.status` is `queued` or `running`. List its files with listGenerationFiles and read each with getFile.
 //
 // GET /generations/{generation_id}
 func (s *GenerationsService) Get(ctx context.Context, generationID string, opts ...RequestOption) (*GenerationResponse, error) {

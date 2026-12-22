@@ -12,8 +12,20 @@
 ## 0.30.0 (2026-12-22)
 
 ### Changed
+- `projects.update()`
+  - `documentation-changed`: summary or description changed
 - `projects.generate()`
   - `return-type-changed`: response.data\[\].build added: PackageBuild \| null \(required\)
+  - `documentation-changed`: summary or description changed
+- `specs.update()`
+  - `documentation-changed`: summary or description changed
+- `targets.update()`
+  - `documentation-changed`: summary or description changed
+- `deliveries.create()`
+  - `documentation-changed`: summary or description changed
+- `deliveries.update()`
+  - `documentation-changed`: summary or description changed
+- `deliveries.delete()`
   - `documentation-changed`: summary or description changed
 - `generations.get()`
   - `return-type-changed`: response.build added: PackageBuild \| null \(required\)

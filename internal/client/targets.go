@@ -174,7 +174,7 @@ func (s *TargetsService) Get(ctx context.Context, targetID string, params *Targe
 // Select the next version through PATCH /drafts/{draft_id} on the Target's draft_id.
 //
 // A `409 target_busy` means the Target is publishing; wait for it to finish. A `409 delivery_conflict` means another Target owns the requested repository directory; get both Targets, choose a free destination, and retry.
-// A `502 follow_up_failed` means the update was saved, but retiring an obsolete review or regenerating the Target failed. Retrieve the Target and follow the error's retryable and suggested_action fields.
+// A `502 follow_up_failed` means the update was saved, but updating its Draft pull request or regenerating the Target failed. Retrieve the Target and follow the error's retryable and suggested_action fields.
 // See [conditional writes] for ETag and If-Match.
 //
 // PATCH /targets/{target_id}

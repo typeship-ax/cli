@@ -103,7 +103,7 @@ With auto_generate enabled, changing shared config queues a Generation for each 
 Omitting If-Match applies the update to the current resource; with If-Match, a stale ETag returns 412 precondition_failed without saving.
 
 A `409 target_busy` means a Target is publishing. Retrieve the Project, wait for publishing to finish, reconcile your update, and retry.
-A `502 follow_up_failed` means the Project was saved, but an obsolete Draft pull request could not be retired. Retrieve the Project and retry the same update to finish retiring reviews if that update is still desired.
+A `502 follow_up_failed` means the Project was saved, but an open Draft pull request could not be updated. Retrieve the Project and retry the same update to finish if that update is still desired. The retry does not queue Generations, so call projects generate for Targets whose Draft is idle.
 See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
 
 | Argument or flag | In | Type | Required | Description |
@@ -241,7 +241,7 @@ Omitted fields remain unchanged; supplied objects and arrays replace the whole f
 With Project auto_generate enabled, saving changed patches queues a Generation for each active Target. A queued or running Target reuses that Generation. An unchanged patch list does not queue generation.
 The response is the saved Spec, not a generation result. List Generations with project_id to observe automatic runs. With auto_generate disabled, call projects generate after saving patches.
 Patch-only changes keep the existing source revision. A `502 follow_up_failed` means the patches were saved but generation could not be queued. This failure is not retryable: the same Idempotency-Key replays the failure for 24 hours, and re-saving unchanged patches does not queue generation. Retrieve the Spec and call projects generate with a new Idempotency-Key.
-A GraphQL settings change also retires obsolete Draft pull requests; a `502 follow_up_failed` after one means the Spec was saved but a pull request could not be closed. Retrieve the Spec and retry the same update to finish.
+A GraphQL settings change also marks open Draft pull requests as needing a new Generation; a `502 follow_up_failed` after one means the Spec was saved but a pull request could not be updated. Retrieve the Spec and retry the same update to finish, then call projects generate.
 If the Spec or its Project configuration changes during validation, returns 409 resource_changed without saving the rejected update. Retrieve the current Spec and Project, reconcile your changes,
 and submit a new request with a new Idempotency-Key if using one.
 
@@ -462,7 +462,7 @@ Omitting If-Match applies the update to the current resource; with If-Match, a s
 Select the next version through PATCH /drafts/{draft_id} on the Target's draft_id.
 
 A `409 target_busy` means the Target is publishing; wait for it to finish. A `409 delivery_conflict` means another Target owns the requested repository directory; get both Targets, choose a free destination, and retry.
-A `502 follow_up_failed` means the update was saved, but retiring an obsolete review or regenerating the Target failed. Retrieve the Target and follow the error's retryable and suggested_action fields.
+A `502 follow_up_failed` means the update was saved, but updating its Draft pull request or regenerating the Target failed. Retrieve the Target and follow the error's retryable and suggested_action fields.
 See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
 
 | Argument or flag | In | Type | Required | Description |
@@ -555,7 +555,7 @@ Adds a repository or hosted MCP Delivery to a Target. A Target has at most one D
 With Project auto_generate enabled, adding a Delivery queues the Target's Generation. A queued or running Target reuses that Generation.
 
 A `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.
-A `502 follow_up_failed` means the Delivery was saved, but retiring an obsolete review or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
+A `502 follow_up_failed` means the Delivery was saved, but updating its Draft pull request or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
 
 | Argument or flag | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -631,7 +631,7 @@ With Project auto_generate enabled, changing a Delivery queues the Target's Gene
 Omitting If-Match applies the update to the current Delivery; with If-Match, a stale ETag returns 412 precondition_failed without saving.
 
 A `409 delivery_conflict` means another Target owns the requested repository directory. A `409 target_busy` means the Target is publishing; wait for it to finish.
-A `502 follow_up_failed` means the Delivery was saved, but retiring an obsolete review or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
+A `502 follow_up_failed` means the Delivery was saved, but updating its Draft pull request or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
 See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
 
 | Argument or flag | In | Type | Required | Description |
@@ -661,7 +661,7 @@ Safety: **destructive** · Needs confirmation: `--force` · Authentication: **re
 
 Removes a Delivery from its Target. Removing a repository Delivery retires the Target's open Draft pull request; removing a hosted MCP Delivery stops serving its URL. Recreating the type later allocates a new ID and, for hosted MCP, a new URL.
 
-A `409 target_busy` means the Target is publishing; wait for it to finish. A `502 follow_up_failed` means the Delivery was removed, but retiring an obsolete review or regenerating the Target failed.
+A `409 target_busy` means the Target is publishing; wait for it to finish. A `502 follow_up_failed` means the Delivery was removed, but updating its Draft pull request or regenerating the Target failed.
 See [conditional writes](https://typeship.dev/docs/typeship-api#conditional-writes) for ETag and If-Match.
 
 | Argument or flag | In | Type | Required | Description |

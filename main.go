@@ -40,7 +40,7 @@ const bin = "typeship"
 // version is the version the CLI reports. Release builds stamp version and
 // builtBy at link time with -X (see .goreleaser.yml); builtBy marks the
 // production channel for `upgrade`'s install-channel detection.
-var version = "0.28.0"
+var version = "0.29.0"
 var builtBy = ""
 var authFlags = []string{"base-url", "credentials", "token"}
 
@@ -1706,7 +1706,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	args = filteredArgs
 	originalArgs := args
 	dryRun := dryRunRequested(originalArgs)
-	args = joinGroup(stripGlobalPrefix(args))
+	command := stripGlobalPrefix(args)
+	if err := checkGlobalPrefix(args, command); err != nil {
+		return writeFailure(args, stdout, stderr, "INVALID_USAGE", err.Error(), nil, nil, 2)
+	}
+	args = joinGroup(command)
 	if len(args) == 0 {
 		return writeFailure(args, stdout, stderr, "INVALID_USAGE", "a command is required", nil, []string{fmt.Sprintf("run '%s --help' for usage", bin)}, 2)
 	}
@@ -1888,15 +1892,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return writeFailure(args, stdout, stderr, "INVALID_USAGE", message, nil, next, 2)
 	}
 	if route, ok := streamRoutes[op.Resource+" "+op.Command]; ok {
-		value, supplied := values[route.flag]
-		trigger := value.scalar
-		if !supplied && len(data) > 0 {
-			var body map[string]any
-			if json.Unmarshal(data, &body) == nil {
-				trigger = fmt.Sprint(body[route.field])
-			}
+		body, err := bodyDocument(*op, values, data)
+		if err != nil {
+			return writeRequestFailure(args, stdout, stderr, err)
 		}
-		if trigger == route.value {
+		if fmt.Sprint(body[route.field]) == route.value {
 			for i := range ops {
 				if ops[i].APIResource == op.APIResource && ops[i].APIMethod == route.method {
 					op = &ops[i]

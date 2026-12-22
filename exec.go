@@ -30,6 +30,65 @@ type opFlagValue struct {
 	isList bool
 }
 
+// unsentBodyFields returns an option for each field of document, the body as
+// typed, that body's Go type cannot hold, such as an explicit null or a
+// nested field the model does not declare. The option sends the field as
+// typed, so no command drops input and reports success.
+func unsentBodyFields(document map[string]any, body any) ([]sdk.RequestOption, error) {
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	var sent map[string]any
+	if err := decodeInputJSON(encoded, &sent); err != nil {
+		return nil, err
+	}
+	var options []sdk.RequestOption
+	for name, value := range document {
+		if got, ok := sent[name]; !ok || !carriesInput(got, value) {
+			options = append(options, sdk.WithRequestBodyField(name, value))
+		}
+	}
+	return options, nil
+}
+
+// carriesInput reports whether sent has every field, item, and null of typed.
+// A number must keep its exact value; another scalar may be spelled
+// differently, as a normalized timestamp is.
+func carriesInput(sent, typed any) bool {
+	switch typed := typed.(type) {
+	case nil:
+		return sent == nil
+	case json.Number:
+		if number, ok := sent.(json.Number); ok {
+			return inputValuesEqual(number, typed)
+		}
+	case map[string]any:
+		fields, ok := sent.(map[string]any)
+		if !ok {
+			return false
+		}
+		for name, value := range typed {
+			if got, ok := fields[name]; !ok || !carriesInput(got, value) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		items, ok := sent.([]any)
+		if !ok || len(items) != len(typed) {
+			return false
+		}
+		for i, value := range typed {
+			if !carriesInput(items[i], value) {
+				return false
+			}
+		}
+		return true
+	}
+	return sent != nil
+}
+
 type cliIterator interface {
 	Next() bool
 	ValueAny() any
@@ -123,23 +182,39 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 	}
 	switch op.ResourceField + "." + op.GoMethod {
 	case "Projects.Create":
-		return run_Projects_Create(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Projects_Create(c, ctx, positionals, values, data, document)
 	case "Projects.List":
 		return run_Projects_List(c, ctx, positionals, values, data)
 	case "Projects.Get":
 		return run_Projects_Get(c, ctx, positionals, values, data)
 	case "Projects.Update":
-		return run_Projects_Update(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Projects_Update(c, ctx, positionals, values, data, document)
 	case "Projects.Delete":
 		return run_Projects_Delete(c, ctx, positionals, values, data)
 	case "Projects.Generate":
-		return run_Projects_Generate(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Projects_Generate(c, ctx, positionals, values, data, document)
 	case "Specs.List":
 		return run_Specs_List(c, ctx, positionals, values, data)
 	case "Specs.Get":
 		return run_Specs_Get(c, ctx, positionals, values, data)
 	case "Specs.Update":
-		return run_Specs_Update(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Specs_Update(c, ctx, positionals, values, data, document)
 	case "Specs.Refresh":
 		return run_Specs_Refresh(c, ctx, positionals, values, data)
 	case "SpecRevisions.List":
@@ -149,17 +224,29 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 	case "SpecRevisionsFiles.List":
 		return run_SpecRevisionsFiles_List(c, ctx, positionals, values, data)
 	case "Targets.Create":
-		return run_Targets_Create(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Targets_Create(c, ctx, positionals, values, data, document)
 	case "Targets.List":
 		return run_Targets_List(c, ctx, positionals, values, data)
 	case "Targets.Get":
 		return run_Targets_Get(c, ctx, positionals, values, data)
 	case "Targets.Update":
-		return run_Targets_Update(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Targets_Update(c, ctx, positionals, values, data, document)
 	case "Targets.Delete":
 		return run_Targets_Delete(c, ctx, positionals, values, data)
 	case "Targets.Adopt":
-		return run_Targets_Adopt(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Targets_Adopt(c, ctx, positionals, values, data, document)
 	case "Deliveries.Create":
 		return run_Deliveries_Create(c, ctx, positionals, values, data)
 	case "Deliveries.List":
@@ -167,7 +254,11 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 	case "Deliveries.Get":
 		return run_Deliveries_Get(c, ctx, positionals, values, data)
 	case "Deliveries.Update":
-		return run_Deliveries_Update(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Deliveries_Update(c, ctx, positionals, values, data, document)
 	case "Deliveries.Delete":
 		return run_Deliveries_Delete(c, ctx, positionals, values, data)
 	case "Generations.Get":
@@ -179,7 +270,11 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 	case "AuthenticationChecks.List":
 		return run_AuthenticationChecks_List(c, ctx, positionals, values, data)
 	case "AuthenticationChecks.Create":
-		return run_AuthenticationChecks_Create(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_AuthenticationChecks_Create(c, ctx, positionals, values, data, document)
 	case "AuthenticationChecks.Get":
 		return run_AuthenticationChecks_Get(c, ctx, positionals, values, data)
 	case "HostedOrigins.List":
@@ -193,11 +288,23 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 	case "Drafts.Get":
 		return run_Drafts_Get(c, ctx, positionals, values, data)
 	case "Drafts.Update":
-		return run_Drafts_Update(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Drafts_Update(c, ctx, positionals, values, data, document)
 	case "Drafts.Resolve":
-		return run_Drafts_Resolve(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Drafts_Resolve(c, ctx, positionals, values, data, document)
 	case "Drafts.Recover":
-		return run_Drafts_Recover(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Drafts_Recover(c, ctx, positionals, values, data, document)
 	case "DraftsFiles.List":
 		return run_DraftsFiles_List(c, ctx, positionals, values, data)
 	case "Releases.List":
@@ -209,7 +316,11 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 	case "Files.Get":
 		return run_Files_Get(c, ctx, positionals, values, data)
 	case "Packages.Create":
-		return run_Packages_Create(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_Packages_Create(c, ctx, positionals, values, data, document)
 	case "Packages.Get":
 		return run_Packages_Get(c, ctx, positionals, values, data)
 	case "Packages.Download":
@@ -223,7 +334,11 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 	case "APIKeys.List":
 		return run_APIKeys_List(c, ctx, positionals, values, data)
 	case "APIKeys.Create":
-		return run_APIKeys_Create(c, ctx, positionals, values, data)
+		document, err := bodyDocument(op, values, data)
+		if err != nil {
+			return nil, err
+		}
+		return run_APIKeys_Create(c, ctx, positionals, values, data, document)
 	case "APIKeys.Get":
 		return run_APIKeys_Get(c, ctx, positionals, values, data)
 	case "APIKeys.Revoke":
@@ -235,7 +350,7 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 // run_Projects_Create calls c.Projects.Create with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.CreateProjectRequest{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
@@ -312,7 +427,11 @@ func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []strin
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Projects.Create(ctx, body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Projects.Create(ctx, body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -354,7 +473,7 @@ func run_Projects_Get(c *sdk.Client, ctx context.Context, positionals []string, 
 // run_Projects_Update calls c.Projects.Update with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.UpdateProjectRequest{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
@@ -413,7 +532,11 @@ func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []strin
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Projects.Update(ctx, positionals[0], body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Projects.Update(ctx, positionals[0], body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -439,7 +562,7 @@ func run_Projects_Delete(c *sdk.Client, ctx context.Context, positionals []strin
 // run_Projects_Generate calls c.Projects.Generate with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Projects_Generate(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Projects_Generate(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.GenerateProjectRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -455,7 +578,11 @@ func run_Projects_Generate(c *sdk.Client, ctx context.Context, positionals []str
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Projects.Generate(ctx, positionals[0], body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Projects.Generate(ctx, positionals[0], body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -552,7 +679,7 @@ func run_Specs_Get(c *sdk.Client, ctx context.Context, positionals []string, val
 // run_Specs_Update calls c.Specs.Update with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.SpecUpdateRequest{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
@@ -621,7 +748,11 @@ func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, 
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Specs.Update(ctx, positionals[0], body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Specs.Update(ctx, positionals[0], body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -708,7 +839,7 @@ func run_SpecRevisionsFiles_List(c *sdk.Client, ctx context.Context, positionals
 // run_Targets_Create calls c.Targets.Create with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.TargetCreateRequest{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
@@ -802,7 +933,11 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Targets.Create(ctx, body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Targets.Create(ctx, body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -878,7 +1013,7 @@ func run_Targets_Get(c *sdk.Client, ctx context.Context, positionals []string, v
 // run_Targets_Update calls c.Targets.Update with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.TargetUpdateRequest{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
@@ -950,7 +1085,11 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Targets.Update(ctx, positionals[0], body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Targets.Update(ctx, positionals[0], body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -976,7 +1115,7 @@ func run_Targets_Delete(c *sdk.Client, ctx context.Context, positionals []string
 // run_Targets_Adopt calls c.Targets.Adopt with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Targets_Adopt(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Targets_Adopt(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.TargetAdoption{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -996,7 +1135,11 @@ func run_Targets_Adopt(c *sdk.Client, ctx context.Context, positionals []string,
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Targets.Adopt(ctx, positionals[0], body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Targets.Adopt(ctx, positionals[0], body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -1083,7 +1226,7 @@ func run_Deliveries_Get(c *sdk.Client, ctx context.Context, positionals []string
 // run_Deliveries_Update calls c.Deliveries.Update with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Deliveries_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Deliveries_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.DeliveryUpdateRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -1106,7 +1249,11 @@ func run_Deliveries_Update(c *sdk.Client, ctx context.Context, positionals []str
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Deliveries.Update(ctx, positionals[0], body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Deliveries.Update(ctx, positionals[0], body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -1257,7 +1404,7 @@ func run_AuthenticationChecks_List(c *sdk.Client, ctx context.Context, positiona
 // run_AuthenticationChecks_Create calls c.AuthenticationChecks.Create with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_AuthenticationChecks_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_AuthenticationChecks_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.AuthenticationCheckCreateRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -1301,7 +1448,11 @@ func run_AuthenticationChecks_Create(c *sdk.Client, ctx context.Context, positio
 		}
 		body.Credentials = fv
 	}
-	out, err := c.AuthenticationChecks.Create(ctx, body)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.AuthenticationChecks.Create(ctx, body, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -1446,7 +1597,7 @@ func run_Drafts_Get(c *sdk.Client, ctx context.Context, positionals []string, va
 // run_Drafts_Update calls c.Drafts.Update with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Drafts_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Drafts_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.DraftUpdateRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -1470,7 +1621,11 @@ func run_Drafts_Update(c *sdk.Client, ctx context.Context, positionals []string,
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Drafts.Update(ctx, positionals[0], body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Drafts.Update(ctx, positionals[0], body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -1480,7 +1635,7 @@ func run_Drafts_Update(c *sdk.Client, ctx context.Context, positionals []string,
 // run_Drafts_Resolve calls c.Drafts.Resolve with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Drafts_Resolve(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Drafts_Resolve(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.DraftResolveRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -1506,7 +1661,11 @@ func run_Drafts_Resolve(c *sdk.Client, ctx context.Context, positionals []string
 		}
 		body.Resolutions = items
 	}
-	out, err := c.Drafts.Resolve(ctx, positionals[0], body)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Drafts.Resolve(ctx, positionals[0], body, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -1516,7 +1675,7 @@ func run_Drafts_Resolve(c *sdk.Client, ctx context.Context, positionals []string
 // run_Drafts_Recover calls c.Drafts.Recover with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Drafts_Recover(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Drafts_Recover(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.DraftRecoverRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -1545,7 +1704,11 @@ func run_Drafts_Recover(c *sdk.Client, ctx context.Context, positionals []string
 			body.ExpectedHeadSha = &fv
 		}
 	}
-	out, err := c.Drafts.Recover(ctx, positionals[0], body)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Drafts.Recover(ctx, positionals[0], body, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -1666,7 +1829,7 @@ func run_Files_Get(c *sdk.Client, ctx context.Context, positionals []string, val
 // run_Packages_Create calls c.Packages.Create with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_Packages_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_Packages_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.CreatePackageRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -1706,7 +1869,11 @@ func run_Packages_Create(c *sdk.Client, ctx context.Context, positionals []strin
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
-	out, err := c.Packages.Create(ctx, body, params)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.Packages.Create(ctx, body, params, callOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -1833,7 +2000,7 @@ func run_APIKeys_List(c *sdk.Client, ctx context.Context, positionals []string, 
 // run_APIKeys_Create calls c.APIKeys.Create with request data built from
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
-func run_APIKeys_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
+func run_APIKeys_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
 	body := sdk.APIKeyCreateRequest{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &body); err != nil {
@@ -1844,7 +2011,11 @@ func run_APIKeys_Create(c *sdk.Client, ctx context.Context, positionals []string
 		fv := v.scalar
 		body.Name = fv
 	}
-	out, err := c.APIKeys.Create(ctx, body)
+	callOptions, err := unsentBodyFields(document, body)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.APIKeys.Create(ctx, body, callOptions...)
 	if err != nil {
 		return nil, err
 	}

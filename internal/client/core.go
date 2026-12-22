@@ -129,10 +129,12 @@ func WithRequestQuery(name, value string) RequestOption {
 	}
 }
 
-// WithRequestBodyField sets a field of one call's JSON or form body,
+// WithRequestBodyField sets a field of one call's JSON, form, or multipart body,
 // replacing the call's own value for that name: for a field the API added
 // after this SDK was generated. Request validation does not see it. A call
 // without a body gets one; a body that is not an object returns an error.
+// A nil value is sent as null in JSON and leaves the field out of a form or
+// multipart body, which has no null.
 func WithRequestBodyField(name string, value any) RequestOption {
 	return func(c *requestConfig) {
 		if c.bodyFields == nil {
@@ -562,11 +564,17 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		timeout = c.timeout
 	}
 
-	payload, contentType, err := encodeBody(req.Body, req.BodyKind, req.ContentType, req.BodyEncoding, req.StreamBody)
-	if err != nil {
-		return err
+	var payload []byte
+	var contentType string
+	var err error
+	// Encoding a multipart body reads its files to the end, so one that takes
+	// extra fields is encoded only below, with them.
+	if req.BodyKind != "multipart" || len(cfg.bodyFields) == 0 {
+		if payload, contentType, err = encodeBody(req.Body, req.BodyKind, req.ContentType, req.BodyEncoding, req.StreamBody); err != nil {
+			return err
+		}
 	}
-	if req.OptionalBody && (len(payload) == 0 || string(payload) == "{}") {
+	if req.OptionalBody && (len(payload) == 0 || string(payload) == "{}") && (req.BodyKind != "multipart" || len(cfg.bodyFields) == 0) {
 		payload, contentType, req.Body = nil, "", nil
 	}
 
@@ -1182,8 +1190,9 @@ func delimited(value any, separator string) any {
 }
 
 // encodeWithFields encodes a request's body with extra fields set
-// (WithRequestBodyField, a stream twin's flag), making an object body when
-// the call has none. Only a JSON or form body that is an object takes them.
+// (WithRequestBodyField) over the ones the call always sends (StreamBody),
+// making an object body when the call has none. Only a JSON, form, or multipart body that is an object
+// takes them.
 func encodeWithFields(req request, fields map[string]any) ([]byte, string, error) {
 	if method := strings.ToUpper(req.Method); method == http.MethodGet || method == http.MethodHead {
 		return nil, "", fmt.Errorf("WithRequestBodyField cannot be sent with a %s request, which has no body", method)
@@ -1201,10 +1210,16 @@ func encodeWithFields(req request, fields map[string]any) ([]byte, string, error
 		// A nil params pointer: no field set.
 		body, generic = map[string]any{}, map[string]any{}
 	}
-	if _, ok := generic.(map[string]any); !ok || (kind != "json" && kind != "form") {
-		return nil, "", fmt.Errorf("WithRequestBodyField needs a JSON or form body that is an object; %s %s sends a %s body", req.Method, req.Path, kind)
+	if _, ok := generic.(map[string]any); !ok || (kind != "json" && kind != "form" && kind != "multipart") {
+		return nil, "", fmt.Errorf("WithRequestBodyField needs a JSON, form, or multipart body that is an object; %s %s sends a %s body", req.Method, req.Path, kind)
 	}
-	return encodeBody(body, kind, req.ContentType, req.BodyEncoding, fields)
+	merged := map[string]any{}
+	for _, source := range []map[string]any{req.StreamBody, fields} {
+		for name, value := range source {
+			merged[name] = value
+		}
+	}
+	return encodeBody(body, kind, req.ContentType, req.BodyEncoding, merged)
 }
 
 // withQueryValues sets per-call query values (WithRequestQuery) on a built

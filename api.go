@@ -215,8 +215,14 @@ func parseRawAPIArgs(rest []string) (*rawAPIArgs, bool, error) {
 				return nil, false, fmt.Errorf("%s requires a value", a)
 			}
 			i++
+			if err := checkSwitchValue(opDef{}, a, rest[i]); err != nil {
+				return nil, false, err
+			}
 		case strings.HasPrefix(a, "--mode=") || strings.HasPrefix(a, "--format=") || strings.HasPrefix(a, "--color=") || strings.HasPrefix(a, "--timeout="):
-			continue
+			name, value, _ := strings.Cut(a, "=")
+			if err := checkSwitchValue(opDef{}, name, value); err != nil {
+				return nil, false, err
+			}
 		case a == "--json" || a == "--non-interactive" || a == "--debug":
 			continue
 		case strings.HasPrefix(a, "--"):

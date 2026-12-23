@@ -35,14 +35,13 @@ type SpecRevisionsFilesListParams struct {
 //		if err != nil { ... }
 //	}
 func (s *SpecRevisionsFilesService) List(ctx context.Context, specRevisionID string, params *SpecRevisionsFilesListParams, opts ...RequestOption) *Iter[SpecRevisionFile] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
 	}
 	req := request{
 		Method:     "GET",

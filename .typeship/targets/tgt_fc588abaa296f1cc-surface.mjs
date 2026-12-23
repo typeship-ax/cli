@@ -79,7 +79,7 @@ if (expected.output === "mcp") {
   const entry = binaries.find((file) => /mcp\.[cm]?js$/.test(file));
   assert.ok(entry, "Missing public MCP executable");
   const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/clientInfo": { name: "typeship-coverage", version: "1" } };
-  const requests = [{ jsonrpc: "2.0", id: 0, method: "tools/list", params: { _meta: meta } }, ...expected.operations.map((item, index) => ({ jsonrpc: "2.0", id: index + 1, method: "tools/call", params: { name: "read_docs", arguments: { page: item.tool }, _meta: meta } }))];
+  const requests = [{ jsonrpc: "2.0", id: 0, method: "tools/list", params: { _meta: meta } }, ...expected.operations.map((item, index) => ({ jsonrpc: "2.0", id: index + 1, method: "tools/call", params: { name: expected.detailsTool, arguments: { page: item.tool }, _meta: meta } }))];
   const responses = await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [resolvePath(entry)], { stdio: ["pipe", "pipe", "pipe"] });
     const timer = setTimeout(() => { child.kill(); reject(new Error("MCP coverage timed out")); }, 30000);
@@ -104,7 +104,7 @@ if (expected.output === "mcp") {
   assert.ok(Array.isArray(tools), "Missing public tool list");
   for (let index = 0; index < expected.operations.length; index++) {
     const item = expected.operations[index];
-    assert.ok(tools.some((tool) => tool.name === (expected.toolMode === "meta" ? "execute" : item.tool)), "Missing public tool " + item.tool);
+    assert.ok(tools.some((tool) => tool.name === item.listedTool), "Missing public tool " + item.tool);
     const result = responses.get(index + 1)?.result;
     assert.equal(result?.isError, false, "Missing generated tool " + item.tool);
   }

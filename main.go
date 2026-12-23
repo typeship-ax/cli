@@ -40,7 +40,7 @@ const bin = "typeship"
 // version is the version the CLI reports. Release builds stamp version and
 // builtBy at link time with -X (see .goreleaser.yml); builtBy marks the
 // production channel for `upgrade`'s install-channel detection.
-var version = "0.30.0"
+var version = "0.31.0"
 var builtBy = ""
 var authFlags = []string{"base-url", "credentials", "token"}
 
@@ -212,8 +212,7 @@ func credentialValues(args []string) []string {
 			}
 		}
 	}
-	values = append(values, os.Getenv(authPrefix+"_PASSWORD"))
-	values = append(values, os.Getenv(basicUsernameEnv))
+	values = append(values, os.Getenv(basicPasswordEnv), os.Getenv(basicUsernameEnv))
 	stored := readStoredAuth()
 	for _, value := range stored.Scalars {
 		values = append(values, value)
@@ -1090,7 +1089,7 @@ func credentialPresent(args []string) bool {
 	if authFlagValue(args, "--credentials") != "" || os.Getenv(namedCredentialsEnv) != "" || len(activeNamedCredentialValues) > 0 || len(stored.Named) > 0 {
 		return true
 	}
-	return (stored.OAuth != nil && stored.OAuth.AccessToken != "") || authFlagValue(args, "--username") != "" || authFlagValue(args, "--password") != "" || os.Getenv(authPrefix+"_USERNAME") != "" || os.Getenv(authPrefix+"_PASSWORD") != "" || (stored.Basic.Username != "" && stored.Basic.Password != "")
+	return (stored.OAuth != nil && stored.OAuth.AccessToken != "") || authFlagValue(args, "--username") != "" || authFlagValue(args, "--password") != "" || os.Getenv(basicUsernameEnv) != "" || os.Getenv(basicPasswordEnv) != "" || (stored.Basic.Username != "" && stored.Basic.Password != "")
 }
 
 // responseFailure is the API error for a failed response the CLI read
@@ -1405,6 +1404,9 @@ func operationFlagNames(op opDef) []string {
 	if op.Select {
 		names = append(names, "select")
 	}
+	if op.Wait {
+		names = append(names, "wait")
+	}
 	return names
 }
 
@@ -1712,6 +1714,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	args = joinGroup(command)
 	if len(args) == 0 {
+		if modeFor(originalArgs, stdout) == humanMode {
+			fmt.Fprint(stdout, rootHelp)
+			return 0
+		}
 		return writeFailure(args, stdout, stderr, "INVALID_USAGE", "a command is required", nil, []string{fmt.Sprintf("run '%s --help' for usage", bin)}, 2)
 	}
 	if activeProfile.Name != "default" {
@@ -1885,7 +1891,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		for _, p := range op.Params {
 			v, supplied := values[p.Flag]
 			if supplied && (p.Type == "json" || p.Type == "object") && strings.HasPrefix(message, "--"+p.Flag+":") && !looksLikeJSON(strings.TrimSpace(v.scalar)) {
-				message = "--" + p.Flag + " takes JSON, not a bare value (" + message + ")"
+				takes := "JSON"
+				if p.Pairs {
+					takes = "key=value or JSON"
+				}
+				message = "--" + p.Flag + " takes " + takes + ", not a bare value (" + message + ")"
 			}
 		}
 		next := []string{"Correct the input named in the message; no request was sent."}
@@ -1979,6 +1989,37 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return writeRequestFailure(args, stdout, stderr, withScopes(err, authState.Scopes), pathSecrets...)
 	}
+	var queuedIDs, failedGenerations []string
+	if op.Wait {
+		queuedIDs, _ = queuedGenerations(result)
+	}
+	if op.Wait && values["__wait"].scalar == "true" {
+		var unfinished []string
+		result, failedGenerations, unfinished, err = waitForGenerations(ctx, client, result, modeFor(args, stdout) == agentMode, stderr)
+		if err != nil {
+			if ctx.Err() != nil {
+				return 130
+			}
+			err = withScopes(err, authState.Scopes)
+			category := requestFailureCategory(err, args)
+			message, steps, _ := failureGuidance(err, category, args)
+			detail := errorDetail(err, args, pathSecrets...)
+			// Running the command again would queue more Generations, so
+			// the advice to retry, which a transport error's text ends
+			// with, is left out.
+			again := false
+			var transport *sdk.TransportError
+			if fields, ok := detail.(map[string]any); ok && fields["error"] != nil && errors.As(err, &transport) {
+				message = fmt.Sprintf("%s %s failed: %v", transport.Method, transport.URL, transport.Err)
+				fields["error"] = message
+			}
+			next := generationCommands(unfinished, "status")
+			if category == "NO_AUTH" || category == "AUTH_INVALID" {
+				next = append(steps, next...)
+			}
+			return writeFailureEnvelope(args, stdout, stderr, category, err, "stopped waiting, but the Generations keep running: "+message, detail, next, &again, 1, pathSecrets...)
+		}
+	}
 	if op.SSE {
 		if streamErr := renderCLIStream(result, values["__fields"].scalar, stdout); streamErr != nil {
 			if isRequestFailure(streamErr) {
@@ -1996,7 +2037,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if values["__all"].scalar == "true" {
 			partialOutput := false
 			for iterator.Next() {
-				projected, projectErr := projectJSON(iterator.ValueAny(), values["__fields"].scalar)
+				projected, projectErr := projectJSON(iterator.RawValue(), values["__fields"].scalar)
 				if projectErr != nil {
 					return writeFailure(args, stdout, stderr, "CALL_FAILED", "could not project response", projectErr.Error(), nil, 1)
 				}
@@ -2026,7 +2067,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		if next := iterator.NextPageParams(); next != nil {
 			if command := nextCommandFor(*op, positionals, next, values["__fields"].scalar); command != "" {
-				envelope["nextCommand"] = command
+				envelope["next_command"] = command
 			}
 		}
 		result = envelope
@@ -2039,6 +2080,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 			body = raw
 		case string:
 			body = []byte(raw)
+		case json.RawMessage:
+			body = raw
+		case nil:
 		case redirectResponseBody:
 			body = raw.body
 			mediaType, _, _ = strings.Cut(raw.contentType, ";")
@@ -2095,7 +2139,111 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return writeFailure(args, stdout, stderr, "CALL_FAILED", "could not encode response", err.Error(), nil, 1)
 	}
 	fmt.Fprintln(stdout, string(out))
+	if len(failedGenerations) > 0 {
+		return writeFailure(args, stdout, stderr, "CALL_FAILED", "these Generations did not complete: "+strings.Join(failedGenerations, ", "), nil, generationCommands(failedGenerations, "errors"), 1)
+	}
+	if op.Wait && values["__wait"].scalar == "" && modeFor(args, stdout) == humanMode {
+		for _, command := range generationCommands(queuedIDs, "status") {
+			fmt.Fprintln(stderr, "Next: "+command)
+		}
+	}
 	return 0
+}
+
+// generationCommands is the command that reads one field of each Generation.
+func generationCommands(ids []string, field string) []string {
+	commands := make([]string, len(ids))
+	for i, id := range ids {
+		commands[i] = bin + " generations get " + id + " --fields " + field
+	}
+	return commands
+}
+
+// queuedGenerations lists the IDs and statuses in the generate command's
+// response. A Generation already under way may be running.
+func queuedGenerations(response any) (ids, statuses []string) {
+	var batch struct {
+		Data []struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		} `json:"data"`
+	}
+	raw, _ := response.(json.RawMessage)
+	_ = json.Unmarshal(raw, &batch)
+	for _, generation := range batch.Data {
+		ids = append(ids, generation.ID)
+		statuses = append(statuses, generation.Status)
+	}
+	return ids, statuses
+}
+
+// waitForGenerations polls the Generations in the generate command's response
+// until each one finishes, and returns the response holding them as finished,
+// with the IDs of those that did not complete. After an error it returns the IDs still
+// unfinished. stderr gets a line for each new status, starting with every ID,
+// so stopping early does not lose them.
+func waitForGenerations(ctx context.Context, client *sdk.Client, response any, agent bool, stderr io.Writer) (any, []string, []string, error) {
+	raw, _ := response.(json.RawMessage)
+	var envelope map[string]any
+	if err := decodeInputJSON(raw, &envelope); err != nil {
+		return nil, nil, nil, err
+	}
+	report := func(id, status string) {
+		if agent {
+			line, _ := json.Marshal(map[string]string{"generation_id": id, "status": status})
+			fmt.Fprintln(stderr, string(line))
+			return
+		}
+		fmt.Fprintln(stderr, id+": "+status)
+	}
+	ids, statuses := queuedGenerations(response)
+	finished := make([]any, len(ids))
+	for i, id := range ids {
+		report(id, statuses[i])
+	}
+	for {
+		unfinished := []string{}
+		for i, id := range ids {
+			if finished[i] != nil {
+				continue
+			}
+			var polled sdk.APIResponse
+			current, err := client.Generations.Get(ctx, id, nil, sdk.WithAPIResponse(&polled))
+			if err != nil {
+				for j := i; j < len(ids); j++ {
+					if finished[j] == nil {
+						unfinished = append(unfinished, ids[j])
+					}
+				}
+				return nil, nil, unfinished, err
+			}
+			if status := string(current.Status); status != statuses[i] {
+				statuses[i] = status
+				report(id, status)
+			}
+			if statuses[i] == "queued" || statuses[i] == "running" {
+				unfinished = append(unfinished, id)
+			} else {
+				finished[i] = apiResult(polled.Body, current)
+			}
+		}
+		if len(unfinished) == 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, nil, unfinished, ctx.Err()
+		case <-time.After(3 * time.Second):
+		}
+	}
+	failed := []string{}
+	for i, id := range ids {
+		if statuses[i] != "completed" {
+			failed = append(failed, id)
+		}
+	}
+	envelope["data"] = finished
+	return envelope, failed, nil, nil
 }
 
 // bundleSummary is the one line a person reads after --out extracts files:

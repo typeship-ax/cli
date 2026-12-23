@@ -39,17 +39,16 @@ type DraftsFilesListParams struct {
 //		if err != nil { ... }
 //	}
 func (s *DraftsFilesService) List(ctx context.Context, draftID string, params *DraftsFilesListParams, opts ...RequestOption) *Iter[DraftFile] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Filter != nil {
-			query["filter"] = *params.Filter
-		}
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
+	if in.Filter != nil {
+		query["filter"] = *in.Filter
+	}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
 	}
 	req := request{
 		Method:     "GET",

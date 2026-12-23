@@ -9,6 +9,27 @@
 
 
 
+## 0.31.0 (2026-12-23)
+
+### Breaking changes
+
+- Lists print `has_more`, `next_page` and `next_command`. They were `hasMore`, `nextPage` and `nextCommand`.
+- `typeship config list` prints `base_url` and `docs_url`.
+- `typeship projects generate` returns once its Generations are queued. Add `--wait` to wait for them; the command then exits 1 if any fails.
+
+### New
+
+- Output keeps fields the CLI doesn't know, `null` values and the exact digits of numbers.
+- Flags that take an object accept `key=value`, repeated for more keys, as well as JSON.
+- Help wraps at 80 columns and no longer shows Markdown links or bold.
+
+`TYPESHIP_TOKEN` and saved logins still work.
+
+### Changed
+
+- A Spec's `openapi_version` can now be `3.2`.
+- The reference text says what happens to open Draft pull requests when you delete a Project or Target.
+
 ## 0.30.0 (2026-12-22) (53 breaking)
 
 ### Changed

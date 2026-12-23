@@ -497,6 +497,10 @@ func runWhoamiCommand(ctx context.Context, args, surfaceArgs []string, stdout, s
 	if len(positionals) > len(pathParams(*op)) {
 		return writeFailure(args, stdout, stderr, "MISSING_ARGUMENT", fmt.Sprintf("expected at most %d positional argument(s), got %d", len(pathParams(*op)), len(positionals)), op.Help, nil, 2)
 	}
+	data, inputErr := validateOperationInput(*op, positionals, values, data)
+	if inputErr != nil {
+		return writeFailure(args, stdout, stderr, "INVALID_USAGE", inputErr.Error(), nil, []string{"Correct the input named in the message; no request was sent."}, 2)
+	}
 	authState, optErr := authOptions(ctx, args, op, surfaceArgs)
 	if optErr != nil {
 		return writeAuthOptionsFailure(args, stdout, stderr, optErr)
@@ -618,7 +622,12 @@ func runConfigCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	if args[1] == "list" {
 		c := readConfig()
-		b, _ := json.Marshal(c)
+		// The names the CLI's other output uses; the saved file keeps its own.
+		b, _ := json.Marshal(struct {
+			BaseURL     string `json:"base_url,omitempty"`
+			Environment string `json:"environment,omitempty"`
+			DocsURL     string `json:"docs_url,omitempty"`
+		}(c))
 		fmt.Fprintln(stdout, string(b))
 		return 0
 	}

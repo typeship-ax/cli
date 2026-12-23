@@ -31,17 +31,14 @@ type FilesGetParams struct {
 //
 // GET /files/{file_id}
 func (s *FilesService) Get(ctx context.Context, fileID string, params *FilesGetParams, opts ...RequestOption) (*FileResponse, error) {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
 	}
 	headers := map[string]string{}
-	if params != nil {
-		if params.PackageToken != nil {
-			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
-		}
+	if in.PackageToken != nil {
+		headers["Package-Token"] = fmt.Sprint(*in.PackageToken)
 	}
 	req := request{
 		Method:     "GET",

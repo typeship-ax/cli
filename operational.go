@@ -132,8 +132,8 @@ func doctorCredential(ctx context.Context, args []string) (bool, string) {
 	if authFlagValue(args, "--username") != "" || authFlagValue(args, "--password") != "" {
 		return true, "flag"
 	}
-	if os.Getenv(authPrefix+"_USERNAME") != "" || os.Getenv(authPrefix+"_PASSWORD") != "" {
-		return true, "env:" + authPrefix + "_USERNAME/PASSWORD"
+	if os.Getenv(basicUsernameEnv) != "" || os.Getenv(basicPasswordEnv) != "" {
+		return true, "env:" + basicUsernameEnv + "/" + basicPasswordEnv
 	}
 	if stored.OAuth != nil && stored.OAuth.AccessToken != "" {
 		return true, "stored"
@@ -1485,7 +1485,7 @@ func operationalHelpOperationJSON(resource, command string) (map[string]any, boo
 		if operationResource(operation) != resource {
 			continue
 		}
-		if operationCommand(operation) == command || operation["command_alias"] == command {
+		if operationCommand(operation) == command {
 			return operation, true
 		}
 	}

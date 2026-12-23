@@ -25,6 +25,15 @@ type APIKeysListParams struct {
 	Status *APIKeysListParamsStatus `json:"-"`
 }
 
+// APIKeysCreateParams are the inputs for APIKeysService.Create.
+type APIKeysCreateParams struct {
+	// Name Where the key will be used. It must differ from the names of the organization's other keys, including revoked ones. Leading and trailing spaces are removed.
+	Name string `json:"name"`
+}
+
+// APIKeysGetParams are the inputs for APIKeysService.Get, which has none: pass nil.
+type APIKeysGetParams struct{}
+
 // APIKeysRevokeParams are the inputs for APIKeysService.Revoke.
 type APIKeysRevokeParams struct {
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
@@ -43,17 +52,16 @@ type APIKeysRevokeParams struct {
 //		if err != nil { ... }
 //	}
 func (s *APIKeysService) List(ctx context.Context, params *APIKeysListParams, opts ...RequestOption) *Iter[APIKey] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.Status != nil {
-			query["status"] = *params.Status
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.Status != nil {
+		query["status"] = *in.Status
 	}
 	req := request{
 		Method:     "GET",
@@ -84,11 +92,15 @@ func (s *APIKeysService) List(ctx context.Context, params *APIKeysListParams, op
 // It takes no `Idempotency-Key`, because a replay would have to keep the secret. If you lose the response, the key may exist without its secret: find it by name with `listApiKeys`, and revoke it with `revokeApiKey` only if its `created_at` matches your request, because an older key may be in use. Then create a key with a different name.
 //
 // POST /api-keys
-func (s *APIKeysService) Create(ctx context.Context, body APIKeyCreateRequest, opts ...RequestOption) (*APIKeyCreateResponse, error) {
+func (s *APIKeysService) Create(ctx context.Context, params *APIKeysCreateParams, opts ...RequestOption) (*APIKeyCreateResponse, error) {
+	if params == nil {
+		return nil, missingParams("APIKeys.Create", "params")
+	}
+	in := *params
 	req := request{
 		Method:    "POST",
 		Path:      "/api-keys",
-		Body:      body,
+		Body:      in,
 		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "apiKeys.create",
 	}
@@ -104,7 +116,7 @@ func (s *APIKeysService) Create(ctx context.Context, body APIKeyCreateRequest, o
 // Returns the key summary and its ETag for conditional revocation.
 //
 // GET /api-keys/{api_key_id}
-func (s *APIKeysService) Get(ctx context.Context, apiKeyID string, opts ...RequestOption) (*APIKeyResponse, error) {
+func (s *APIKeysService) Get(ctx context.Context, apiKeyID string, params *APIKeysGetParams, opts ...RequestOption) (*APIKeyResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/api-keys/%s", url.PathEscape(apiKeyID)),
@@ -130,11 +142,10 @@ func (s *APIKeysService) Get(ctx context.Context, apiKeyID string, opts ...Reque
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *APIKeysService) Revoke(ctx context.Context, apiKeyID string, params *APIKeysRevokeParams, opts ...RequestOption) (*APIKeyResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
 	}
 	req := request{
 		Method:    "POST",

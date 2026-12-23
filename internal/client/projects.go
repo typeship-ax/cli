@@ -6,6 +6,7 @@ package apiclient
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 )
@@ -17,8 +18,34 @@ type ProjectsService struct {
 
 // ProjectsCreateParams are the inputs for ProjectsService.Create.
 type ProjectsCreateParams struct {
+	Name string     `json:"name"`
+	Spec SpecFields `json:"spec"`
+	// Targets Initial first-class Targets. More than one may use the same type with different identities or Deliveries.
+	Targets []InitialTargetFields `json:"targets"`
+	// AutoGenerate Whether Typeship should regenerate automatically when the source or saved configuration changes.
+	AutoGenerate *bool `json:"auto_generate,omitempty"`
+	// Config Shared defaults inherited by every Target. GraphQL settings belong in spec.graphql.
+	Config *Nullable[ProjectConfigInput] `json:"config,omitempty"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
+}
+
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *ProjectsCreateParams) UnmarshalJSON(data []byte) error {
+	type plain ProjectsCreateParams
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["config"]) == "null" {
+		decoded.Config = NullableNull[ProjectConfigInput]()
+	}
+	*v = ProjectsCreateParams(decoded)
+	return nil
 }
 
 // ProjectsListParams are the inputs for ProjectsService.List.
@@ -29,12 +56,37 @@ type ProjectsListParams struct {
 	Cursor *string `json:"-"`
 }
 
+// ProjectsGetParams are the inputs for ProjectsService.Get, which has none: pass nil.
+type ProjectsGetParams struct{}
+
 // ProjectsUpdateParams are the inputs for ProjectsService.Update.
 type ProjectsUpdateParams struct {
+	Name         *string `json:"name,omitempty"`
+	AutoGenerate *bool   `json:"auto_generate,omitempty"`
+	// Config Replaces the Project's shared Target defaults. Send null to clear them.
+	Config *Nullable[ProjectConfigInput] `json:"config,omitempty"`
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
+}
+
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *ProjectsUpdateParams) UnmarshalJSON(data []byte) error {
+	type plain ProjectsUpdateParams
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["config"]) == "null" {
+		decoded.Config = NullableNull[ProjectConfigInput]()
+	}
+	*v = ProjectsUpdateParams(decoded)
+	return nil
 }
 
 // ProjectsDeleteParams are the inputs for ProjectsService.Delete.
@@ -45,6 +97,8 @@ type ProjectsDeleteParams struct {
 
 // ProjectsGenerateParams are the inputs for ProjectsService.Generate.
 type ProjectsGenerateParams struct {
+	// TargetID Generate only this active Target. Omit to generate all active Targets in the Project.
+	TargetID *TargetID `json:"target_id,omitempty"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
 }
@@ -59,18 +113,23 @@ type ProjectsGenerateParams struct {
 // Free includes one saved Project, all selected Targets, and the first 25 operations per Target, with regeneration, history, delivery pull requests, and previews. Pro supports additional Projects and all operations. One-shot generation does not use a Project slot.
 //
 // POST /projects
-func (s *ProjectsService) Create(ctx context.Context, body CreateProjectRequest, params *ProjectsCreateParams, opts ...RequestOption) (*ProjectResponse, error) {
+func (s *ProjectsService) Create(ctx context.Context, params *ProjectsCreateParams, opts ...RequestOption) (*ProjectResponse, error) {
+	if params == nil {
+		return nil, missingParams("Projects.Create", "params")
+	}
+	in := *params
+	if in.Targets == nil {
+		return nil, missingParams("Projects.Create", "Targets")
+	}
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              "/projects",
 		Headers:           headers,
-		Body:              body,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.create",
@@ -93,14 +152,13 @@ func (s *ProjectsService) Create(ctx context.Context, body CreateProjectRequest,
 //		if err != nil { ... }
 //	}
 func (s *ProjectsService) List(ctx context.Context, params *ProjectsListParams, opts ...RequestOption) *Iter[Project] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
 	}
 	req := request{
 		Method:     "GET",
@@ -125,7 +183,7 @@ func (s *ProjectsService) List(ctx context.Context, params *ProjectsListParams, 
 // Returns the Project's settings and Spec ID. List its Targets separately to retrieve Target configuration and Deliveries.
 //
 // GET /projects/{project_id}
-func (s *ProjectsService) Get(ctx context.Context, projectID string, opts ...RequestOption) (*ProjectResponse, error) {
+func (s *ProjectsService) Get(ctx context.Context, projectID string, params *ProjectsGetParams, opts ...RequestOption) (*ProjectResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
@@ -153,21 +211,20 @@ func (s *ProjectsService) Get(ctx context.Context, projectID string, opts ...Req
 // PATCH /projects/{project_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *ProjectsService) Update(ctx context.Context, projectID string, body UpdateProjectRequest, params *ProjectsUpdateParams, opts ...RequestOption) (*ProjectResponse, error) {
+func (s *ProjectsService) Update(ctx context.Context, projectID string, params *ProjectsUpdateParams, opts ...RequestOption) (*ProjectResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
+	}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
 		Headers:           headers,
-		Body:              body,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.update",
@@ -184,18 +241,17 @@ func (s *ProjectsService) Update(ctx context.Context, projectID string, body Upd
 //
 // Permanently deletes the Project with its Spec, Targets, Deliveries, Generations, Releases, and Drafts. Typeship closes the open Draft pull requests and stops serving the Project's hosted MCP URLs. Packages already published to a registry and code already in the repositories are not changed.
 //
-// A `409 target_busy` means a Generation of one of the Project's Targets is queued or running, or another operation, such as a publication, is updating one. The Project was not deleted, but some Draft pull requests may already be closed; retry after it finishes. If a Draft's repository was deleted or the GitHub App can no longer reach it, there is no pull request left to close, so the Draft is deleted with the Project. A `502 repository_unavailable` means GitHub failed while the repository still exists, or Typeship could not confirm it is gone. The Project was not deleted, but some Draft pull requests may already be closed; retry to close the rest and delete it. Repeating a completed deletion returns `404`.
+// A `409 target_busy` means a Generation of one of the Project's Targets is queued or running, or another operation, such as a publication, is updating one. The Project was not deleted, but some Draft pull requests may already be closed; retry after it finishes. If a Draft's repository was deleted or the GitHub App can no longer reach it, the Draft is deleted with the Project and Typeship does not close its pull request. If the repository still exists, close that pull request on GitHub. A `502 repository_unavailable` means GitHub failed while the repository still exists, or Typeship could not confirm it is gone. The Project was not deleted, but some Draft pull requests may already be closed; retry to close the rest and delete it. Repeating a completed deletion returns `404`.
 // See [conditional writes] for ETag and If-Match.
 //
 // DELETE /projects/{project_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *ProjectsDeleteParams, opts ...RequestOption) (*DeletedProject, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
 	}
 	req := request{
 		Method:     "DELETE",
@@ -220,18 +276,18 @@ func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *
 // If the package already matches a destination and no Draft is open, delivery creates no commit, branch, or pull request. An existing Draft stays open. Automatic generation uses the same workflow.
 //
 // POST /projects/{project_id}/generate
-func (s *ProjectsService) Generate(ctx context.Context, projectID string, body GenerateProjectRequest, params *ProjectsGenerateParams, opts ...RequestOption) (*GenerationList, error) {
+func (s *ProjectsService) Generate(ctx context.Context, projectID string, params *ProjectsGenerateParams, opts ...RequestOption) (*GenerationList, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              fmt.Sprintf("/projects/%s/generate", url.PathEscape(projectID)),
 		Headers:           headers,
-		Body:              body,
+		Body:              in,
+		Unset:             ProjectsGenerateParams{IdempotencyKey: in.IdempotencyKey},
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.generate",

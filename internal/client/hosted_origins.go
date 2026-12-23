@@ -29,6 +29,12 @@ type HostedOriginsListParams struct {
 	Type *HostedOriginType `json:"-"`
 }
 
+// HostedOriginsGetParams are the inputs for HostedOriginsService.Get, which has none: pass nil.
+type HostedOriginsGetParams struct{}
+
+// HostedOriginsVerifyParams are the inputs for HostedOriginsService.Verify, which has none: pass nil.
+type HostedOriginsVerifyParams struct{}
+
 // List hosted origins.
 //
 // Lists the origins each Project's hosted MCP endpoints name, newest first. An endpoint's origins follow from its accepted Generation, so they appear once the endpoint is generated and change when its API or OAuth issuer changes.
@@ -43,23 +49,22 @@ type HostedOriginsListParams struct {
 //		if err != nil { ... }
 //	}
 func (s *HostedOriginsService) List(ctx context.Context, params *HostedOriginsListParams, opts ...RequestOption) *Iter[HostedOrigin] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
-		if params.Status != nil {
-			query["status"] = *params.Status
-		}
-		if params.Type != nil {
-			query["type"] = *params.Type
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
+	}
+	if in.Status != nil {
+		query["status"] = *in.Status
+	}
+	if in.Type != nil {
+		query["type"] = *in.Type
 	}
 	req := request{
 		Method:     "GET",
@@ -84,7 +89,7 @@ func (s *HostedOriginsService) List(ctx context.Context, params *HostedOriginsLi
 // Returns the origin, its status, and the DNS record or file that verifies it. An origin no hosted endpoint names any longer returns `404`.
 //
 // GET /hosted-origins/{hosted_origin_id}
-func (s *HostedOriginsService) Get(ctx context.Context, hostedOriginID string, opts ...RequestOption) (*HostedOriginResponse, error) {
+func (s *HostedOriginsService) Get(ctx context.Context, hostedOriginID string, params *HostedOriginsGetParams, opts ...RequestOption) (*HostedOriginResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/hosted-origins/%s", url.PathEscape(hostedOriginID)),
@@ -106,7 +111,7 @@ func (s *HostedOriginsService) Get(ctx context.Context, hostedOriginID string, o
 // A `502 origin_unreachable` means the proof was not found and at least one of the DNS lookup and the file fetch could not complete, so nothing changed; an `active` origin stays active. Each organization can verify 10 origins a minute.
 //
 // POST /hosted-origins/{hosted_origin_id}/verify
-func (s *HostedOriginsService) Verify(ctx context.Context, hostedOriginID string, opts ...RequestOption) (*HostedOriginResponse, error) {
+func (s *HostedOriginsService) Verify(ctx context.Context, hostedOriginID string, params *HostedOriginsVerifyParams, opts ...RequestOption) (*HostedOriginResponse, error) {
 	req := request{
 		Method:    "POST",
 		Path:      fmt.Sprintf("/hosted-origins/%s/verify", url.PathEscape(hostedOriginID)),

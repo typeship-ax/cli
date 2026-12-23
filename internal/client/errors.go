@@ -30,16 +30,6 @@ func (e *PayloadTooLargeError) Unwrap() error {
 	return &e.APIError
 }
 
-// RateLimitedError is an alias of RateLimitError.
-//
-// Deprecated: use RateLimitError, returned for every HTTP 429 response.
-type RateLimitedError = RateLimitError
-
-// InternalServerError is an alias of ServerError.
-//
-// Deprecated: use ServerError, returned for every 5xx response.
-type InternalServerError = ServerError
-
 // PreconditionFailedError is returned for HTTP 412 responses.
 type PreconditionFailedError struct {
 	APIError
@@ -49,11 +39,6 @@ type PreconditionFailedError struct {
 func (e *PreconditionFailedError) Unwrap() error {
 	return &e.APIError
 }
-
-// BadGatewayError is an alias of ServerError.
-//
-// Deprecated: use ServerError, returned for every 5xx response.
-type BadGatewayError = ServerError
 
 // apiError maps a status onto its error type: a status the operation
 // documents keeps its own type, a family status (404, 429, 5xx) returns

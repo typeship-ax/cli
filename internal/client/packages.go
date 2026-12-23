@@ -19,6 +19,11 @@ type PackagesService struct {
 
 // PackagesCreateParams are the inputs for PackagesService.Create.
 type PackagesCreateParams struct {
+	Type TargetType `json:"type"`
+	// Source The Spec to generate from, as a `url` or `inline` source. Repository sources belong to Projects.
+	Source   SpecSourceInput       `json:"source"`
+	Identity *PackageIdentityInput `json:"identity,omitempty"`
+	Config   *Config               `json:"config,omitempty"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
 }
@@ -54,18 +59,23 @@ type PackagesDownloadParams struct {
 // POST /packages
 //
 // [idempotent retries]: https://typeship.dev/docs/typeship-api/idempotency
-func (s *PackagesService) Create(ctx context.Context, body CreatePackageRequest, params *PackagesCreateParams, opts ...RequestOption) (*PackageCreateResponse, error) {
+func (s *PackagesService) Create(ctx context.Context, params *PackagesCreateParams, opts ...RequestOption) (*PackageCreateResponse, error) {
+	if params == nil {
+		return nil, missingParams("Packages.Create", "params")
+	}
+	in := *params
+	if in.Source.union == nil && in.Source.err == nil {
+		return nil, missingParams("Packages.Create", "Source")
+	}
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              "/packages",
 		Headers:           headers,
-		Body:              body,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:         "packages.create",
@@ -84,11 +94,10 @@ func (s *PackagesService) Create(ctx context.Context, body CreatePackageRequest,
 //
 // GET /packages/{package_id}
 func (s *PackagesService) Get(ctx context.Context, packageID string, params *PackagesGetParams, opts ...RequestOption) (*PackageResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.PackageToken != nil {
-			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
-		}
+	if in.PackageToken != nil {
+		headers["Package-Token"] = fmt.Sprint(*in.PackageToken)
 	}
 	req := request{
 		Method:     "GET",
@@ -111,11 +120,10 @@ func (s *PackagesService) Get(ctx context.Context, packageID string, params *Pac
 //
 // GET /packages/{package_id}/download
 func (s *PackagesService) Download(ctx context.Context, packageID string, params *PackagesDownloadParams, opts ...RequestOption) ([]byte, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.PackageToken != nil {
-			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
-		}
+	if in.PackageToken != nil {
+		headers["Package-Token"] = fmt.Sprint(*in.PackageToken)
 	}
 	req := request{
 		Method:     "GET",

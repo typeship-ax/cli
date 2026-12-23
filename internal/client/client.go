@@ -14,9 +14,9 @@ import (
 )
 
 // Version is this package's version, also sent as the User-Agent.
-const Version = "0.30.0"
+const Version = "0.31.0"
 
-const userAgent = "apiclient/0.30.0"
+const userAgent = "apiclient/0.31.0"
 
 // Option configures a Client at construction.
 type Option func(*core)

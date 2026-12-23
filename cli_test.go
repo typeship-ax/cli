@@ -384,7 +384,7 @@ func TestResourceHelp(t *testing.T) {
 	}
 }
 
-// TestOperationRouting checks that every command and alias routes to its own
+// TestOperationRouting checks that every command routes to its own
 // operation and prints that operation's help, and that an unknown command
 // under each resource is a usage error.
 func TestOperationRouting(t *testing.T) {
@@ -394,9 +394,6 @@ func TestOperationRouting(t *testing.T) {
 		name := op.Resource + " " + op.Command
 		if findOp(op.Resource, op.Command) != op {
 			t.Errorf("%s: the command does not route to its own operation", name)
-		}
-		if op.CommandAlias != "" && findOp(op.Resource, op.CommandAlias) != op {
-			t.Errorf("%s: alias %q does not route to the operation", name, op.CommandAlias)
 		}
 		for _, flag := range []string{"--help", "-h"} {
 			code, stdout, stderr := runCLI(commandLine(*op, flag)...)
@@ -594,7 +591,9 @@ func TestMissingArguments(t *testing.T) {
 	for _, flag := range authScalarFlags {
 		t.Setenv(authCredentialEnvs[flag], "")
 	}
-	t.Setenv(authPrefix+"_PASSWORD", "")
+	if basicPasswordEnv != "" {
+		t.Setenv(basicPasswordEnv, "")
+	}
 	t.Setenv(namedCredentialsEnv, "")
 	for _, op := range ops {
 		required := []string{}
@@ -759,7 +758,9 @@ func TestNamedCredentialSelectorRedaction(t *testing.T) {
 	for _, flag := range authScalarFlags {
 		t.Setenv(authCredentialEnvs[flag], "")
 	}
-	t.Setenv(authPrefix+"_PASSWORD", "")
+	if basicPasswordEnv != "" {
+		t.Setenv(basicPasswordEnv, "")
+	}
 	t.Setenv(namedCredentialsEnv, "")
 	previous := activeNamedCredentialValues
 	defer func() { activeNamedCredentialValues = previous }()

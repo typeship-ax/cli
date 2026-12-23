@@ -1585,7 +1585,7 @@
                         "type": "string"
                       },
                       "inline": {
-                        "description": "Raw Spec text (OpenAPI JSON or YAML, or GraphQL SDL). Up to 4 MB, because the request body carries it; send Specs up to 10 MB by URL. An inline Spec cannot reference other documents.",
+                        "description": "Raw Spec text (OpenAPI JSON or YAML, or GraphQL SDL). Up to 4 MB, because the request body carries it; send Specs up to 20 MB by URL. An inline Spec cannot reference other documents.",
                         "minLength": 1,
                         "type": "string"
                       }
@@ -2327,7 +2327,7 @@
                           "operations",
                           "meta"
                         ],
-                        "description": "MCP tool shape. meta collapses per-operation tools into search_docs, read_docs, and execute so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
+                        "description": "MCP tool shape. meta collapses per-operation tools into four tools named after the API (search, details, read, and write) so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
                         "type": "string"
                       },
                       "instructions": {
@@ -2810,16 +2810,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -2827,7 +2827,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -3447,7 +3451,7 @@
                           "operations",
                           "meta"
                         ],
-                        "description": "MCP tool shape. meta collapses per-operation tools into search_docs, read_docs, and execute so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
+                        "description": "MCP tool shape. meta collapses per-operation tools into four tools named after the API (search, details, read, and write) so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
                         "type": "string"
                       },
                       "instructions": {
@@ -4367,16 +4371,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -4384,7 +4388,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -4879,7 +4887,7 @@
                     "type": "string"
                   },
                   "inline": {
-                    "description": "Raw Spec text (OpenAPI JSON or YAML, or GraphQL SDL). Up to 4 MB, because the request body carries it; send Specs up to 10 MB by URL. An inline Spec cannot reference other documents.",
+                    "description": "Raw Spec text (OpenAPI JSON or YAML, or GraphQL SDL). Up to 4 MB, because the request body carries it; send Specs up to 20 MB by URL. An inline Spec cannot reference other documents.",
                     "minLength": 1,
                     "type": "string"
                   }
@@ -5926,16 +5934,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -5943,7 +5951,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -6251,16 +6263,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -6268,7 +6280,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {
         "spec_revision_id": "srev_6m1q8v4k2p9d7h3c"
@@ -6736,7 +6752,7 @@
                           "operations",
                           "meta"
                         ],
-                        "description": "MCP tool shape. meta collapses per-operation tools into search_docs, read_docs, and execute so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
+                        "description": "MCP tool shape. meta collapses per-operation tools into four tools named after the API (search, details, read, and write) so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
                         "type": "string"
                       },
                       "instructions": {
@@ -7592,16 +7608,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -7609,7 +7625,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -8403,7 +8423,7 @@
                           "operations",
                           "meta"
                         ],
-                        "description": "MCP tool shape. meta collapses per-operation tools into search_docs, read_docs, and execute so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
+                        "description": "MCP tool shape. meta collapses per-operation tools into four tools named after the API (search, details, read, and write) so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
                         "type": "string"
                       },
                       "instructions": {
@@ -10034,16 +10054,16 @@
               ]
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -10051,7 +10071,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -11344,16 +11368,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -11361,7 +11385,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -11505,16 +11533,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -11522,7 +11550,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {
         "generation_id": "gen_7h2p5d9c3m8w1k6q"
@@ -11785,16 +11817,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -11802,7 +11834,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -12529,16 +12565,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -12546,7 +12582,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -13236,16 +13276,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -13253,7 +13293,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -15085,16 +15129,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -15102,7 +15146,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {
         "draft_id": "drf_3q7m1v8k2p5d9h4c"
@@ -15549,16 +15597,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -15566,7 +15614,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -16667,7 +16719,7 @@
                     "type": "string"
                   },
                   "inline": {
-                    "description": "Raw Spec text (OpenAPI JSON or YAML, or GraphQL SDL). Up to 4 MB, because the request body carries it; send Specs up to 10 MB by URL. An inline Spec cannot reference other documents.",
+                    "description": "Raw Spec text (OpenAPI JSON or YAML, or GraphQL SDL). Up to 4 MB, because the request body carries it; send Specs up to 20 MB by URL. An inline Spec cannot reference other documents.",
                     "minLength": 1,
                     "type": "string"
                   }
@@ -17409,7 +17461,7 @@
                       "operations",
                       "meta"
                     ],
-                    "description": "MCP tool shape. meta collapses per-operation tools into search_docs, read_docs, and execute so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
+                    "description": "MCP tool shape. meta collapses per-operation tools into four tools named after the API (search, details, read, and write) so large APIs don't flood an agent's context window. Auto considers the serialized tool schemas, switching near 10k tokens or above 100 operations.",
                     "type": "string"
                   },
                   "instructions": {
@@ -18356,16 +18408,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -18373,7 +18425,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {
         "package_id": "pkg_8m3q7v1k5p2d9h4c"
@@ -18596,16 +18652,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -18613,7 +18669,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },
@@ -18737,16 +18797,16 @@
               "type": "object"
             }
           },
-          "hasMore": {
+          "has_more": {
             "type": "boolean",
             "description": "Whether another page exists"
           },
-          "nextPage": {
+          "next_page": {
             "type": "object",
-            "description": "Arguments that fetch the next page; pass them to this tool",
+            "description": "Arguments that fetch the next page",
             "additionalProperties": true
           },
-          "nextCommand": {
+          "next_command": {
             "type": "string",
             "description": "Command to fetch the next page when CLI flags can express the continuation"
           },
@@ -18754,7 +18814,11 @@
             "type": "string",
             "description": "Request ID for the first page, when available"
           }
-        }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ]
       },
       "example_arguments": {}
     },

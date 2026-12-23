@@ -19,6 +19,11 @@ type PackagesService struct {
 
 // PackagesCreateParams are the inputs for PackagesService.Create.
 type PackagesCreateParams struct {
+	Type TargetType `json:"type"`
+	// Source The Spec to generate from, as a `url` or `inline` source. Repository sources belong to Projects.
+	Source   SpecSourceInput       `json:"source"`
+	Identity *PackageIdentityInput `json:"identity,omitempty"`
+	Config   *Config               `json:"config,omitempty"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
 }
@@ -54,18 +59,16 @@ type PackagesDownloadParams struct {
 // POST /packages
 //
 // [idempotent retries]: https://typeship.dev/docs/typeship-api/idempotency
-func (s *PackagesService) Create(ctx context.Context, body CreatePackageRequest, params *PackagesCreateParams, opts ...RequestOption) (*PackageCreateResponse, error) {
+func (s *PackagesService) Create(ctx context.Context, params PackagesCreateParams, opts ...RequestOption) (*PackageCreateResponse, error) {
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if params.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              "/packages",
 		Headers:           headers,
-		Body:              body,
+		Body:              params,
 		Errors:            map[string]func(int, []byte, string) error{"413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:         "packages.create",

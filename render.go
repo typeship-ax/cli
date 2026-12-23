@@ -314,7 +314,7 @@ func projectJSON(value any, raw string) (any, error) {
 				continue
 			}
 			switch child.(type) {
-			case map[string]any, []any:
+			case map[string]any, []any, nil:
 				out[key] = project(child, groups[key])
 			}
 		}
@@ -477,8 +477,13 @@ func renderValue(value any, fields, outDir, bundleField, collectionField string)
 			return nil, err
 		}
 		var normalized map[string]any
-		if err := json.Unmarshal(encoded, &normalized); err != nil {
+		decoder := json.NewDecoder(strings.NewReader(string(encoded)))
+		decoder.UseNumber()
+		if err := decoder.Decode(&normalized); err != nil {
 			return nil, err
+		}
+		if normalized == nil {
+			normalized = map[string]any{}
 		}
 		written, err := writeBundle(outDir, bundleField, normalized)
 		if err != nil {

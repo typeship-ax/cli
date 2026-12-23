@@ -9,6 +9,183 @@
 
 
 
+## 0.31.0 (2026-12-23) (53 breaking)
+
+### Changed
+- `projects.create()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `projects.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `projects.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `projects.update()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `projects.delete()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `projects.generate()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `specs.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `specs.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `specs.update()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `specs.refresh()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `specRevisions.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `specRevisions.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `specRevisions.files.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `targets.create()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `targets.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `targets.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `targets.update()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `targets.delete()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `targets.adopt()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `deliveries.create()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `deliveries.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `deliveries.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `deliveries.update()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `deliveries.delete()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `generations.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `generations.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `generations.files.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `authenticationChecks.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `authenticationChecks.create()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `authenticationChecks.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `hostedOrigins.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `hostedOrigins.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `hostedOrigins.verify()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `drafts.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `drafts.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `drafts.update()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `drafts.resolve()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `drafts.recover()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `drafts.files.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `releases.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `releases.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `releases.retry()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `files.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `packages.create()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `packages.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `packages.download()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `packages.files.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `organization.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `repositories.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `apiKeys.list()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `apiKeys.create()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `apiKeys.get()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+- `apiKeys.revoke()`
+  - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
+  - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
+
 ## 0.30.0 (2026-12-22) (53 breaking)
 
 ### Changed

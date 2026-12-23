@@ -1764,8 +1764,8 @@ func authCredentialSource(ctx context.Context, args []string) string {
 	if problem := legacyCredentialProblem(); problem != nil {
 		return "legacy"
 	}
-	if os.Getenv("TYPESHIP_USERNAME") != "" && os.Getenv("TYPESHIP_PASSWORD") != "" {
-		return "env:TYPESHIP_USERNAME/PASSWORD"
+	if os.Getenv(basicUsernameEnv) != "" && os.Getenv(basicPasswordEnv) != "" {
+		return "env:" + basicUsernameEnv + "/" + basicPasswordEnv
 	}
 	stored := requestStoredAuth(ctx, args)
 	for _, flag := range authScalarFlags {

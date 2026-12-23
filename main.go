@@ -40,7 +40,7 @@ const bin = "typeship"
 // version is the version the CLI reports. Release builds stamp version and
 // builtBy at link time with -X (see .goreleaser.yml); builtBy marks the
 // production channel for `upgrade`'s install-channel detection.
-var version = "0.30.0"
+var version = "0.31.0"
 var builtBy = ""
 var authFlags = []string{"base-url", "credentials", "token"}
 
@@ -212,8 +212,7 @@ func credentialValues(args []string) []string {
 			}
 		}
 	}
-	values = append(values, os.Getenv(authPrefix+"_PASSWORD"))
-	values = append(values, os.Getenv(basicUsernameEnv))
+	values = append(values, os.Getenv(basicPasswordEnv), os.Getenv(basicUsernameEnv))
 	stored := readStoredAuth()
 	for _, value := range stored.Scalars {
 		values = append(values, value)
@@ -1090,7 +1089,7 @@ func credentialPresent(args []string) bool {
 	if authFlagValue(args, "--credentials") != "" || os.Getenv(namedCredentialsEnv) != "" || len(activeNamedCredentialValues) > 0 || len(stored.Named) > 0 {
 		return true
 	}
-	return (stored.OAuth != nil && stored.OAuth.AccessToken != "") || authFlagValue(args, "--username") != "" || authFlagValue(args, "--password") != "" || os.Getenv(authPrefix+"_USERNAME") != "" || os.Getenv(authPrefix+"_PASSWORD") != "" || (stored.Basic.Username != "" && stored.Basic.Password != "")
+	return (stored.OAuth != nil && stored.OAuth.AccessToken != "") || authFlagValue(args, "--username") != "" || authFlagValue(args, "--password") != "" || os.Getenv(basicUsernameEnv) != "" || os.Getenv(basicPasswordEnv) != "" || (stored.Basic.Username != "" && stored.Basic.Password != "")
 }
 
 // responseFailure is the API error for a failed response the CLI read
@@ -1712,6 +1711,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	args = joinGroup(command)
 	if len(args) == 0 {
+		if modeFor(originalArgs, stdout) == humanMode {
+			fmt.Fprint(stdout, rootHelp)
+			return 0
+		}
 		return writeFailure(args, stdout, stderr, "INVALID_USAGE", "a command is required", nil, []string{fmt.Sprintf("run '%s --help' for usage", bin)}, 2)
 	}
 	if activeProfile.Name != "default" {
@@ -1885,7 +1888,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		for _, p := range op.Params {
 			v, supplied := values[p.Flag]
 			if supplied && (p.Type == "json" || p.Type == "object") && strings.HasPrefix(message, "--"+p.Flag+":") && !looksLikeJSON(strings.TrimSpace(v.scalar)) {
-				message = "--" + p.Flag + " takes JSON, not a bare value (" + message + ")"
+				takes := "JSON"
+				if p.Pairs {
+					takes = "key=value or JSON"
+				}
+				message = "--" + p.Flag + " takes " + takes + ", not a bare value (" + message + ")"
 			}
 		}
 		next := []string{"Correct the input named in the message; no request was sent."}
@@ -1996,7 +2003,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if values["__all"].scalar == "true" {
 			partialOutput := false
 			for iterator.Next() {
-				projected, projectErr := projectJSON(iterator.ValueAny(), values["__fields"].scalar)
+				projected, projectErr := projectJSON(iterator.RawValue(), values["__fields"].scalar)
 				if projectErr != nil {
 					return writeFailure(args, stdout, stderr, "CALL_FAILED", "could not project response", projectErr.Error(), nil, 1)
 				}
@@ -2026,7 +2033,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		if next := iterator.NextPageParams(); next != nil {
 			if command := nextCommandFor(*op, positionals, next, values["__fields"].scalar); command != "" {
-				envelope["nextCommand"] = command
+				envelope["next_command"] = command
 			}
 		}
 		result = envelope
@@ -2039,6 +2046,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 			body = raw
 		case string:
 			body = []byte(raw)
+		case json.RawMessage:
+			body = raw
+		case nil:
 		case redirectResponseBody:
 			body = raw.body
 			mediaType, _, _ = strings.Cut(raw.contentType, ";")

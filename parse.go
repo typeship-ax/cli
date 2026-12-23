@@ -307,6 +307,109 @@ func checkGlobalPrefix(args, command []string) error {
 	return nil
 }
 
+// isPair reports whether an object flag's value is key=value, not JSON.
+func isPair(value string) bool {
+	return strings.Index(value, "=") > 0 && !looksLikeJSONText(value)
+}
+
+// pairsObject is the object that key=value pairs describe: all text when the
+// schema accepts that, else the first branch's reading that it accepts.
+func pairsObject(pairs []string, schema map[string]any, field string, defs map[string]any) map[string]any {
+	text := make(map[string]any, len(pairs))
+	for _, pair := range pairs {
+		key, value, _ := strings.Cut(pair, "=")
+		text[key] = value
+	}
+	if schema == nil || checkInputValue(text, schema, field, defs) == nil {
+		return text
+	}
+	var first map[string]any
+	for _, branch := range objectBranches(schema, defs, map[string]bool{}) {
+		object := make(map[string]any, len(text))
+		for key, value := range text {
+			child := propertySchema(branch, key, defs, 0)
+			if child == nil {
+				child = propertySchema(schema, key, defs, 0)
+			}
+			object[key] = pairValue(value.(string), child, field, defs)
+		}
+		if checkInputValue(object, schema, field, defs) == nil {
+			return object
+		}
+		if first == nil {
+			first = object
+		}
+	}
+	if first == nil {
+		return text
+	}
+	return first
+}
+
+// pairValue is a pair's value as text, unless the schema refuses the text and
+// accepts it read as JSON, such as a number.
+func pairValue(text string, schema map[string]any, field string, defs map[string]any) any {
+	var decoded any
+	if schema == nil || checkInputValue(text, schema, field, defs) == nil ||
+		decodeInputJSON([]byte(text), &decoded) != nil || checkInputValue(decoded, schema, field, defs) != nil {
+		return text
+	}
+	return decoded
+}
+
+// objectBranches lists the members of a schema's compositions, then the schema
+// itself. seen holds the references already followed.
+func objectBranches(schema map[string]any, defs map[string]any, seen map[string]bool) []map[string]any {
+	if ref, ok := schema["$ref"].(string); ok {
+		resolved, ok := defs[strings.TrimPrefix(ref, "#/components/schemas/")].(map[string]any)
+		if !ok || seen[ref] {
+			return nil
+		}
+		seen[ref] = true
+		return objectBranches(resolved, defs, seen)
+	}
+	var branches []map[string]any
+	for _, keyword := range []string{"allOf", "anyOf", "oneOf"} {
+		variants, _ := schema[keyword].([]any)
+		for _, variant := range variants {
+			if branch, ok := variant.(map[string]any); ok {
+				branches = append(branches, objectBranches(branch, defs, seen)...)
+			}
+		}
+	}
+	return append(branches, schema)
+}
+
+// propertySchema finds the schema an object schema gives one property, or nil
+// when it gives none.
+func propertySchema(schema map[string]any, key string, defs map[string]any, depth int) map[string]any {
+	if schema == nil || depth > 20 {
+		return nil
+	}
+	if properties, ok := schema["properties"].(map[string]any); ok {
+		if child, ok := properties[key].(map[string]any); ok {
+			return child
+		}
+	}
+	if ref, ok := schema["$ref"].(string); ok {
+		resolved, _ := defs[strings.TrimPrefix(ref, "#/components/schemas/")].(map[string]any)
+		if child := propertySchema(resolved, key, defs, depth+1); child != nil {
+			return child
+		}
+	}
+	for _, keyword := range []string{"allOf", "anyOf", "oneOf"} {
+		branches, _ := schema[keyword].([]any)
+		for _, branch := range branches {
+			object, _ := branch.(map[string]any)
+			if child := propertySchema(object, key, defs, depth+1); child != nil {
+				return child
+			}
+		}
+	}
+	child, _ := schema["additionalProperties"].(map[string]any)
+	return child
+}
+
 // flagInputValue is a supplied flag as the JSON value its type names.
 func flagInputValue(p paramDef, v opFlagValue, field string) (any, error) {
 	var value any = v.scalar
@@ -564,6 +667,14 @@ func validateOperationInput(op opDef, positionals []string, values map[string]op
 		if p.Kind == "body" {
 			schema, _ = properties[p.Name].(map[string]any)
 		}
+		if len(v.pairs) > 0 {
+			object, err := json.Marshal(pairsObject(v.pairs, schema, field, defs))
+			if err != nil {
+				return nil, fmt.Errorf("%s: could not encode input: %w", field, err)
+			}
+			v = opFlagValue{scalar: string(object)}
+			values[p.Flag] = v
+		}
 		if !supplied || schema == nil || p.Type == "file" {
 			continue
 		}
@@ -653,15 +764,10 @@ func childGroups(resource string) []string {
 	return groups
 }
 
-// findOp resolves a resource+command pair to its operation, accepting
-// either the short command name or (when it was shortened) the full,
-// still-routable alias.
+// findOp resolves a resource+command pair to its operation.
 func findOp(resource, command string) *opDef {
 	for i := range ops {
-		if ops[i].Resource != resource {
-			continue
-		}
-		if ops[i].Command == command || (ops[i].CommandAlias != "" && ops[i].CommandAlias == command) {
+		if ops[i].Resource == resource && ops[i].Command == command {
 			return &ops[i]
 		}
 	}
@@ -818,7 +924,24 @@ func parseOpArgs(op opDef, args []string) (positionals []string, values map[stri
 				}
 				values[name] = fv
 			} else {
-				values[name] = opFlagValue{scalar: val}
+				fv := opFlagValue{scalar: val}
+				if p.Pairs {
+					previous, exists := values[name]
+					pair := isPair(val)
+					if exists && pair != (len(previous.pairs) > 0) {
+						return nil, nil, nil, false, fmt.Errorf("--%s: pass key=value pairs or one JSON value, not both", name)
+					}
+					if pair {
+						key, _, _ := strings.Cut(val, "=")
+						for _, other := range previous.pairs {
+							if strings.HasPrefix(other, key+"=") {
+								return nil, nil, nil, false, fmt.Errorf("--%s: %s is given twice", name, key)
+							}
+						}
+						fv.pairs = append(previous.pairs, val)
+					}
+				}
+				values[name] = fv
 			}
 		default:
 			positionals = append(positionals, a)

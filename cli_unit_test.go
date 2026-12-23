@@ -648,14 +648,17 @@ func TestAgentModeEnvironment(t *testing.T) {
 }
 
 func TestBasicEnvironmentCredentials(t *testing.T) {
+	if basicUsernameEnv == "" {
+		t.Skip("this API has no Basic scheme")
+	}
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	useTestProfile(t, "default")
 	for _, flag := range authScalarFlags {
 		t.Setenv(authCredentialEnvs[flag], "")
 	}
-	t.Setenv(authPrefix+"_USERNAME", "offline-user")
-	t.Setenv(authPrefix+"_PASSWORD", "offline /password+")
+	t.Setenv(basicUsernameEnv, "offline-user")
+	t.Setenv(basicPasswordEnv, "offline /password+")
 	if !credentialPresent(nil) {
 		t.Error("environment-only Basic credentials were not detected")
 	}
@@ -711,12 +714,12 @@ func TestProjectJSON(t *testing.T) {
 	if _, err := projectJSON(value, " , "); err == nil {
 		t.Error("--fields without a path: accepted, want an error")
 	}
-	envelope := map[string]any{"items": []any{map[string]any{"id": "1", "name": "a"}}, "hasMore": true, "nextPage": map[string]any{"cursor": "c2"}}
+	envelope := map[string]any{"items": []any{map[string]any{"id": "1", "name": "a"}}, "has_more": true, "next_page": map[string]any{"cursor": "c2"}}
 	got, err = projectCollection(envelope, "id", "items")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"hasMore":true,"items":[{"id":"1"}],"nextPage":{"cursor":"c2"}}`; jsonText(t, got) != want {
+	if want := `{"has_more":true,"items":[{"id":"1"}],"next_page":{"cursor":"c2"}}`; jsonText(t, got) != want {
 		t.Errorf("projectCollection: %s, want %s", jsonText(t, got), want)
 	}
 }

@@ -76,12 +76,16 @@ func (it *Iter[T]) paginationError(meta *APIResponse, message string, err error)
 //		return err
 //	}
 type Iter[T any] struct {
-	ctx           context.Context
-	core          *core
-	req           request
-	opts          []RequestOption
-	cfg           pageConfig
-	items         []T
+	ctx   context.Context
+	core  *core
+	req   request
+	opts  []RequestOption
+	cfg   pageConfig
+	items []T
+	// pageItems is the current page's item array as sent; rawItems splits it
+	// the first time RawValue asks.
+	pageItems     json.RawMessage
+	rawItems      []json.RawMessage
 	index         int
 	current       T
 	done          bool
@@ -157,6 +161,18 @@ func (it *Iter[T]) Next() bool {
 
 // Value returns the item Next just advanced to.
 func (it *Iter[T]) Value() T { return it.current }
+
+// RawValue returns the item Next just advanced to as the API sent it, with
+// any field or null T does not hold.
+func (it *Iter[T]) RawValue() json.RawMessage {
+	if it.rawItems == nil {
+		_ = json.Unmarshal(it.pageItems, &it.rawItems)
+	}
+	if it.index == 0 || it.index > len(it.rawItems) {
+		return nil
+	}
+	return it.rawItems[it.index-1]
+}
 
 // Err returns the first error encountered, if any.
 func (it *Iter[T]) Err() error { return it.err }
@@ -294,6 +310,7 @@ func (it *Iter[T]) fetch() bool {
 		return false
 	}
 	it.items = items
+	it.pageItems, it.rawItems = normalizedItemsRaw, nil
 	it.index = 0
 	it.count += len(items)
 	if firstPage {

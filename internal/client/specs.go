@@ -33,6 +33,11 @@ type SpecsGetParams struct {
 
 // SpecsUpdateParams are the inputs for SpecsService.Update.
 type SpecsUpdateParams struct {
+	Source *SpecSourceInput `json:"source,omitempty"`
+	// Patches Replace all patches in order. An empty array removes every patch; null is invalid.
+	Patches []SpecPatchInput `json:"patches,omitzero"`
+	// Graphql Replace all GraphQL settings. Null or an empty object clears them.
+	Graphql *Nullable[GraphqlSettingsInput] `json:"graphql,omitempty"`
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
@@ -132,21 +137,19 @@ func (s *SpecsService) Get(ctx context.Context, specID string, params *SpecsGetP
 // PATCH /specs/{spec_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *SpecsService) Update(ctx context.Context, specID string, body SpecUpdateRequest, params *SpecsUpdateParams, opts ...RequestOption) (*SpecWriteResponse, error) {
+func (s *SpecsService) Update(ctx context.Context, specID string, params SpecsUpdateParams, opts ...RequestOption) (*SpecWriteResponse, error) {
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if params.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+	}
+	if params.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/specs/%s", url.PathEscape(specID)),
 		Headers:           headers,
-		Body:              body,
+		Body:              params,
 		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError, "413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "specs.update",

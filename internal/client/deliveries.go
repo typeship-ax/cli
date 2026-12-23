@@ -39,6 +39,8 @@ type DeliveriesListParams struct {
 
 // DeliveriesUpdateParams are the inputs for DeliveriesService.Update.
 type DeliveriesUpdateParams struct {
+	// Repository Replaces the complete repository settings, so omitted optional settings reset to their defaults. Only repository Deliveries have settings to update.
+	Repository RepositoryDeliverySettingsInput `json:"repository"`
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
@@ -166,21 +168,19 @@ func (s *DeliveriesService) Get(ctx context.Context, deliveryID string, opts ...
 // PATCH /deliveries/{delivery_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, body DeliveryUpdateRequest, params *DeliveriesUpdateParams, opts ...RequestOption) (*DeliveryResponse, error) {
+func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, params DeliveriesUpdateParams, opts ...RequestOption) (*DeliveryResponse, error) {
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if params.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+	}
+	if params.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/deliveries/%s", url.PathEscape(deliveryID)),
 		Headers:           headers,
-		Body:              body,
+		Body:              params,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "deliveries.update",

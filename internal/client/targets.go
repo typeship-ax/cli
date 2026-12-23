@@ -17,6 +17,15 @@ type TargetsService struct {
 
 // TargetsCreateParams are the inputs for TargetsService.Create.
 type TargetsCreateParams struct {
+	ProjectID      ProjectID          `json:"project_id"`
+	Name           string             `json:"name"`
+	Type           TargetType         `json:"type"`
+	Status         *Status            `json:"status,omitempty"`
+	ReleaseChannel *ReleaseChannel    `json:"release_channel,omitempty"`
+	Checks         *TargetChecksInput `json:"checks,omitempty"`
+	// Config Target-specific overrides merged over Project.config. GraphQL settings are rejected here and belong to the Spec.
+	Config     *Nullable[TargetConfigInput] `json:"config,omitempty"`
+	Deliveries []DeliveryInput              `json:"deliveries,omitzero"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
 }
@@ -43,6 +52,12 @@ type TargetsGetParams struct {
 
 // TargetsUpdateParams are the inputs for TargetsService.Update.
 type TargetsUpdateParams struct {
+	Name           *string            `json:"name,omitempty"`
+	Status         *Status            `json:"status,omitempty"`
+	ReleaseChannel *ReleaseChannel    `json:"release_channel,omitempty"`
+	Checks         *TargetChecksInput `json:"checks,omitempty"`
+	// Config Replaces the complete stored override object. Send null or an empty object to resume Project inheritance. Effective values merge over Project.config; GraphQL settings belong to the Spec.
+	Config *Nullable[TargetConfigInput] `json:"config,omitempty"`
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
@@ -57,6 +72,10 @@ type TargetsDeleteParams struct {
 
 // TargetsAdoptParams are the inputs for TargetsService.Adopt.
 type TargetsAdoptParams struct {
+	// Version Exact already-published package version to make the latest release.
+	Version string `json:"version"`
+	// Tag Immutable repository tag containing the matching package source.
+	Tag string `json:"tag"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
 }
@@ -69,18 +88,16 @@ type TargetsAdoptParams struct {
 // A `502 follow_up_failed` means the Target was created, but its Generation could not be queued. Do not create it again; call generateProject with the target_id.
 //
 // POST /targets
-func (s *TargetsService) Create(ctx context.Context, body TargetCreateRequest, params *TargetsCreateParams, opts ...RequestOption) (*TargetResponse, error) {
+func (s *TargetsService) Create(ctx context.Context, params TargetsCreateParams, opts ...RequestOption) (*TargetResponse, error) {
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if params.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              "/targets",
 		Headers:           headers,
-		Body:              body,
+		Body:              params,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.create",
@@ -180,21 +197,19 @@ func (s *TargetsService) Get(ctx context.Context, targetID string, params *Targe
 // PATCH /targets/{target_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *TargetsService) Update(ctx context.Context, targetID string, body TargetUpdateRequest, params *TargetsUpdateParams, opts ...RequestOption) (*TargetResponse, error) {
+func (s *TargetsService) Update(ctx context.Context, targetID string, params TargetsUpdateParams, opts ...RequestOption) (*TargetResponse, error) {
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if params.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+	}
+	if params.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
 		Headers:           headers,
-		Body:              body,
+		Body:              params,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.update",
@@ -247,18 +262,16 @@ func (s *TargetsService) Delete(ctx context.Context, targetID string, params *Ta
 // Checks the repository tag, package metadata, and registry artifact, then records the package as an Imported latest release. Opens the first Typeship Draft at the next major version; review it to establish the baseline for preserving existing code.
 //
 // POST /targets/{target_id}/adopt
-func (s *TargetsService) Adopt(ctx context.Context, targetID string, body TargetAdoption, params *TargetsAdoptParams, opts ...RequestOption) (*ReleaseResponse, error) {
+func (s *TargetsService) Adopt(ctx context.Context, targetID string, params TargetsAdoptParams, opts ...RequestOption) (*ReleaseResponse, error) {
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if params.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              fmt.Sprintf("/targets/%s/adopt", url.PathEscape(targetID)),
 		Headers:           headers,
-		Body:              body,
+		Body:              params,
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.adopt",
 		IdempotencyHeader: "Idempotency-Key",

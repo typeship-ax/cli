@@ -39,6 +39,8 @@ type DraftsGetParams struct {
 
 // DraftsUpdateParams are the inputs for DraftsService.Update.
 type DraftsUpdateParams struct {
+	// VersionNext Exact SemVer, or null to return to automatic selection.
+	VersionNext *string `json:"version_next"`
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
@@ -133,21 +135,19 @@ func (s *DraftsService) Get(ctx context.Context, draftID string, params *DraftsG
 // PATCH /drafts/{draft_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *DraftsService) Update(ctx context.Context, draftID string, body DraftUpdateRequest, params *DraftsUpdateParams, opts ...RequestOption) (*DraftResponse, error) {
+func (s *DraftsService) Update(ctx context.Context, draftID string, params DraftsUpdateParams, opts ...RequestOption) (*DraftResponse, error) {
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if params.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+	}
+	if params.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/drafts/%s", url.PathEscape(draftID)),
 		Headers:           headers,
-		Body:              body,
+		Body:              params,
 		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "drafts.update",

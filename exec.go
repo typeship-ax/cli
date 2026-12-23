@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"io"
 	"strconv"
-	"time"
 
 	sdk "github.com/typeship-ax/cli/internal/client"
 )
@@ -374,7 +373,7 @@ func invoke(client any, ctx context.Context, op opDef, positionals []string, val
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.ProjectsCreateParams{}
+	params := &sdk.ProjectsCreateParams{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
@@ -396,7 +395,7 @@ func run_Projects_Create(c *sdk.Client, ctx context.Context, positionals []strin
 		if err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
-		if err := json.Unmarshal(remaining, &params); err != nil {
+		if err := json.Unmarshal(remaining, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -487,7 +486,7 @@ func run_Projects_List(c *sdk.Client, ctx context.Context, positionals []string,
 // its result.
 func run_Projects_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.Projects.Get(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.Projects.Get(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -498,7 +497,7 @@ func run_Projects_Get(c *sdk.Client, ctx context.Context, positionals []string, 
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.ProjectsUpdateParams{}
+	params := &sdk.ProjectsUpdateParams{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
@@ -520,7 +519,7 @@ func run_Projects_Update(c *sdk.Client, ctx context.Context, positionals []strin
 		if err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
-		if err := json.Unmarshal(remaining, &params); err != nil {
+		if err := json.Unmarshal(remaining, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -606,36 +605,15 @@ func run_Projects_Generate(c *sdk.Client, ctx context.Context, positionals []str
 	if err != nil {
 		return nil, err
 	}
+	if len(data) > 0 {
+		callOptions = append(callOptions, sdk.WithEmptyRequestBody())
+	}
 	var response sdk.APIResponse
 	out, err := c.Projects.Generate(ctx, positionals[0], params, append(callOptions, sdk.WithAPIResponse(&response))...)
 	if err != nil {
 		return nil, err
 	}
-	completed := make([]any, 0, len(out.Data))
-	for _, generation := range out.Data {
-		for {
-			var polled sdk.APIResponse
-			current, err := c.Generations.Get(ctx, string(generation.ID), sdk.WithAPIResponse(&polled))
-			if err != nil {
-				return nil, err
-			}
-			if string(current.Status) != "queued" && string(current.Status) != "running" {
-				completed = append(completed, apiResult(polled.Body, current))
-				break
-			}
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(time.Second):
-			}
-		}
-	}
-	var envelope map[string]any
-	if err := decodeInputJSON(response.Body, &envelope); err != nil {
-		return nil, err
-	}
-	envelope["data"] = completed
-	return envelope, nil
+	return apiResult(response.Body, out), nil
 }
 
 // run_Specs_List calls c.Specs.List with request data built from
@@ -695,7 +673,7 @@ func run_Specs_Get(c *sdk.Client, ctx context.Context, positionals []string, val
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.SpecsUpdateParams{}
+	params := &sdk.SpecsUpdateParams{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
@@ -717,7 +695,7 @@ func run_Specs_Update(c *sdk.Client, ctx context.Context, positionals []string, 
 		if err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
-		if err := json.Unmarshal(remaining, &params); err != nil {
+		if err := json.Unmarshal(remaining, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -825,7 +803,7 @@ func run_SpecRevisions_List(c *sdk.Client, ctx context.Context, positionals []st
 // its result.
 func run_SpecRevisions_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.SpecRevisions.Get(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.SpecRevisions.Get(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -857,7 +835,7 @@ func run_SpecRevisionsFiles_List(c *sdk.Client, ctx context.Context, positionals
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.TargetsCreateParams{}
+	params := &sdk.TargetsCreateParams{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
@@ -879,7 +857,7 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 		if err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
-		if err := json.Unmarshal(remaining, &params); err != nil {
+		if err := json.Unmarshal(remaining, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -906,14 +884,14 @@ func run_Targets_Create(c *sdk.Client, ctx context.Context, positionals []string
 		if !containsStr([]string{"active", "disabled"}, v.scalar) {
 			return nil, usageErrorf("--status: expected one of active, disabled, got %q", v.scalar)
 		}
-		fv := sdk.Status(v.scalar)
+		fv := sdk.TargetsCreateParamsStatus(v.scalar)
 		params.Status = &fv
 	}
 	if v, ok := values["release-channel"]; ok {
 		if !containsStr([]string{"stable", "prerelease"}, v.scalar) {
 			return nil, usageErrorf("--release-channel: expected one of stable, prerelease, got %q", v.scalar)
 		}
-		fv := sdk.ReleaseChannel(v.scalar)
+		fv := sdk.TargetsCreateParamsReleaseChannel(v.scalar)
 		params.ReleaseChannel = &fv
 	}
 	if v, ok := values["checks"]; ok {
@@ -982,7 +960,7 @@ func run_Targets_List(c *sdk.Client, ctx context.Context, positionals []string, 
 		if !containsStr([]string{"active", "disabled"}, v.scalar) {
 			return nil, usageErrorf("--status: expected one of active, disabled, got %q", v.scalar)
 		}
-		fv := sdk.Status(v.scalar)
+		fv := sdk.TargetsListParamsStatus(v.scalar)
 		params.Status = &fv
 	}
 	if v, ok := values["type"]; ok {
@@ -1032,7 +1010,7 @@ func run_Targets_Get(c *sdk.Client, ctx context.Context, positionals []string, v
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.TargetsUpdateParams{}
+	params := &sdk.TargetsUpdateParams{}
 	if len(data) > 0 {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
@@ -1054,7 +1032,7 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 		if err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
-		if err := json.Unmarshal(remaining, &params); err != nil {
+		if err := json.Unmarshal(remaining, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -1074,14 +1052,14 @@ func run_Targets_Update(c *sdk.Client, ctx context.Context, positionals []string
 		if !containsStr([]string{"active", "disabled"}, v.scalar) {
 			return nil, usageErrorf("--status: expected one of active, disabled, got %q", v.scalar)
 		}
-		fv := sdk.Status(v.scalar)
+		fv := sdk.TargetsUpdateParamsStatus(v.scalar)
 		params.Status = &fv
 	}
 	if v, ok := values["release-channel"]; ok {
 		if !containsStr([]string{"stable", "prerelease"}, v.scalar) {
 			return nil, usageErrorf("--release-channel: expected one of stable, prerelease, got %q", v.scalar)
 		}
-		fv := sdk.ReleaseChannel(v.scalar)
+		fv := sdk.TargetsUpdateParamsReleaseChannel(v.scalar)
 		params.ReleaseChannel = &fv
 	}
 	if v, ok := values["checks"]; ok {
@@ -1135,9 +1113,9 @@ func run_Targets_Delete(c *sdk.Client, ctx context.Context, positionals []string
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Targets_Adopt(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.TargetsAdoptParams{}
+	params := &sdk.TargetsAdoptParams{}
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &params); err != nil {
+		if err := json.Unmarshal(data, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -1177,12 +1155,13 @@ func run_Deliveries_Create(c *sdk.Client, ctx context.Context, positionals []str
 		return nil, usageErrorf("--data: invalid JSON: %w", err)
 	}
 	params := &sdk.DeliveriesCreateParams{}
+	params.Body = body
 	if v, ok := values["idempotency-key"]; ok {
 		fv := v.scalar
 		params.IdempotencyKey = &fv
 	}
 	var response sdk.APIResponse
-	out, err := c.Deliveries.Create(ctx, body, params, sdk.WithAPIResponse(&response))
+	out, err := c.Deliveries.Create(ctx, params, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -1214,7 +1193,7 @@ func run_Deliveries_List(c *sdk.Client, ctx context.Context, positionals []strin
 		if !containsStr([]string{"active", "action_required", "disabled"}, v.scalar) {
 			return nil, usageErrorf("--status: expected one of active, action_required, disabled, got %q", v.scalar)
 		}
-		fv := sdk.RepositoryDeliveryStatus(v.scalar)
+		fv := sdk.DeliveriesListParamsStatus(v.scalar)
 		params.Status = &fv
 	}
 	if v, ok := values["type"]; ok {
@@ -1237,7 +1216,7 @@ func run_Deliveries_List(c *sdk.Client, ctx context.Context, positionals []strin
 // its result.
 func run_Deliveries_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.Deliveries.Get(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.Deliveries.Get(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -1248,9 +1227,9 @@ func run_Deliveries_Get(c *sdk.Client, ctx context.Context, positionals []string
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Deliveries_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.DeliveriesUpdateParams{}
+	params := &sdk.DeliveriesUpdateParams{}
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &params); err != nil {
+		if err := json.Unmarshal(data, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -1303,7 +1282,7 @@ func run_Deliveries_Delete(c *sdk.Client, ctx context.Context, positionals []str
 // its result.
 func run_Generations_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.Generations.Get(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.Generations.Get(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -1428,55 +1407,55 @@ func run_AuthenticationChecks_List(c *sdk.Client, ctx context.Context, positiona
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_AuthenticationChecks_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	body := sdk.AuthenticationCheckCreateRequest{}
+	params := &sdk.AuthenticationChecksCreateParams{}
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &body); err != nil {
+		if err := json.Unmarshal(data, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
 	if v, ok := values["target-id"]; ok {
 		fv := sdk.TargetID(v.scalar)
-		body.TargetID = fv
+		params.TargetID = fv
 	}
 	if v, ok := values["environment"]; ok {
 		fv := v.scalar
-		body.Environment = &fv
+		params.Environment = &fv
 	}
 	if v, ok := values["type"]; ok {
 		if !containsStr([]string{"credentials", "browser"}, v.scalar) {
 			return nil, usageErrorf("--type: expected one of credentials, browser, got %q", v.scalar)
 		}
 		fv := sdk.AuthenticationCheckType(v.scalar)
-		body.Type = fv
+		params.Type = fv
 	}
 	if v, ok := values["expectations"]; ok {
 		list := v.list
 		if !v.isList && v.scalar != "" {
 			list = []string{v.scalar}
 		}
-		items := make([]sdk.AuthenticationCheckCreateRequestExpectationsItem, 0, len(list))
+		items := make([]sdk.AuthenticationChecksCreateParamsExpectationsItem, 0, len(list))
 		for _, raw := range list {
-			var iv sdk.AuthenticationCheckCreateRequestExpectationsItem
+			var iv sdk.AuthenticationChecksCreateParamsExpectationsItem
 			if err := json.Unmarshal([]byte(raw), &iv); err != nil {
 				return nil, usageErrorf("--expectations: invalid JSON: %w", err)
 			}
 			items = append(items, iv)
 		}
-		body.Expectations = items
+		params.Expectations = items
 	}
 	if v, ok := values["body-credentials"]; ok {
-		var fv map[string]sdk.AuthenticationCheckCreateRequestCredentialsValue
+		var fv map[string]sdk.AuthenticationChecksCreateParamsCredentialsValue
 		if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
 			return nil, usageErrorf("--body-credentials: invalid JSON: %w", err)
 		}
-		body.Credentials = fv
+		params.Credentials = fv
 	}
-	callOptions, err := unsentBodyFields(document, body)
+	callOptions, err := unsentBodyFields(document, params)
 	if err != nil {
 		return nil, err
 	}
 	var response sdk.APIResponse
-	out, err := c.AuthenticationChecks.Create(ctx, body, append(callOptions, sdk.WithAPIResponse(&response))...)
+	out, err := c.AuthenticationChecks.Create(ctx, params, append(callOptions, sdk.WithAPIResponse(&response))...)
 	if err != nil {
 		return nil, err
 	}
@@ -1488,7 +1467,7 @@ func run_AuthenticationChecks_Create(c *sdk.Client, ctx context.Context, positio
 // its result.
 func run_AuthenticationChecks_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.AuthenticationChecks.Get(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.AuthenticationChecks.Get(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -1539,7 +1518,7 @@ func run_HostedOrigins_List(c *sdk.Client, ctx context.Context, positionals []st
 // its result.
 func run_HostedOrigins_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.HostedOrigins.Get(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.HostedOrigins.Get(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -1551,7 +1530,7 @@ func run_HostedOrigins_Get(c *sdk.Client, ctx context.Context, positionals []str
 // its result.
 func run_HostedOrigins_Verify(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.HostedOrigins.Verify(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.HostedOrigins.Verify(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -1626,9 +1605,9 @@ func run_Drafts_Get(c *sdk.Client, ctx context.Context, positionals []string, va
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Drafts_Update(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.DraftsUpdateParams{}
+	params := &sdk.DraftsUpdateParams{}
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &params); err != nil {
+		if err := json.Unmarshal(data, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -1664,15 +1643,15 @@ func run_Drafts_Update(c *sdk.Client, ctx context.Context, positionals []string,
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Drafts_Resolve(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	body := sdk.DraftResolveRequest{}
+	params := &sdk.DraftsResolveParams{}
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &body); err != nil {
+		if err := json.Unmarshal(data, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
 	if v, ok := values["expected-head-sha"]; ok {
 		fv := sdk.GitShaInput(v.scalar)
-		body.ExpectedHeadSha = fv
+		params.ExpectedHeadSha = fv
 	}
 	if v, ok := values["resolutions"]; ok {
 		list := v.list
@@ -1687,14 +1666,14 @@ func run_Drafts_Resolve(c *sdk.Client, ctx context.Context, positionals []string
 			}
 			items = append(items, iv)
 		}
-		body.Resolutions = items
+		params.Resolutions = items
 	}
-	callOptions, err := unsentBodyFields(document, body)
+	callOptions, err := unsentBodyFields(document, params)
 	if err != nil {
 		return nil, err
 	}
 	var response sdk.APIResponse
-	out, err := c.Drafts.Resolve(ctx, positionals[0], body, append(callOptions, sdk.WithAPIResponse(&response))...)
+	out, err := c.Drafts.Resolve(ctx, positionals[0], params, append(callOptions, sdk.WithAPIResponse(&response))...)
 	if err != nil {
 		return nil, err
 	}
@@ -1705,19 +1684,19 @@ func run_Drafts_Resolve(c *sdk.Client, ctx context.Context, positionals []string
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Drafts_Recover(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	body := sdk.DraftRecoverRequest{}
+	params := &sdk.DraftsRecoverParams{}
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &body); err != nil {
+		if err := json.Unmarshal(data, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
 	if v, ok := values["expected-default-sha"]; ok {
 		fv := sdk.GitShaInput(v.scalar)
-		body.ExpectedDefaultSha = fv
+		params.ExpectedDefaultSha = fv
 	}
 	if v, ok := values["expected-head-sha"]; ok {
 		if v.scalar == "null" && !v.isList {
-			body.ExpectedHeadSha = nil
+			params.ExpectedHeadSha = nil
 		} else {
 			var fv sdk.GitShaInput
 			if err := json.Unmarshal([]byte(v.scalar), &fv); err != nil {
@@ -1730,15 +1709,15 @@ func run_Drafts_Recover(c *sdk.Client, ctx context.Context, positionals []string
 				}
 				fv = asString
 			}
-			body.ExpectedHeadSha = &fv
+			params.ExpectedHeadSha = &fv
 		}
 	}
-	callOptions, err := unsentBodyFields(document, body)
+	callOptions, err := unsentBodyFields(document, params)
 	if err != nil {
 		return nil, err
 	}
 	var response sdk.APIResponse
-	out, err := c.Drafts.Recover(ctx, positionals[0], body, append(callOptions, sdk.WithAPIResponse(&response))...)
+	out, err := c.Drafts.Recover(ctx, positionals[0], params, append(callOptions, sdk.WithAPIResponse(&response))...)
 	if err != nil {
 		return nil, err
 	}
@@ -1798,7 +1777,7 @@ func run_Releases_List(c *sdk.Client, ctx context.Context, positionals []string,
 		if !containsStr([]string{"stable", "prerelease"}, v.scalar) {
 			return nil, usageErrorf("--release-channel: expected one of stable, prerelease, got %q", v.scalar)
 		}
-		fv := sdk.ReleaseChannel(v.scalar)
+		fv := sdk.ReleasesListParamsReleaseChannel(v.scalar)
 		params.ReleaseChannel = &fv
 	}
 	if v, ok := values["target-id"]; ok {
@@ -1814,7 +1793,7 @@ func run_Releases_List(c *sdk.Client, ctx context.Context, positionals []string,
 // its result.
 func run_Releases_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.Releases.Get(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.Releases.Get(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -1863,9 +1842,9 @@ func run_Files_Get(c *sdk.Client, ctx context.Context, positionals []string, val
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_Packages_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	params := sdk.PackagesCreateParams{}
+	params := &sdk.PackagesCreateParams{}
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &params); err != nil {
+		if err := json.Unmarshal(data, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
@@ -1977,7 +1956,7 @@ func run_PackagesFiles_List(c *sdk.Client, ctx context.Context, positionals []st
 // its result.
 func run_Organization_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.Organization.Get(ctx, sdk.WithAPIResponse(&response))
+	out, err := c.Organization.Get(ctx, nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}
@@ -2037,22 +2016,22 @@ func run_APIKeys_List(c *sdk.Client, ctx context.Context, positionals []string, 
 // positional path arguments, flag values, and the --data payload, and returns
 // its result.
 func run_APIKeys_Create(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte, document map[string]any) (any, error) {
-	body := sdk.APIKeyCreateRequest{}
+	params := &sdk.APIKeysCreateParams{}
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &body); err != nil {
+		if err := json.Unmarshal(data, params); err != nil {
 			return nil, usageErrorf("--data: invalid JSON: %w", err)
 		}
 	}
 	if v, ok := values["name"]; ok {
 		fv := v.scalar
-		body.Name = fv
+		params.Name = fv
 	}
-	callOptions, err := unsentBodyFields(document, body)
+	callOptions, err := unsentBodyFields(document, params)
 	if err != nil {
 		return nil, err
 	}
 	var response sdk.APIResponse
-	out, err := c.APIKeys.Create(ctx, body, append(callOptions, sdk.WithAPIResponse(&response))...)
+	out, err := c.APIKeys.Create(ctx, params, append(callOptions, sdk.WithAPIResponse(&response))...)
 	if err != nil {
 		return nil, err
 	}
@@ -2064,7 +2043,7 @@ func run_APIKeys_Create(c *sdk.Client, ctx context.Context, positionals []string
 // its result.
 func run_APIKeys_Get(c *sdk.Client, ctx context.Context, positionals []string, values map[string]opFlagValue, data []byte) (any, error) {
 	var response sdk.APIResponse
-	out, err := c.APIKeys.Get(ctx, positionals[0], sdk.WithAPIResponse(&response))
+	out, err := c.APIKeys.Get(ctx, positionals[0], nil, sdk.WithAPIResponse(&response))
 	if err != nil {
 		return nil, err
 	}

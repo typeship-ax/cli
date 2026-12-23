@@ -6,6 +6,7 @@ package apiclient
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 )
@@ -44,6 +45,24 @@ type SpecsUpdateParams struct {
 	IdempotencyKey *string `json:"-"`
 }
 
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *SpecsUpdateParams) UnmarshalJSON(data []byte) error {
+	type plain SpecsUpdateParams
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["graphql"]) == "null" {
+		decoded.Graphql = NullableNull[GraphqlSettingsInput]()
+	}
+	*v = SpecsUpdateParams(decoded)
+	return nil
+}
+
 // SpecsRefreshParams are the inputs for SpecsService.Refresh.
 type SpecsRefreshParams struct {
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
@@ -62,17 +81,16 @@ type SpecsRefreshParams struct {
 //		if err != nil { ... }
 //	}
 func (s *SpecsService) List(ctx context.Context, params *SpecsListParams, opts ...RequestOption) *Iter[Spec] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
 	}
 	req := request{
 		Method:     "GET",
@@ -100,11 +118,10 @@ func (s *SpecsService) List(ctx context.Context, params *SpecsListParams, opts .
 //
 // GET /specs/{spec_id}
 func (s *SpecsService) Get(ctx context.Context, specID string, params *SpecsGetParams, opts ...RequestOption) (*SpecResponse, error) {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Include != nil {
-			query["include"] = delimited(params.Include, ",")
-		}
+	if in.Include != nil {
+		query["include"] = delimited(in.Include, ",")
 	}
 	req := request{
 		Method:     "GET",
@@ -137,19 +154,20 @@ func (s *SpecsService) Get(ctx context.Context, specID string, params *SpecsGetP
 // PATCH /specs/{spec_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *SpecsService) Update(ctx context.Context, specID string, params SpecsUpdateParams, opts ...RequestOption) (*SpecWriteResponse, error) {
+func (s *SpecsService) Update(ctx context.Context, specID string, params *SpecsUpdateParams, opts ...RequestOption) (*SpecWriteResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params.IfMatch != nil {
-		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
 	}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/specs/%s", url.PathEscape(specID)),
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError, "413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "specs.update",
@@ -168,11 +186,10 @@ func (s *SpecsService) Update(ctx context.Context, specID string, params SpecsUp
 //
 // POST /specs/{spec_id}/refresh
 func (s *SpecsService) Refresh(ctx context.Context, specID string, params *SpecsRefreshParams, opts ...RequestOption) (*SpecWriteResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",

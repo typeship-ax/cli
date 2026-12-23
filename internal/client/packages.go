@@ -59,16 +59,23 @@ type PackagesDownloadParams struct {
 // POST /packages
 //
 // [idempotent retries]: https://typeship.dev/docs/typeship-api/idempotency
-func (s *PackagesService) Create(ctx context.Context, params PackagesCreateParams, opts ...RequestOption) (*PackageCreateResponse, error) {
+func (s *PackagesService) Create(ctx context.Context, params *PackagesCreateParams, opts ...RequestOption) (*PackageCreateResponse, error) {
+	if params == nil {
+		return nil, missingParams("Packages.Create", "params")
+	}
+	in := *params
+	if in.Source.union == nil && in.Source.err == nil {
+		return nil, missingParams("Packages.Create", "Source")
+	}
 	headers := map[string]string{}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              "/packages",
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{}, {"bearerAuth": {}}},
 		SchemaKey:         "packages.create",
@@ -87,11 +94,10 @@ func (s *PackagesService) Create(ctx context.Context, params PackagesCreateParam
 //
 // GET /packages/{package_id}
 func (s *PackagesService) Get(ctx context.Context, packageID string, params *PackagesGetParams, opts ...RequestOption) (*PackageResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.PackageToken != nil {
-			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
-		}
+	if in.PackageToken != nil {
+		headers["Package-Token"] = fmt.Sprint(*in.PackageToken)
 	}
 	req := request{
 		Method:     "GET",
@@ -114,11 +120,10 @@ func (s *PackagesService) Get(ctx context.Context, packageID string, params *Pac
 //
 // GET /packages/{package_id}/download
 func (s *PackagesService) Download(ctx context.Context, packageID string, params *PackagesDownloadParams, opts ...RequestOption) ([]byte, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.PackageToken != nil {
-			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
-		}
+	if in.PackageToken != nil {
+		headers["Package-Token"] = fmt.Sprint(*in.PackageToken)
 	}
 	req := request{
 		Method:     "GET",

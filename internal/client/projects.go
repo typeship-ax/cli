@@ -6,6 +6,7 @@ package apiclient
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 )
@@ -29,6 +30,24 @@ type ProjectsCreateParams struct {
 	IdempotencyKey *string `json:"-"`
 }
 
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *ProjectsCreateParams) UnmarshalJSON(data []byte) error {
+	type plain ProjectsCreateParams
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["config"]) == "null" {
+		decoded.Config = NullableNull[ProjectConfigInput]()
+	}
+	*v = ProjectsCreateParams(decoded)
+	return nil
+}
+
 // ProjectsListParams are the inputs for ProjectsService.List.
 type ProjectsListParams struct {
 	// Limit Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid.
@@ -36,6 +55,9 @@ type ProjectsListParams struct {
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
 }
+
+// ProjectsGetParams are the inputs for ProjectsService.Get, which has none: pass nil.
+type ProjectsGetParams struct{}
 
 // ProjectsUpdateParams are the inputs for ProjectsService.Update.
 type ProjectsUpdateParams struct {
@@ -47,6 +69,24 @@ type ProjectsUpdateParams struct {
 	IfMatch *string `json:"-"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
+}
+
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *ProjectsUpdateParams) UnmarshalJSON(data []byte) error {
+	type plain ProjectsUpdateParams
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["config"]) == "null" {
+		decoded.Config = NullableNull[ProjectConfigInput]()
+	}
+	*v = ProjectsUpdateParams(decoded)
+	return nil
 }
 
 // ProjectsDeleteParams are the inputs for ProjectsService.Delete.
@@ -73,16 +113,23 @@ type ProjectsGenerateParams struct {
 // Free includes one saved Project, all selected Targets, and the first 25 operations per Target, with regeneration, history, delivery pull requests, and previews. Pro supports additional Projects and all operations. One-shot generation does not use a Project slot.
 //
 // POST /projects
-func (s *ProjectsService) Create(ctx context.Context, params ProjectsCreateParams, opts ...RequestOption) (*ProjectResponse, error) {
+func (s *ProjectsService) Create(ctx context.Context, params *ProjectsCreateParams, opts ...RequestOption) (*ProjectResponse, error) {
+	if params == nil {
+		return nil, missingParams("Projects.Create", "params")
+	}
+	in := *params
+	if in.Targets == nil {
+		return nil, missingParams("Projects.Create", "Targets")
+	}
 	headers := map[string]string{}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              "/projects",
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.create",
@@ -105,14 +152,13 @@ func (s *ProjectsService) Create(ctx context.Context, params ProjectsCreateParam
 //		if err != nil { ... }
 //	}
 func (s *ProjectsService) List(ctx context.Context, params *ProjectsListParams, opts ...RequestOption) *Iter[Project] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
 	}
 	req := request{
 		Method:     "GET",
@@ -137,7 +183,7 @@ func (s *ProjectsService) List(ctx context.Context, params *ProjectsListParams, 
 // Returns the Project's settings and Spec ID. List its Targets separately to retrieve Target configuration and Deliveries.
 //
 // GET /projects/{project_id}
-func (s *ProjectsService) Get(ctx context.Context, projectID string, opts ...RequestOption) (*ProjectResponse, error) {
+func (s *ProjectsService) Get(ctx context.Context, projectID string, params *ProjectsGetParams, opts ...RequestOption) (*ProjectResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
@@ -165,19 +211,20 @@ func (s *ProjectsService) Get(ctx context.Context, projectID string, opts ...Req
 // PATCH /projects/{project_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *ProjectsService) Update(ctx context.Context, projectID string, params ProjectsUpdateParams, opts ...RequestOption) (*ProjectResponse, error) {
+func (s *ProjectsService) Update(ctx context.Context, projectID string, params *ProjectsUpdateParams, opts ...RequestOption) (*ProjectResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params.IfMatch != nil {
-		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
 	}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/projects/%s", url.PathEscape(projectID)),
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.update",
@@ -201,11 +248,10 @@ func (s *ProjectsService) Update(ctx context.Context, projectID string, params P
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *ProjectsDeleteParams, opts ...RequestOption) (*DeletedProject, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
 	}
 	req := request{
 		Method:     "DELETE",
@@ -231,18 +277,17 @@ func (s *ProjectsService) Delete(ctx context.Context, projectID string, params *
 //
 // POST /projects/{project_id}/generate
 func (s *ProjectsService) Generate(ctx context.Context, projectID string, params *ProjectsGenerateParams, opts ...RequestOption) (*GenerationList, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              fmt.Sprintf("/projects/%s/generate", url.PathEscape(projectID)),
 		Headers:           headers,
-		Body:              params,
-		OptionalBody:      true,
+		Body:              in,
+		Unset:             ProjectsGenerateParams{IdempotencyKey: in.IdempotencyKey},
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "413": newPayloadTooLargeError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "projects.generate",

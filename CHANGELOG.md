@@ -30,6 +30,7 @@
   - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
 - `projects.generate()`
+  - **breaking** `return-type-changed`: response.data\[\].spec.openapi\_version enum value added: "3.2"
   - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
@@ -96,9 +97,11 @@
   - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 502 type changed: BadGatewayError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
 - `generations.get()`
+  - **breaking** `return-type-changed`: response.spec.openapi\_version enum value added: "3.2"
   - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
 - `generations.list()`
+  - **breaking** `return-type-changed`: response.data\[\].spec.openapi\_version enum value added: "3.2"
   - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
 - `generations.files.list()`
@@ -156,9 +159,11 @@
   - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
 - `packages.create()`
+  - **breaking** `return-type-changed`: response.spec.openapi\_version enum value added: "3.2"
   - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
 - `packages.get()`
+  - **breaking** `return-type-changed`: response.spec.openapi\_version enum value added: "3.2"
   - **breaking** `error-type-changed`: error 429 type changed: RateLimitedError&lt;ErrorModel&gt; -&gt; RateLimitError&lt;ErrorModel&gt;
   - **breaking** `error-type-changed`: error 500 type changed: InternalServerError&lt;ErrorModel&gt; -&gt; ServerError&lt;ErrorModel&gt;
 - `packages.download()`

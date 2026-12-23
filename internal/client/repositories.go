@@ -35,14 +35,13 @@ type RepositoriesListParams struct {
 //		if err != nil { ... }
 //	}
 func (s *RepositoriesService) List(ctx context.Context, params *RepositoriesListParams, opts ...RequestOption) *Iter[Repository] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
 	}
 	req := request{
 		Method:     "GET",

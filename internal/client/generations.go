@@ -18,6 +18,9 @@ type GenerationsService struct {
 	Files *GenerationsFilesService
 }
 
+// GenerationsGetParams are the inputs for GenerationsService.Get, which has none: pass nil.
+type GenerationsGetParams struct{}
+
 // GenerationsListParams are the inputs for GenerationsService.List.
 type GenerationsListParams struct {
 	// Limit Maximum number of resources to return. Omit for 20; otherwise supply base-10 digits representing an integer from 1 to 100. Empty, malformed, or out-of-range values return 400 input_invalid. List query parameters must appear only once; repeated or unrecognized parameters return 400 query_param_invalid.
@@ -41,7 +44,7 @@ type GenerationsListParams struct {
 // Returns the status of that Generation. `queued` and `running` mean generation is still in progress. `completed` means generated files are saved, not that repository delivery or a Draft is complete. `build` reports whether the package compiles; read the Generation again while `build.status` is `queued` or `running`. List its files with listGenerationFiles and read each with getFile.
 //
 // GET /generations/{generation_id}
-func (s *GenerationsService) Get(ctx context.Context, generationID string, opts ...RequestOption) (*GenerationResponse, error) {
+func (s *GenerationsService) Get(ctx context.Context, generationID string, params *GenerationsGetParams, opts ...RequestOption) (*GenerationResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/generations/%s", url.PathEscape(generationID)),
@@ -66,29 +69,28 @@ func (s *GenerationsService) Get(ctx context.Context, generationID string, opts 
 //		if err != nil { ... }
 //	}
 func (s *GenerationsService) List(ctx context.Context, params *GenerationsListParams, opts ...RequestOption) *Iter[Generation] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
-		if params.TargetID != nil {
-			query["target_id"] = *params.TargetID
-		}
-		if params.Status != nil {
-			query["status"] = *params.Status
-		}
-		if params.Type != nil {
-			query["type"] = *params.Type
-		}
-		if params.Trigger != nil {
-			query["trigger"] = *params.Trigger
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
+	}
+	if in.TargetID != nil {
+		query["target_id"] = *in.TargetID
+	}
+	if in.Status != nil {
+		query["status"] = *in.Status
+	}
+	if in.Type != nil {
+		query["type"] = *in.Type
+	}
+	if in.Trigger != nil {
+		query["trigger"] = *in.Trigger
 	}
 	req := request{
 		Method:     "GET",
@@ -111,7 +113,7 @@ func (s *GenerationsService) List(ctx context.Context, params *GenerationsListPa
 // Wait polls until generated files are saved or the Generation fails. Cancel ctx to stop waiting.
 func (s *GenerationsService) Wait(ctx context.Context, generationID string, opts ...RequestOption) (*GenerationResponse, error) {
 	for {
-		result, err := s.Get(ctx, generationID, opts...)
+		result, err := s.Get(ctx, generationID, nil, opts...)
 		if err != nil {
 			return nil, err
 		}

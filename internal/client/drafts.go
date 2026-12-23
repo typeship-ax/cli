@@ -47,6 +47,22 @@ type DraftsUpdateParams struct {
 	IdempotencyKey *string `json:"-"`
 }
 
+// DraftsResolveParams are the inputs for DraftsService.Resolve.
+type DraftsResolveParams struct {
+	// ExpectedHeadSha The Draft's head_sha. A newer Draft commit returns 409 resource_changed without saving.
+	ExpectedHeadSha GitShaInput `json:"expected_head_sha"`
+	// Resolutions Unique current conflict or customized paths. Choose generated to discard a customization, including a Draft-only file. Final file content must total at most 2 MiB. Decisions apply together or not at all.
+	Resolutions []DraftConflictDecision `json:"resolutions"`
+}
+
+// DraftsRecoverParams are the inputs for DraftsService.Recover.
+type DraftsRecoverParams struct {
+	// ExpectedDefaultSha The Draft's history_recovery.default_sha.
+	ExpectedDefaultSha GitShaInput `json:"expected_default_sha"`
+	// ExpectedHeadSha The Draft's history_recovery.head_sha; null when the Draft branch is absent.
+	ExpectedHeadSha *GitShaInput `json:"expected_head_sha"`
+}
+
 // List Drafts.
 //
 // Lists open and merged Drafts, newest first. Each Target has one open Draft; each merge adds a merged Draft.
@@ -59,23 +75,22 @@ type DraftsUpdateParams struct {
 //		if err != nil { ... }
 //	}
 func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts ...RequestOption) *Iter[Draft] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
-		if params.TargetID != nil {
-			query["target_id"] = *params.TargetID
-		}
-		if params.Status != nil {
-			query["status"] = *params.Status
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
+	}
+	if in.TargetID != nil {
+		query["target_id"] = *in.TargetID
+	}
+	if in.Status != nil {
+		query["status"] = *in.Status
 	}
 	req := request{
 		Method:     "GET",
@@ -101,11 +116,10 @@ func (s *DraftsService) List(ctx context.Context, params *DraftsListParams, opts
 //
 // GET /drafts/{draft_id}
 func (s *DraftsService) Get(ctx context.Context, draftID string, params *DraftsGetParams, opts ...RequestOption) (*DraftResponse, error) {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Include != nil {
-			query["include"] = delimited(params.Include, ",")
-		}
+	if in.Include != nil {
+		query["include"] = delimited(in.Include, ",")
 	}
 	req := request{
 		Method:     "GET",
@@ -135,19 +149,23 @@ func (s *DraftsService) Get(ctx context.Context, draftID string, params *DraftsG
 // PATCH /drafts/{draft_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *DraftsService) Update(ctx context.Context, draftID string, params DraftsUpdateParams, opts ...RequestOption) (*DraftResponse, error) {
-	headers := map[string]string{}
-	if params.IfMatch != nil {
-		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+func (s *DraftsService) Update(ctx context.Context, draftID string, params *DraftsUpdateParams, opts ...RequestOption) (*DraftResponse, error) {
+	if params == nil {
+		return nil, missingParams("Drafts.Update", "params")
 	}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	in := *params
+	headers := map[string]string{}
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
+	}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/drafts/%s", url.PathEscape(draftID)),
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"412": newPreconditionFailedError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "drafts.update",
@@ -167,11 +185,18 @@ func (s *DraftsService) Update(ctx context.Context, draftID string, params Draft
 // Conflict decisions are saved together and can be replaced until applied. Choosing generated for customized paths commits those changes together on the Draft branch. Returns the Draft. When every conflict has a decision, `conflict_decided_count` equals `conflict_count` and Typeship continues the Draft and runs checks. Paths that already match the Draft change nothing.
 //
 // POST /drafts/{draft_id}/resolve
-func (s *DraftsService) Resolve(ctx context.Context, draftID string, body DraftResolveRequest, opts ...RequestOption) (*DraftResponse, error) {
+func (s *DraftsService) Resolve(ctx context.Context, draftID string, params *DraftsResolveParams, opts ...RequestOption) (*DraftResponse, error) {
+	if params == nil {
+		return nil, missingParams("Drafts.Resolve", "params")
+	}
+	in := *params
+	if in.Resolutions == nil {
+		return nil, missingParams("Drafts.Resolve", "Resolutions")
+	}
 	req := request{
 		Method:    "POST",
 		Path:      fmt.Sprintf("/drafts/%s/resolve", url.PathEscape(draftID)),
-		Body:      body,
+		Body:      in,
 		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "drafts.resolve",
 	}
@@ -187,11 +212,15 @@ func (s *DraftsService) Resolve(ctx context.Context, draftID string, body DraftR
 // When the Draft has status `action_required` and reason `history_rewritten`, review affected files with `listDraftFiles` and `filter=history`, then approve with the revisions in the Draft's `history_recovery`, which `getDraft` returns with `include=history_recovery`. Approval saves the recovery without changing Git and returns the Draft; the next generation rebuilds it from the rewritten default branch. The previous Draft branch stays available, and overlapping code comes back as conflicts to resolve. A rewritten Draft branch alone needs no approval.
 //
 // POST /drafts/{draft_id}/recover
-func (s *DraftsService) Recover(ctx context.Context, draftID string, body DraftRecoverRequest, opts ...RequestOption) (*DraftResponse, error) {
+func (s *DraftsService) Recover(ctx context.Context, draftID string, params *DraftsRecoverParams, opts ...RequestOption) (*DraftResponse, error) {
+	if params == nil {
+		return nil, missingParams("Drafts.Recover", "params")
+	}
+	in := *params
 	req := request{
 		Method:    "POST",
 		Path:      fmt.Sprintf("/drafts/%s/recover", url.PathEscape(draftID)),
-		Body:      body,
+		Body:      in,
 		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "drafts.recover",
 	}

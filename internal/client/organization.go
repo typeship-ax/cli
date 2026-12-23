@@ -13,12 +13,15 @@ type OrganizationService struct {
 	core *core
 }
 
+// OrganizationGetParams are the inputs for OrganizationService.Get, which has none: pass nil.
+type OrganizationGetParams struct{}
+
 // Get the Organization.
 //
 // Returns the organization associated with your credential. Use it to check which organization a credential belongs to.
 //
 // GET /organization
-func (s *OrganizationService) Get(ctx context.Context, opts ...RequestOption) (*OrganizationResponse, error) {
+func (s *OrganizationService) Get(ctx context.Context, params *OrganizationGetParams, opts ...RequestOption) (*OrganizationResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       "/organization",

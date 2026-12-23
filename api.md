@@ -177,6 +177,8 @@ typeship projects generate prj_4f8k2m7x9q1v6b3n --target-id tgt_5m8q2v7k1p9d4h6c
 
 Output: the response payload as JSON on stdout. A successful response without a body produces `null`; binary responses are JSON-encoded base64 strings.
 
+The command prints the queued Generations and returns. Add `--wait` to wait until each one finishes: progress goes to stderr, and the exit code is 1 if any fails.
+
 Read the full command contract with `typeship docs projects generate --json`.
 
 ## specs

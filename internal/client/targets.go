@@ -6,6 +6,7 @@ package apiclient
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 )
@@ -17,17 +18,35 @@ type TargetsService struct {
 
 // TargetsCreateParams are the inputs for TargetsService.Create.
 type TargetsCreateParams struct {
-	ProjectID      ProjectID          `json:"project_id"`
-	Name           string             `json:"name"`
-	Type           TargetType         `json:"type"`
-	Status         *Status            `json:"status,omitempty"`
-	ReleaseChannel *ReleaseChannel    `json:"release_channel,omitempty"`
-	Checks         *TargetChecksInput `json:"checks,omitempty"`
+	ProjectID      ProjectID                          `json:"project_id"`
+	Name           string                             `json:"name"`
+	Type           TargetType                         `json:"type"`
+	Status         *TargetsCreateParamsStatus         `json:"status,omitempty"`
+	ReleaseChannel *TargetsCreateParamsReleaseChannel `json:"release_channel,omitempty"`
+	Checks         *TargetChecksInput                 `json:"checks,omitempty"`
 	// Config Target-specific overrides merged over Project.config. GraphQL settings are rejected here and belong to the Spec.
 	Config     *Nullable[TargetConfigInput] `json:"config,omitempty"`
 	Deliveries []DeliveryInput              `json:"deliveries,omitzero"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
+}
+
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *TargetsCreateParams) UnmarshalJSON(data []byte) error {
+	type plain TargetsCreateParams
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["config"]) == "null" {
+		decoded.Config = NullableNull[TargetConfigInput]()
+	}
+	*v = TargetsCreateParams(decoded)
+	return nil
 }
 
 // TargetsListParams are the inputs for TargetsService.List.
@@ -37,7 +56,7 @@ type TargetsListParams struct {
 	// Cursor Opaque cursor from the preceding page's next_cursor. Valid only for the same organization, operation, filters, and ordering that issued it. Omit to start at the first page. Empty or malformed cursors, and cursors issued for different filters, return 400 cursor_invalid; start again from the first page. Repeated cursors return 400 query_param_invalid. The page limit may change between requests.
 	Cursor *string `json:"-"`
 	// Status Only Targets with this status.
-	Status *Status `json:"-"`
+	Status *TargetsListParamsStatus `json:"-"`
 	// Type Only Targets of this type.
 	Type *TargetType `json:"-"`
 	// ProjectID Only Targets in this Project.
@@ -52,16 +71,34 @@ type TargetsGetParams struct {
 
 // TargetsUpdateParams are the inputs for TargetsService.Update.
 type TargetsUpdateParams struct {
-	Name           *string            `json:"name,omitempty"`
-	Status         *Status            `json:"status,omitempty"`
-	ReleaseChannel *ReleaseChannel    `json:"release_channel,omitempty"`
-	Checks         *TargetChecksInput `json:"checks,omitempty"`
+	Name           *string                            `json:"name,omitempty"`
+	Status         *TargetsUpdateParamsStatus         `json:"status,omitempty"`
+	ReleaseChannel *TargetsUpdateParamsReleaseChannel `json:"release_channel,omitempty"`
+	Checks         *TargetChecksInput                 `json:"checks,omitempty"`
 	// Config Replaces the complete stored override object. Send null or an empty object to resume Project inheritance. Effective values merge over Project.config; GraphQL settings belong to the Spec.
 	Config *Nullable[TargetConfigInput] `json:"config,omitempty"`
 	// IfMatch ETag from a preceding response. The write applies only if the resource still has that version; otherwise it returns 412 precondition_failed without changes. Omit to write the current version. See https://typeship.dev/docs/typeship-api#conditional-writes.
 	IfMatch *string `json:"-"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
+}
+
+// UnmarshalJSON keeps explicit nulls distinct from omitted request fields.
+func (v *TargetsUpdateParams) UnmarshalJSON(data []byte) error {
+	type plain TargetsUpdateParams
+	decoded := plain(*v)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["config"]) == "null" {
+		decoded.Config = NullableNull[TargetConfigInput]()
+	}
+	*v = TargetsUpdateParams(decoded)
+	return nil
 }
 
 // TargetsDeleteParams are the inputs for TargetsService.Delete.
@@ -88,16 +125,20 @@ type TargetsAdoptParams struct {
 // A `502 follow_up_failed` means the Target was created, but its Generation could not be queued. Do not create it again; call generateProject with the target_id.
 //
 // POST /targets
-func (s *TargetsService) Create(ctx context.Context, params TargetsCreateParams, opts ...RequestOption) (*TargetResponse, error) {
+func (s *TargetsService) Create(ctx context.Context, params *TargetsCreateParams, opts ...RequestOption) (*TargetResponse, error) {
+	if params == nil {
+		return nil, missingParams("Targets.Create", "params")
+	}
+	in := *params
 	headers := map[string]string{}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              "/targets",
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.create",
@@ -120,23 +161,22 @@ func (s *TargetsService) Create(ctx context.Context, params TargetsCreateParams,
 //		if err != nil { ... }
 //	}
 func (s *TargetsService) List(ctx context.Context, params *TargetsListParams, opts ...RequestOption) *Iter[Target] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.Status != nil {
-			query["status"] = *params.Status
-		}
-		if params.Type != nil {
-			query["type"] = *params.Type
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.Status != nil {
+		query["status"] = *in.Status
+	}
+	if in.Type != nil {
+		query["type"] = *in.Type
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
 	}
 	req := request{
 		Method:     "GET",
@@ -162,11 +202,10 @@ func (s *TargetsService) List(ctx context.Context, params *TargetsListParams, op
 //
 // GET /targets/{target_id}
 func (s *TargetsService) Get(ctx context.Context, targetID string, params *TargetsGetParams, opts ...RequestOption) (*TargetResponse, error) {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Include != nil {
-			query["include"] = delimited(params.Include, ",")
-		}
+	if in.Include != nil {
+		query["include"] = delimited(in.Include, ",")
 	}
 	req := request{
 		Method:     "GET",
@@ -197,19 +236,20 @@ func (s *TargetsService) Get(ctx context.Context, targetID string, params *Targe
 // PATCH /targets/{target_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *TargetsService) Update(ctx context.Context, targetID string, params TargetsUpdateParams, opts ...RequestOption) (*TargetResponse, error) {
+func (s *TargetsService) Update(ctx context.Context, targetID string, params *TargetsUpdateParams, opts ...RequestOption) (*TargetResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params.IfMatch != nil {
-		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
 	}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/targets/%s", url.PathEscape(targetID)),
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.update",
@@ -235,11 +275,10 @@ func (s *TargetsService) Update(ctx context.Context, targetID string, params Tar
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *TargetsService) Delete(ctx context.Context, targetID string, params *TargetsDeleteParams, opts ...RequestOption) (*DeletedTarget, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
 	}
 	req := request{
 		Method:     "DELETE",
@@ -262,16 +301,20 @@ func (s *TargetsService) Delete(ctx context.Context, targetID string, params *Ta
 // Checks the repository tag, package metadata, and registry artifact, then records the package as an Imported latest release. Opens the first Typeship Draft at the next major version; review it to establish the baseline for preserving existing code.
 //
 // POST /targets/{target_id}/adopt
-func (s *TargetsService) Adopt(ctx context.Context, targetID string, params TargetsAdoptParams, opts ...RequestOption) (*ReleaseResponse, error) {
+func (s *TargetsService) Adopt(ctx context.Context, targetID string, params *TargetsAdoptParams, opts ...RequestOption) (*ReleaseResponse, error) {
+	if params == nil {
+		return nil, missingParams("Targets.Adopt", "params")
+	}
+	in := *params
 	headers := map[string]string{}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              fmt.Sprintf("/targets/%s/adopt", url.PathEscape(targetID)),
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "targets.adopt",
 		IdempotencyHeader: "Idempotency-Key",

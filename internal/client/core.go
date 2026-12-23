@@ -21,6 +21,7 @@ import (
 
 	"net/url"
 	"os"
+	"reflect"
 
 	"sort"
 	"strconv"
@@ -50,7 +51,11 @@ type requestConfig struct {
 	headers    map[string]string
 	query      map[string]string
 	bodyFields map[string]any
-	response   *APIResponse
+	// Declared in every package, so gaining an optional or nullable body
+	// changes no type.
+	emptyBody bool
+	nullBody  bool
+	response  *APIResponse
 }
 
 // APIResponse is the HTTP-level result of a call — status, headers, and
@@ -142,6 +147,12 @@ func WithRequestBodyField(name string, value any) RequestOption {
 		}
 		c.bodyFields[name] = value
 	}
+}
+
+// WithEmptyRequestBody sends an optional body as {} when no field of it is
+// set. Without this option such a call has no body.
+func WithEmptyRequestBody() RequestOption {
+	return func(c *requestConfig) { c.emptyBody = true }
 }
 
 // RetryPolicy tunes the retry behavior for a client or a single operation.
@@ -505,11 +516,11 @@ type request struct {
 	DeepObjectQuery []string
 	Headers         map[string]string
 	Body            any
-	// OptionalBody marks a body the operation may omit: one with no field
-	// set is not sent, as the TypeScript and Python SDKs leave it out.
-	OptionalBody bool
-	BodyKind     string
-	ContentType  string
+	// Unset is an optional body's params with no body field set: a Body like it
+	// is not sent, as the TypeScript and Python SDKs leave it out.
+	Unset       any
+	BodyKind    string
+	ContentType string
 	// BodyEncoding is the media type's per-field encoding: a multipart
 	// part's Content-Type, or how a form array is written (delimited or
 	// deepObject).
@@ -564,6 +575,7 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		timeout = c.timeout
 	}
 
+	req.dropUnsetBody(cfg)
 	var payload []byte
 	var contentType string
 	var err error
@@ -573,9 +585,6 @@ func (c *core) do(ctx context.Context, req request, out any, opts ...RequestOpti
 		if payload, contentType, err = encodeBody(req.Body, req.BodyKind, req.ContentType, req.BodyEncoding, req.StreamBody); err != nil {
 			return err
 		}
-	}
-	if req.OptionalBody && (len(payload) == 0 || string(payload) == "{}") && (req.BodyKind != "multipart" || len(cfg.bodyFields) == 0) {
-		payload, contentType, req.Body = nil, "", nil
 	}
 
 	var opSchema struct {
@@ -1533,4 +1542,217 @@ func withRedirectPolicy(client *http.Client) *http.Client {
 		return nil
 	}
 	return &scoped
+}
+
+// given returns a copy of a call's params, so setting its fields while a list
+// is read does not change the next page; nil is params with nothing set.
+func given[P any](params *P) P {
+	if params == nil {
+		var none P
+		return none
+	}
+	return *params
+}
+
+// dropUnsetBody leaves out an optional body no field was set on.
+func (r *request) dropUnsetBody(cfg *requestConfig) {
+	if r.Unset != nil && !cfg.emptyBody && reflect.DeepEqual(r.Body, r.Unset) {
+		r.Body = nil
+	}
+}
+
+// missingParams reports a call that left out params its operation requires,
+// before anything is sent.
+func missingParams(method, field string) error {
+	return errors.New(method + ": " + field + " is required")
+}
+
+// UnionMismatchError is returned by a union's As* accessor when the value is
+// another of the union's types. Want is the type asked for; Got is what the
+// value says it is: its tag ("function_call") or its JSON kind ("string").
+type UnionMismatchError struct {
+	Want string
+	Got  string
+}
+
+func (e *UnionMismatchError) Error() string {
+	return "the value is " + e.Got + ", not " + e.Want
+}
+
+// unionShape is what tells the types a union can hold apart.
+type unionShape struct {
+	// tag is the property that names an object's type, or "".
+	tag   string
+	types []unionType
+}
+
+type unionType struct {
+	name string
+	// kinds are the JSON kinds the type can be, as jsonKind spells them, and
+	// items those of a list's elements; "" is any.
+	kinds string
+	items string
+	// tags are the tag values that name this type; none when it has no tag.
+	tags []string
+	// required, and fixed with the one value a property can have, settle a tie
+	// between types that kinds and tags leave.
+	required []string
+	fixed    map[string]string
+}
+
+// mismatch returns an error when raw is clearly not the union's i-th type:
+// another JSON kind, or a tag that names another type. A missing tag, and a
+// value the API added to a type with several, are not evidence of that.
+func (u *unionShape) mismatch(raw json.RawMessage, i int) error {
+	kind := jsonKind(raw)
+	if kind == 0 || kind == 'n' || u.fits(raw, kind, u.tagOf(raw, kind), i) {
+		return nil
+	}
+	got := u.tagOf(raw, kind)
+	if got == "" {
+		got = map[byte]string{'"': "string", 'i': "number", '0': "number", 't': "boolean", '[': "list", '{': "object"}[kind]
+	}
+	return &UnionMismatchError{Want: u.types[i].name, Got: got}
+}
+
+func (u *unionShape) fits(raw json.RawMessage, kind byte, tag string, i int) bool {
+	t := &u.types[i]
+	if t.kinds != "" && strings.IndexByte(t.kinds, kind) < 0 {
+		return false
+	}
+	if kind == '[' && t.items != "" {
+		var items []json.RawMessage
+		if json.Unmarshal(raw, &items) == nil && len(items) > 0 {
+			if item := jsonKind(items[0]); item != 'n' && strings.IndexByte(t.items, item) < 0 {
+				return false
+			}
+		}
+	}
+	if tag == "" || len(t.tags) == 0 || stringIn(t.tags, tag) {
+		return true
+	}
+	return len(t.tags) > 1 && !u.names(tag)
+}
+
+// names reports whether a tag value names any of the union's types.
+func (u *unionShape) names(tag string) bool {
+	for i := range u.types {
+		if stringIn(u.types[i].tags, tag) {
+			return true
+		}
+	}
+	return false
+}
+
+func (u *unionShape) tagOf(raw json.RawMessage, kind byte) string {
+	var tag string
+	if kind == '{' && u.tag != "" {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(raw, &fields) == nil {
+			_ = json.Unmarshal(fields[u.tag], &tag)
+		}
+	}
+	return tag
+}
+
+// pick returns the index of the one type raw is, or -1 when it is a type this
+// package does not know or fits several equally.
+func (u *unionShape) pick(raw json.RawMessage) int {
+	kind := jsonKind(raw)
+	if kind == 0 || kind == 'n' {
+		return -1
+	}
+	tag := u.tagOf(raw, kind)
+	if tag != "" && !u.names(tag) {
+		return -1
+	}
+	found := -1
+	var several []int
+	for i := range u.types {
+		t := &u.types[i]
+		if !u.fits(raw, kind, tag, i) || (tag != "" && !stringIn(t.tags, tag)) {
+			continue
+		}
+		found = i
+		several = append(several, i)
+	}
+	if len(several) < 2 {
+		return found
+	}
+	var fields map[string]json.RawMessage
+	if kind == '{' && json.Unmarshal(raw, &fields) != nil {
+		return -1
+	}
+	found = -1
+	for _, i := range several {
+		if !u.types[i].describes(kind, fields) {
+			continue
+		}
+		if found >= 0 {
+			return -1
+		}
+		found = i
+	}
+	return found
+}
+
+// undecoded is what AsAny returns for a value pick could not place: nil when
+// unset or null, and otherwise the raw JSON.
+func undecoded(raw json.RawMessage) any {
+	if kind := jsonKind(raw); kind == 0 || kind == 'n' {
+		return nil
+	}
+	return raw
+}
+
+// unionAs decodes raw as the union's i-th type, unless it is clearly another.
+func unionAs[T any](u *unionShape, raw json.RawMessage, i int) (T, error) {
+	var v T
+	if err := u.mismatch(raw, i); err != nil {
+		return v, err
+	}
+	err := json.Unmarshal(raw, &v)
+	return v, err
+}
+
+// describes reports whether a value of the right kind has every property the
+// type requires and none that contradicts a value it fixes. A whole number is
+// an integer type's before a number type's.
+func (t *unionType) describes(kind byte, fields map[string]json.RawMessage) bool {
+	if kind == 'i' {
+		return strings.IndexByte(t.kinds, '0') < 0
+	}
+	for _, name := range t.required {
+		if _, ok := fields[name]; !ok {
+			return false
+		}
+	}
+	for name, only := range t.fixed {
+		var value string
+		if raw, ok := fields[name]; ok && json.Unmarshal(raw, &value) == nil && value != only {
+			return false
+		}
+	}
+	return true
+}
+
+// jsonKind names a JSON value's kind by its first byte: '"', 't' for a
+// boolean, '[', '{', 'n' for null, 'i' for a whole number and '0' for any
+// other; 0 is an empty value.
+func jsonKind(raw json.RawMessage) byte {
+	text := bytes.TrimLeft(raw, " \t\r\n")
+	if len(text) == 0 {
+		return 0
+	}
+	switch c := text[0]; {
+	case c == 'f':
+		return 't'
+	case c == '-' || (c >= '0' && c <= '9'):
+		if bytes.ContainsAny(text, ".eE") {
+			return '0'
+		}
+		return 'i'
+	default:
+		return c
+	}
 }

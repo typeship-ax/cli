@@ -29,6 +29,9 @@ type SpecRevisionsListParams struct {
 	SpecID *SpecID `json:"-"`
 }
 
+// SpecRevisionsGetParams are the inputs for SpecRevisionsService.Get, which has none: pass nil.
+type SpecRevisionsGetParams struct{}
+
 // List Spec Revisions.
 //
 // Lists Spec Revisions, newest first. Source content is not included; list a revision's files with listSpecRevisionFiles.
@@ -41,20 +44,19 @@ type SpecRevisionsListParams struct {
 //		if err != nil { ... }
 //	}
 func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsListParams, opts ...RequestOption) *Iter[SpecRevision] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
-		if params.SpecID != nil {
-			query["spec_id"] = *params.SpecID
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
+	}
+	if in.SpecID != nil {
+		query["spec_id"] = *in.SpecID
 	}
 	req := request{
 		Method:     "GET",
@@ -79,7 +81,7 @@ func (s *SpecRevisionsService) List(ctx context.Context, params *SpecRevisionsLi
 // Returns metadata for a saved Spec Revision. List its source files and resolved document with listSpecRevisionFiles.
 //
 // GET /spec-revisions/{spec_revision_id}
-func (s *SpecRevisionsService) Get(ctx context.Context, specRevisionID string, opts ...RequestOption) (*SpecRevisionResponse, error) {
+func (s *SpecRevisionsService) Get(ctx context.Context, specRevisionID string, params *SpecRevisionsGetParams, opts ...RequestOption) (*SpecRevisionResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/spec-revisions/%s", url.PathEscape(specRevisionID)),

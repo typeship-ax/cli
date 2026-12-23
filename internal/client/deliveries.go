@@ -17,6 +17,8 @@ type DeliveriesService struct {
 
 // DeliveriesCreateParams are the inputs for DeliveriesService.Create.
 type DeliveriesCreateParams struct {
+	// Body is the request body.
+	Body DeliveryCreateRequest `json:"-"`
 	// IdempotencyKey Identifies one logical write for 24 hours. The key is scoped to the authenticated organization and operation; generation without an organization uses a hashed network identity. Retrying the same method, path, query, If-Match header, and JSON body replays the original response. Reusing the key with changed intent returns 409. After expiry the key starts a new write.
 	IdempotencyKey *string `json:"-"`
 }
@@ -30,12 +32,15 @@ type DeliveriesListParams struct {
 	// ProjectID Only Deliveries of Targets in this Project.
 	ProjectID *ProjectID `json:"-"`
 	// Status Only Deliveries with this status.
-	Status *RepositoryDeliveryStatus `json:"-"`
+	Status *DeliveriesListParamsStatus `json:"-"`
 	// Type Only Deliveries of this type.
 	Type *DeliveriesListParamsType `json:"-"`
 	// TargetID Only Deliveries of this Target.
 	TargetID *TargetID `json:"-"`
 }
+
+// DeliveriesGetParams are the inputs for DeliveriesService.Get, which has none: pass nil.
+type DeliveriesGetParams struct{}
 
 // DeliveriesUpdateParams are the inputs for DeliveriesService.Update.
 type DeliveriesUpdateParams struct {
@@ -62,18 +67,23 @@ type DeliveriesDeleteParams struct {
 // A `502 follow_up_failed` means the Delivery was saved, but updating its Draft pull request or regenerating the Target failed. Get the Delivery and follow the error's retryable and suggested_action fields.
 //
 // POST /deliveries
-func (s *DeliveriesService) Create(ctx context.Context, body DeliveryCreateRequest, params *DeliveriesCreateParams, opts ...RequestOption) (*DeliveryResponse, error) {
+func (s *DeliveriesService) Create(ctx context.Context, params *DeliveriesCreateParams, opts ...RequestOption) (*DeliveryResponse, error) {
+	if params == nil {
+		return nil, missingParams("Deliveries.Create", "params")
+	}
+	in := *params
+	if in.Body.union == nil && in.Body.err == nil {
+		return nil, missingParams("Deliveries.Create", "Body")
+	}
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",
 		Path:              "/deliveries",
 		Headers:           headers,
-		Body:              body,
+		Body:              in.Body,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "deliveries.create",
@@ -96,26 +106,25 @@ func (s *DeliveriesService) Create(ctx context.Context, body DeliveryCreateReque
 //		if err != nil { ... }
 //	}
 func (s *DeliveriesService) List(ctx context.Context, params *DeliveriesListParams, opts ...RequestOption) *Iter[Delivery] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
-		if params.Status != nil {
-			query["status"] = *params.Status
-		}
-		if params.Type != nil {
-			query["type"] = *params.Type
-		}
-		if params.TargetID != nil {
-			query["target_id"] = *params.TargetID
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
+	}
+	if in.Status != nil {
+		query["status"] = *in.Status
+	}
+	if in.Type != nil {
+		query["type"] = *in.Type
+	}
+	if in.TargetID != nil {
+		query["target_id"] = *in.TargetID
 	}
 	req := request{
 		Method:     "GET",
@@ -140,7 +149,7 @@ func (s *DeliveriesService) List(ctx context.Context, params *DeliveriesListPara
 // Returns the configured repository or hosted MCP Delivery for a Target. A Delivery in another organization returns 404 resource_not_found.
 //
 // GET /deliveries/{delivery_id}
-func (s *DeliveriesService) Get(ctx context.Context, deliveryID string, opts ...RequestOption) (*DeliveryResponse, error) {
+func (s *DeliveriesService) Get(ctx context.Context, deliveryID string, params *DeliveriesGetParams, opts ...RequestOption) (*DeliveryResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/deliveries/%s", url.PathEscape(deliveryID)),
@@ -168,19 +177,23 @@ func (s *DeliveriesService) Get(ctx context.Context, deliveryID string, opts ...
 // PATCH /deliveries/{delivery_id}
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
-func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, params DeliveriesUpdateParams, opts ...RequestOption) (*DeliveryResponse, error) {
-	headers := map[string]string{}
-	if params.IfMatch != nil {
-		headers["If-Match"] = fmt.Sprint(*params.IfMatch)
+func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, params *DeliveriesUpdateParams, opts ...RequestOption) (*DeliveryResponse, error) {
+	if params == nil {
+		return nil, missingParams("Deliveries.Update", "params")
 	}
-	if params.IdempotencyKey != nil {
-		headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
+	in := *params
+	headers := map[string]string{}
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
+	}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "PATCH",
 		Path:              fmt.Sprintf("/deliveries/%s", url.PathEscape(deliveryID)),
 		Headers:           headers,
-		Body:              params,
+		Body:              in,
 		Errors:            map[string]func(int, []byte, string) error{"402": newPaymentRequiredError, "412": newPreconditionFailedError},
 		Security:          []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey:         "deliveries.update",
@@ -204,11 +217,10 @@ func (s *DeliveriesService) Update(ctx context.Context, deliveryID string, param
 //
 // [conditional writes]: https://typeship.dev/docs/typeship-api#conditional-writes
 func (s *DeliveriesService) Delete(ctx context.Context, deliveryID string, params *DeliveriesDeleteParams, opts ...RequestOption) (*DeletedDelivery, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IfMatch != nil {
-			headers["If-Match"] = fmt.Sprint(*params.IfMatch)
-		}
+	if in.IfMatch != nil {
+		headers["If-Match"] = fmt.Sprint(*in.IfMatch)
 	}
 	req := request{
 		Method:     "DELETE",

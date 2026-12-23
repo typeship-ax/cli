@@ -31,6 +31,22 @@ type AuthenticationChecksListParams struct {
 	Type *AuthenticationCheckType `json:"-"`
 }
 
+// AuthenticationChecksCreateParams are the inputs for AuthenticationChecksService.Create.
+type AuthenticationChecksCreateParams struct {
+	TargetID TargetID `json:"target_id"`
+	// Environment A declared API environment. Omit for the default API.
+	Environment *string `json:"environment,omitempty"`
+	// Type browser needs an active CLI Target whose API signs in with browser OAuth.
+	Type AuthenticationCheckType `json:"type"`
+	// Expectations The identity to confirm, each type once.
+	Expectations []AuthenticationChecksCreateParamsExpectationsItem `json:"expectations"`
+	// Credentials Required for credentials checks and refused for browser checks. Keyed by the security scheme names in the Target's authentication; a basic scheme takes username and password. Typeship never stores them.
+	Credentials map[string]AuthenticationChecksCreateParamsCredentialsValue `json:"credentials,omitzero"`
+}
+
+// AuthenticationChecksGetParams are the inputs for AuthenticationChecksService.Get, which has none: pass nil.
+type AuthenticationChecksGetParams struct{}
+
 // List authentication checks.
 //
 // Lists each Target's latest check of each type for each environment, newest first.
@@ -43,26 +59,25 @@ type AuthenticationChecksListParams struct {
 //		if err != nil { ... }
 //	}
 func (s *AuthenticationChecksService) List(ctx context.Context, params *AuthenticationChecksListParams, opts ...RequestOption) *Iter[AuthenticationCheck] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
-		if params.TargetID != nil {
-			query["target_id"] = *params.TargetID
-		}
-		if params.Status != nil {
-			query["status"] = *params.Status
-		}
-		if params.Type != nil {
-			query["type"] = *params.Type
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
+	}
+	if in.TargetID != nil {
+		query["target_id"] = *in.TargetID
+	}
+	if in.Status != nil {
+		query["status"] = *in.Status
+	}
+	if in.Type != nil {
+		query["type"] = *in.Type
 	}
 	req := request{
 		Method:     "GET",
@@ -93,11 +108,18 @@ func (s *AuthenticationChecksService) List(ctx context.Context, params *Authenti
 // A `409 resource_changed` means the Target's settings changed during the check, so get the Target and check again, or that a newer check of the same type finished first. Each organization can run 10 checks a minute. Repeating the request runs another check.
 //
 // POST /authentication-checks
-func (s *AuthenticationChecksService) Create(ctx context.Context, body AuthenticationCheckCreateRequest, opts ...RequestOption) (*AuthenticationCheckCreateResponse, error) {
+func (s *AuthenticationChecksService) Create(ctx context.Context, params *AuthenticationChecksCreateParams, opts ...RequestOption) (*AuthenticationCheckCreateResponse, error) {
+	if params == nil {
+		return nil, missingParams("AuthenticationChecks.Create", "params")
+	}
+	in := *params
+	if in.Expectations == nil {
+		return nil, missingParams("AuthenticationChecks.Create", "Expectations")
+	}
 	req := request{
 		Method:    "POST",
 		Path:      "/authentication-checks",
-		Body:      body,
+		Body:      in,
 		Security:  []map[string][]string{{"bearerAuth": {}}},
 		SchemaKey: "authenticationChecks.create",
 	}
@@ -111,7 +133,7 @@ func (s *AuthenticationChecksService) Create(ctx context.Context, body Authentic
 // Get an authentication check.
 //
 // GET /authentication-checks/{authentication_check_id}
-func (s *AuthenticationChecksService) Get(ctx context.Context, authenticationCheckID string, opts ...RequestOption) (*AuthenticationCheckResponse, error) {
+func (s *AuthenticationChecksService) Get(ctx context.Context, authenticationCheckID string, params *AuthenticationChecksGetParams, opts ...RequestOption) (*AuthenticationCheckResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/authentication-checks/%s", url.PathEscape(authenticationCheckID)),

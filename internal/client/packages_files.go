@@ -37,20 +37,17 @@ type PackagesFilesListParams struct {
 //		if err != nil { ... }
 //	}
 func (s *PackagesFilesService) List(ctx context.Context, packageID string, params *PackagesFilesListParams, opts ...RequestOption) *Iter[File] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
 	}
 	headers := map[string]string{}
-	if params != nil {
-		if params.PackageToken != nil {
-			headers["Package-Token"] = fmt.Sprint(*params.PackageToken)
-		}
+	if in.PackageToken != nil {
+		headers["Package-Token"] = fmt.Sprint(*in.PackageToken)
 	}
 	req := request{
 		Method:     "GET",

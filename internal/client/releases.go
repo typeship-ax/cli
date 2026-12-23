@@ -24,10 +24,13 @@ type ReleasesListParams struct {
 	// ProjectID Only Releases of Targets in this Project.
 	ProjectID *ProjectID `json:"-"`
 	// ReleaseChannel Only Releases on this channel.
-	ReleaseChannel *ReleaseChannel `json:"-"`
+	ReleaseChannel *ReleasesListParamsReleaseChannel `json:"-"`
 	// TargetID Only releases of this Target.
 	TargetID *TargetID `json:"-"`
 }
+
+// ReleasesGetParams are the inputs for ReleasesService.Get, which has none: pass nil.
+type ReleasesGetParams struct{}
 
 // ReleasesRetryParams are the inputs for ReleasesService.Retry.
 type ReleasesRetryParams struct {
@@ -45,23 +48,22 @@ type ReleasesRetryParams struct {
 //		if err != nil { ... }
 //	}
 func (s *ReleasesService) List(ctx context.Context, params *ReleasesListParams, opts ...RequestOption) *Iter[Release] {
+	in := given(params)
 	query := map[string]any{}
-	if params != nil {
-		if params.Limit != nil {
-			query["limit"] = *params.Limit
-		}
-		if params.Cursor != nil {
-			query["cursor"] = *params.Cursor
-		}
-		if params.ProjectID != nil {
-			query["project_id"] = *params.ProjectID
-		}
-		if params.ReleaseChannel != nil {
-			query["release_channel"] = *params.ReleaseChannel
-		}
-		if params.TargetID != nil {
-			query["target_id"] = *params.TargetID
-		}
+	if in.Limit != nil {
+		query["limit"] = *in.Limit
+	}
+	if in.Cursor != nil {
+		query["cursor"] = *in.Cursor
+	}
+	if in.ProjectID != nil {
+		query["project_id"] = *in.ProjectID
+	}
+	if in.ReleaseChannel != nil {
+		query["release_channel"] = *in.ReleaseChannel
+	}
+	if in.TargetID != nil {
+		query["target_id"] = *in.TargetID
 	}
 	req := request{
 		Method:     "GET",
@@ -84,7 +86,7 @@ func (s *ReleasesService) List(ctx context.Context, params *ReleasesListParams, 
 // Get a Release.
 //
 // GET /releases/{release_id}
-func (s *ReleasesService) Get(ctx context.Context, releaseID string, opts ...RequestOption) (*ReleaseResponse, error) {
+func (s *ReleasesService) Get(ctx context.Context, releaseID string, params *ReleasesGetParams, opts ...RequestOption) (*ReleaseResponse, error) {
 	req := request{
 		Method:     "GET",
 		Path:       fmt.Sprintf("/releases/%s", url.PathEscape(releaseID)),
@@ -109,11 +111,10 @@ func (s *ReleasesService) Get(ctx context.Context, releaseID string, opts ...Req
 //
 // POST /releases/{release_id}/retry
 func (s *ReleasesService) Retry(ctx context.Context, releaseID string, params *ReleasesRetryParams, opts ...RequestOption) (*ReleaseResponse, error) {
+	in := given(params)
 	headers := map[string]string{}
-	if params != nil {
-		if params.IdempotencyKey != nil {
-			headers["Idempotency-Key"] = fmt.Sprint(*params.IdempotencyKey)
-		}
+	if in.IdempotencyKey != nil {
+		headers["Idempotency-Key"] = fmt.Sprint(*in.IdempotencyKey)
 	}
 	req := request{
 		Method:            "POST",

@@ -799,6 +799,8 @@ func parseOpArgs(op opDef, args []string) (positionals []string, values map[stri
 				return nil, nil, nil, false, fmt.Errorf("--all requires a paginated operation")
 			}
 			values["__all"] = opFlagValue{scalar: "true"}
+		case a == "--wait" && op.Wait:
+			values["__wait"] = opFlagValue{scalar: "true"}
 		case a == "--read-only":
 			continue
 		case a == "--tools":
